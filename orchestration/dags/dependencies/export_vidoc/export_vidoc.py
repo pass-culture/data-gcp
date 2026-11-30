@@ -78,10 +78,11 @@ VIDOC_MODELS = {
     # for the categories)
     "booking_beneficiary": [
         "partition_month",
-        "region_name",
+        "territory_level",
+        "territory_code",
+        "territory_name",
         "region_code",
-        "department_name",
-        "department_code",
+        "territory_group",
         "is_in_qpv",
         "macro_density_label",
         "offer_category_id",

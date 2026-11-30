@@ -39,7 +39,7 @@ The usage and partner tables are sent to the dev, staging and prod buckets. Only
 
 | Sheet | Indicator | Table and columns | Definition |
 |---|---|---|---|
-| FI3.3 | Bookings and spending by category, in volume and value, by territory of residence of the young people | `booking_beneficiary`: `total_used_bookings`, `total_used_amount` by `is_in_qpv`, `macro_density_label` and `offer_category_id` (`ALL` for the total) | [Individual bookings by beneficiary territory](../kpis/usage/individual_bookings_beneficiary_territory.md) |
+| FI3.3 | Bookings and spending by category, in volume and value, by territory of residence of the young people | `booking_beneficiary`: `total_used_bookings`, `total_used_amount` by territory level, `is_in_qpv`, `macro_density_label` and `offer_category_id` (`ALL` for the total) | [Individual bookings by beneficiary territory](../kpis/usage/individual_bookings_beneficiary_territory.md) |
 | FI4.2 | Active cultural partners by channel (at least one channel, individual, collective) | `cultural_partner`: `total_active_partners_global`, `_individual`, `_collective` | [Active cultural partners](../kpis/partners/active_cultural_partners.md) |
 | FI4.3 | Active cultural partners by type and by label | `cultural_partner_by_type`: `total_active_partners_*` for one `partner_type` | [Partners by type](../kpis/partners/active_cultural_partners_by_type.md) |
 | FI4.2, FI4.3 | Active labelled partners by channel, and by label (LIR, SMAC, SCIN, ...) | `cultural_partner_by_label`: `total_active_partners_*` for one `partner_label`, `ALL` for the partners holding at least one label | [Partners by label](../models/export/vidoc/description__exp_vidoc_cultural_partner__by_label.md) |

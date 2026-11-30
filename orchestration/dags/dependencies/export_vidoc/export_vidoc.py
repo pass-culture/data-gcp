@@ -74,13 +74,16 @@ VIDOC_MODELS = {
         "milestone_age",
         "total_beneficiaries_last_12_months",
     ],
-    # lot 2.2: FI3.3 (masked rows < 5 young people, < 20 for the categories)
+    # lot 2.2: FI3.3 by QPV and urban / rural (masked rows < 5 young people, < 20
+    # for the categories)
     "booking_beneficiary": [
         "partition_month",
         "region_name",
         "region_code",
         "department_name",
         "department_code",
+        "is_in_qpv",
+        "macro_density_label",
         "offer_category_id",
         "is_low_count",
         "total_used_bookings",

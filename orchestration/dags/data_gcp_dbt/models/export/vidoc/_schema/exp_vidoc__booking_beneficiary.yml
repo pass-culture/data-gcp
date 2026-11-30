@@ -9,6 +9,8 @@ models:
             combination_of_columns:
               - partition_month
               - department_name
+              - is_in_qpv
+              - macro_density_label
               - offer_category_id
     columns:
       - name: partition_month
@@ -25,6 +27,14 @@ models:
           - not_null
       - name: department_code
         description: "{{ doc('column__user_department_code') }}"
+      - name: is_in_qpv
+        description: "{{ doc('column__user_is_in_qpv') }}"
+        data_tests:
+          - not_null
+      - name: macro_density_label
+        description: "{{ doc('column__user_macro_density_label') }}"
+        data_tests:
+          - not_null
       - name: offer_category_id
         description: "{{ doc('column__offer_category_id') }}"
       - name: is_low_count

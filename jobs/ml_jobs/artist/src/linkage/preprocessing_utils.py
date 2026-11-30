@@ -499,12 +499,12 @@ def prepare_artist_names_for_matching(input_df: pd.DataFrame) -> pd.DataFrame:
         pd.DataFrame: Filtered DataFrame with an additional 'artist_name_to_match' column
                      containing cleaned artist names, and an 'artist_name_sorted_to_match'
                      column (word-order-insensitive key used for joins). Rows with null
-                     artist names or names in the filter list are excluded.
+                     artist names, null keys or names in the filter list are excluded.
     Notes:
         - Applies name cleaning via the clean_names pipeline
         - Extracts artist names using extract_artist_name function
         - Builds the order-insensitive key via build_order_insensitive_name_key
-        - Filters out rows where artist_name_to_match is null
+        - Filters out rows where artist_name_to_match or artist_name_sorted_to_match is null
         - Excludes rows where either artist_name or artist_name_to_match
           are in ARTIST_NAME_TO_FILTER list
     """

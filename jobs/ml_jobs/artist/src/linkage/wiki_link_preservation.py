@@ -32,115 +32,123 @@ from src.linkage.constants import (
 )
 from src.linkage.remediation import anti_join_on_products_keys
 
-# Tokens carrying no identity information.
-IGNORED_TOKENS = frozenset(
-    {
-        "collectif",
-        "collectifs",
-        "anonyme",
-        "anonymes",
-        "mr",
-        "mme",
-        "dr",
-        "ii",
-        "iii",
-        "iv",
-        "de",
-        "d",
-        "du",
-        "des",
-        "la",
-        "le",
-        "l",
-    }
-)
-FUZZY_MIN_TOKEN_LENGTH = 4
-FUZZY_MIN_RATIO = 0.85
-MIN_ANCHOR_TOKEN_LENGTH = 3
-MAX_TOKENS = 8
-
 _REMOVED_NAME_KEY = "removed_name"
 _ADDED_NAME_KEY = "added_name"
 _REMOVED_ARTIST_ID_KEY = "removed_artist_id"
 _ADDED_ARTIST_ID_KEY = "added_artist_id"
 
 
-def _tokenize(name: str | None) -> tuple[str, ...]:
-    """Lowercase, strip accents and parentheses, drop IGNORED_TOKENS."""
-    if not isinstance(name, str):
-        return ()
-    normalized = (
-        unicodedata.normalize("NFKD", name.lower())
-        .encode("ascii", "ignore")
-        .decode("ascii")
-    )
-    normalized = re.sub(r"\(.*?\)", " ", normalized)
-    return tuple(
-        token
-        for token in re.split(r"[^a-z0-9]+", normalized)
-        if token and token not in IGNORED_TOKENS
-    )
-
-
-def _tokens_match(short_token: str, long_token: str) -> tuple[bool, bool]:
-    """Return (is_match, is_anchor). An anchor is a non-initial match of length >= 3."""
-    if short_token == long_token:
-        return True, len(short_token) >= MIN_ANCHOR_TOKEN_LENGTH
-    if len(short_token) == 1 or len(long_token) == 1:
-        return short_token[0] == long_token[0], False
-    if (
-        min(len(short_token), len(long_token)) >= FUZZY_MIN_TOKEN_LENGTH
-        and SequenceMatcher(None, short_token, long_token).ratio() >= FUZZY_MIN_RATIO
-    ):
-        return True, True
-    return False, False
-
-
-def _can_assign(
-    short_tokens: tuple[str, ...],
-    long_tokens: tuple[str, ...],
-    used: frozenset[int] = frozenset(),
-    *,
-    has_anchor: bool = False,
-) -> bool:
-    """Assign each short token to a distinct long token (backtracking)."""
-    if not short_tokens:
-        return has_anchor
-    head, *tail = short_tokens
-    for index, long_token in enumerate(long_tokens):
-        if index in used:
-            continue
-        is_match, is_anchor = _tokens_match(head, long_token)
-        if is_match and _can_assign(
-            tuple(tail),
-            long_tokens,
-            used | {index},
-            has_anchor=has_anchor or is_anchor,
-        ):
-            return True
-    return False
-
-
-@lru_cache(maxsize=200_000)
-def are_artist_names_compatible(name_a: str | None, name_b: str | None) -> bool:
-    """Whether one name is a less precise but consistent version of the other.
+class CustomStringMatcher:
+    """Tell whether one artist name is a less precise but consistent version of another.
 
     Every token of the shortest name must match a distinct token of the longest
     one (exact, fuzzy for typos, or initial), with at least one non-initial
-    token of length >= 3 in common. Word order is ignored.
-
-    Examples:
-        "Olivier Kempf" / "Kempf"         -> True
-        "Pierre Kalmar" / "P. Kalmar"     -> True
-        "Emily Brontë" / "Charlotte Brontë" -> False (first names contradict)
+    token of length >= MIN_ANCHOR_TOKEN_LENGTH in common. Word order is ignored.
+    Use `CustomStringMatcher.apply(name_a, name_b)`.
     """
-    tokens_a, tokens_b = _tokenize(name_a), _tokenize(name_b)
-    if not tokens_a or not tokens_b:
+
+    # Tokens carrying no identity information.
+    IGNORED_TOKENS = frozenset(
+        {
+            "collectif",
+            "collectifs",
+            "anonyme",
+            "anonymes",
+            "mr",
+            "mme",
+            "dr",
+            "ii",
+            "iii",
+            "iv",
+            "de",
+            "d",
+            "du",
+            "des",
+            "la",
+            "le",
+            "l",
+        }
+    )
+    FUZZY_MIN_TOKEN_LENGTH = 4
+    FUZZY_MIN_RATIO = 0.85
+    MIN_ANCHOR_TOKEN_LENGTH = 3
+    MAX_TOKENS = 8
+
+    @classmethod
+    def _tokenize(cls, name: str | None) -> tuple[str, ...]:
+        """Lowercase, strip accents and parentheses, drop IGNORED_TOKENS."""
+        if not isinstance(name, str):
+            return ()
+        normalized = (
+            unicodedata.normalize("NFKD", name.lower())
+            .encode("ascii", "ignore")
+            .decode("ascii")
+        )
+        normalized = re.sub(r"\(.*?\)", " ", normalized)
+        return tuple(
+            token
+            for token in re.split(r"[^a-z0-9]+", normalized)
+            if token and token not in cls.IGNORED_TOKENS
+        )
+
+    @classmethod
+    def _tokens_match(cls, short_token: str, long_token: str) -> tuple[bool, bool]:
+        """Return (is_match, is_anchor). An anchor is a non-initial match of length >= 3."""
+        if short_token == long_token:
+            return True, len(short_token) >= cls.MIN_ANCHOR_TOKEN_LENGTH
+        if len(short_token) == 1 or len(long_token) == 1:
+            return short_token[0] == long_token[0], False
+        if (
+            min(len(short_token), len(long_token)) >= cls.FUZZY_MIN_TOKEN_LENGTH
+            and SequenceMatcher(None, short_token, long_token).ratio()
+            >= cls.FUZZY_MIN_RATIO
+        ):
+            return True, True
+        return False, False
+
+    @classmethod
+    def _can_assign(
+        cls,
+        short_tokens: tuple[str, ...],
+        long_tokens: tuple[str, ...],
+        used: frozenset[int] = frozenset(),
+        *,
+        has_anchor: bool = False,
+    ) -> bool:
+        """Assign each short token to a distinct long token (backtracking)."""
+        if not short_tokens:
+            return has_anchor
+        head, *tail = short_tokens
+        for index, long_token in enumerate(long_tokens):
+            if index in used:
+                continue
+            is_match, is_anchor = cls._tokens_match(head, long_token)
+            if is_match and cls._can_assign(
+                tuple(tail),
+                long_tokens,
+                used | {index},
+                has_anchor=has_anchor or is_anchor,
+            ):
+                return True
         return False
-    short_tokens, long_tokens = sorted((tokens_a, tokens_b), key=len)
-    if len(long_tokens) > MAX_TOKENS:
-        return False
-    return _can_assign(short_tokens, long_tokens)
+
+    @classmethod
+    @lru_cache(maxsize=200_000)
+    def apply(cls, name_a: str | None, name_b: str | None) -> bool:
+        """Whether one name is a less precise but consistent version of the other.
+
+        Examples:
+            "Olivier Kempf" / "Kempf"         -> True
+            "Pierre Kalmar" / "P. Kalmar"     -> True
+            "Emily Brontë" / "Charlotte Brontë" -> False (first names contradict)
+        """
+        tokens_a, tokens_b = cls._tokenize(name_a), cls._tokenize(name_b)
+        if not tokens_a or not tokens_b:
+            return False
+        short_tokens, long_tokens = sorted((tokens_a, tokens_b), key=len)
+        if len(long_tokens) > cls.MAX_TOKENS:
+            return False
+        return cls._can_assign(short_tokens, long_tokens)
 
 
 def _build_wiki_artist_names_df(
@@ -188,7 +196,7 @@ def preserve_wiki_links_replaced_by_compatible_artists(
 
     For each removed link to an artist having a wikidata_id, look at the links
     added on the same product and artist_type to artists without wikidata_id.
-    If an added artist name is compatible (see `are_artist_names_compatible`)
+    If an added artist name is compatible (see `CustomStringMatcher.apply`)
     with the canonical name or a Wikidata alias of the removed artist, both
     the removal and that addition are cancelled. New artists left without any
     added link are dropped from the delta.
@@ -245,7 +253,7 @@ def preserve_wiki_links_replaced_by_compatible_artists(
 
     compatible_df = candidates_df.loc[
         lambda df: [
-            are_artist_names_compatible(removed_name, added_name)
+            CustomStringMatcher.apply(removed_name, added_name)
             for removed_name, added_name in zip(
                 df[_REMOVED_NAME_KEY], df[_ADDED_NAME_KEY], strict=True
             )

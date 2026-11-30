@@ -3,7 +3,7 @@ import pytest
 
 from src.linkage.constants import Action, Comment
 from src.linkage.wiki_link_preservation import (
-    are_artist_names_compatible,
+    CustomStringMatcher,
     preserve_wiki_links_replaced_by_compatible_artists,
 )
 
@@ -26,8 +26,8 @@ from src.linkage.wiki_link_preservation import (
     ],
 )
 def test_compatible_names(name_a, name_b):
-    assert are_artist_names_compatible(name_a, name_b)
-    assert are_artist_names_compatible(name_b, name_a)
+    assert CustomStringMatcher.apply(name_a, name_b)
+    assert CustomStringMatcher.apply(name_b, name_a)
 
 
 @pytest.mark.parametrize(
@@ -45,8 +45,8 @@ def test_compatible_names(name_a, name_b):
     ],
 )
 def test_incompatible_names(name_a, name_b):
-    assert not are_artist_names_compatible(name_a, name_b)
-    assert not are_artist_names_compatible(name_b, name_a)
+    assert not CustomStringMatcher.apply(name_a, name_b)
+    assert not CustomStringMatcher.apply(name_b, name_a)
 
 
 def _artist(artist_id, artist_name, wikidata_id=None):

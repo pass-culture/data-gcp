@@ -127,6 +127,61 @@ def match_artist_on_offer_names(
     return (preproc_linked_products_df, preproc_unlinked_products_df)
 
 
+def build_added_links_df(
+    preproc_linked_products_df: pd.DataFrame,
+    preproc_unlinked_products_df: pd.DataFrame,
+    exploded_artist_alias_df: pd.DataFrame,
+) -> pd.DataFrame:
+    """
+    Build the product-artist links to add, to existing and to new artists.
+
+    - Products already matched to an existing artist are kept as is
+      (comment `linked_to_existing_artist`).
+    - Unlinked products are joined to the new artists on the order-insensitive
+      name key, artist type and offer category (comment `linked_to_new_artist`).
+
+    Links are deduplicated on PRODUCTS_KEYS (offer_product_id, artist_id,
+    artist_type), since a product can have several raw artist names matching the
+    same artist. Links to existing artists take precedence.
+
+    Args:
+        preproc_linked_products_df: products matched to existing artists.
+        preproc_unlinked_products_df: preprocessed products not matched to an
+            existing artist.
+        exploded_artist_alias_df: new artists with one row per alias.
+
+    Returns:
+        The links to add, with PRODUCTS_KEYS, `action` and `comment` columns.
+    """
+    links_to_existing_artists_df = (
+        preproc_linked_products_df.filter(PRODUCTS_KEYS)
+        .assign(
+            **{ACTION_KEY: Action.add, COMMENT_KEY: Comment.linked_to_existing_artist}
+        )
+        .drop_duplicates()
+    )
+    links_to_new_artists_df = (
+        preproc_unlinked_products_df.pipe(add_order_insensitive_name_key)
+        .merge(
+            exploded_artist_alias_df.pipe(add_order_insensitive_name_key).drop(
+                columns=[ARTIST_NAME_TO_MATCH_KEY]
+            ),
+            how="left",
+            on=[
+                ARTIST_NAME_SORTED_TO_MATCH_KEY,
+                ARTIST_TYPE_KEY,
+                OFFER_CATEGORY_ID_KEY,
+            ],
+        )
+        .filter(PRODUCTS_KEYS)
+        .assign(**{ACTION_KEY: Action.add, COMMENT_KEY: Comment.linked_to_new_artist})
+        .drop_duplicates()
+    )
+    return pd.concat(
+        [links_to_existing_artists_df, links_to_new_artists_df]
+    ).drop_duplicates(subset=PRODUCTS_KEYS, keep="first")
+
+
 def create_artists_tables(
     preproc_unlinked_products_df: pd.DataFrame,
     exploded_artist_alias_df: pd.DataFrame,
@@ -167,38 +222,11 @@ def create_artists_tables(
     if artist_df is None:
         artist_df = pd.DataFrame(columns=[ARTIST_ID_KEY])
 
-    # Deduplicate on PRODUCTS_KEYS (offer_product_id, artist_id, artist_type): a
-    # product can have several raw artist_name variants matching the same artist.
-    added_links_df = pd.concat(
-        [
-            preproc_linked_products_df.filter(PRODUCTS_KEYS)
-            .assign(
-                **{
-                    ACTION_KEY: Action.add,
-                    COMMENT_KEY: Comment.linked_to_existing_artist,
-                }
-            )
-            .drop_duplicates(),
-            # Join new artists on the order-insensitive key.
-            preproc_unlinked_products_df.pipe(add_order_insensitive_name_key)
-            .merge(
-                exploded_artist_alias_df.pipe(add_order_insensitive_name_key).drop(
-                    columns=[ARTIST_NAME_TO_MATCH_KEY]
-                ),
-                how="left",
-                on=[
-                    ARTIST_NAME_SORTED_TO_MATCH_KEY,
-                    ARTIST_TYPE_KEY,
-                    OFFER_CATEGORY_ID_KEY,
-                ],
-            )
-            .filter(PRODUCTS_KEYS)
-            .assign(
-                **{ACTION_KEY: Action.add, COMMENT_KEY: Comment.linked_to_new_artist}
-            )
-            .drop_duplicates(),
-        ]
-    ).drop_duplicates(subset=PRODUCTS_KEYS, keep="first")
+    added_links_df = build_added_links_df(
+        preproc_linked_products_df=preproc_linked_products_df,
+        preproc_unlinked_products_df=preproc_unlinked_products_df,
+        exploded_artist_alias_df=exploded_artist_alias_df,
+    )
 
     delta_product_artist_link_df = pd.concat(
         [

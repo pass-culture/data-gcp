@@ -58,6 +58,13 @@ product when their swapped name matches another artist (e.g. "Martin Paul"
 vs "Paul Martin"). We accept these edge cases to link many more artists that
 would otherwise be missed because of the name order.
 
+When several existing artists share the same key (e.g. one artist named
+"John Verdon" and another named "Verdon John") for the same offer category and
+artist type, `match_artist_on_offer_names` links the product to the artist with
+the most linked products. The Wikidata ID is not used to choose; ties are
+resolved arbitrarily. Unlinked products whose names share a key create a single
+new artist.
+
 ## Dependencies
 
 Optional `linkage` extra: `matplotlib`, `mlflow`, `networkx`, `rapidfuzz`,

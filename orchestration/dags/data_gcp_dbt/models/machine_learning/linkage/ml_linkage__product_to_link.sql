@@ -1,7 +1,4 @@
 with
-    -- Offer-level authors. offer_subcategory_id is kept to route
-    -- LIVRE_PAPIER products to Titelive contributors and other products to the
-    -- legacy `author` field (see product_author).
     offer_author as (
         select
             offer_product_id,
@@ -14,10 +11,7 @@ with
         group by offer_product_id, author, offer_category_id, offer_subcategory_id
     ),
 
-    -- Mapping between Titelive contributor role ids and the
-    -- artist_type used in the linkage. Only roles relevant for artist pages are
-    -- kept; contributors with an unmapped role are dropped by the inner join
-    -- in titelive_book_contributors.
+    -- Contributors with an unmapped Titelive role are dropped.
     titelive_role_mapping as (
         select role_id, artist_type
         from
@@ -50,10 +44,8 @@ with
             )
     ),
 
-    -- New data source for books: one row per (product, contributor,
-    -- role) extracted from the current Titelive snapshot of LIVRE_PAPIER
-    -- products. Contributors can be at the root of the payload or under
-    -- article[0], and `role` can be either an object or an array of objects.
+    -- Contributors are at the payload root or under article[0]; `role` is an
+    -- object or an array of objects.
     titelive_book_contributors as (
         select
             product.id as offer_product_id,
@@ -87,8 +79,6 @@ with
             and titelive.json_raw is not null
     ),
 
-    -- LIVRE_PAPIER products present in the current Titelive
-    -- snapshot. Only these use Titelive contributors as artist source.
     titelive_book_products as (
         select distinct product.id as offer_product_id
         from {{ ref("int_applicative__product") }} as product
@@ -101,13 +91,9 @@ with
             and titelive.json_raw is not null
     ),
 
-    -- Product authors:
-    -- - LIVRE_PAPIER in Titelive: all Titelive contributors, typed by their
-    -- Titelive role (a book can now be linked to several artists). A book in
-    -- Titelive without an author contributor gets no "author" row: its
-    -- existing author link is then removed on purpose.
-    -- - Other products (including LIVRE_PAPIER not in Titelive): legacy single
-    -- `author` field, typed as "author", so that their links are kept.
+    -- LIVRE_PAPIER in Titelive: Titelive contributors only, so a book without
+    -- an author contributor loses its author link on purpose.
+    -- Other products (and LIVRE_PAPIER not in Titelive): legacy `author` field.
     product_author as (
         select
             offer_author.offer_product_id,
@@ -195,7 +181,6 @@ with
             artist_type,
             total_booking_count
         from product_author
-        -- Titelive contributors may have an empty name.
         where artist_name is not null and artist_name != ""
         union all
         select

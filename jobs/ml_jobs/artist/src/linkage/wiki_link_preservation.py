@@ -1,4 +1,4 @@
-"""[TEMPORARY / REMEDIATION] Safeguard against losing quality (Wikidata) artist links.
+"""Safeguard against losing quality (Wikidata) artist links.
 
 Only used by `remediate-product-links`, not by the incremental
 `link-new-products`.
@@ -184,7 +184,7 @@ def preserve_wiki_links_replaced_by_compatible_artists(
     artist_df: pd.DataFrame,
     wiki_df: pd.DataFrame | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """TEMPORARY: cancel the replacement of a Wikidata artist link by a compatible non-Wikidata artist.
+    """cancel the replacement of a Wikidata artist link by a compatible non-Wikidata artist.
 
     For each removed link to an artist having a wikidata_id, look at the links
     added on the same product and artist_type to artists without wikidata_id.

@@ -518,7 +518,6 @@ def prepare_artist_names_for_matching(input_df: pd.DataFrame) -> pd.DataFrame:
         .loc[lambda df: df.artist_name_to_match.notna()]
         .loc[lambda df: ~df.artist_name.isin(ARTIST_NAME_TO_FILTER)]
         .loc[lambda df: ~df.artist_name_to_match.isin(ARTIST_NAME_TO_FILTER)]
-        # Add the order-insensitive key used as join key downstream.
         .pipe(add_order_insensitive_name_key)
         .loc[lambda df: df[ARTIST_NAME_SORTED_TO_MATCH_KEY].notna()]
     )

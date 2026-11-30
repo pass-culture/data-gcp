@@ -451,7 +451,7 @@ def remediate_product_links(
     # 4. Drop links removed then re-added to the same artist, and already existing links
     delta_product_df = exclude_unchanged_links(delta_product_df, product_artist_link_df)
 
-    # 5. TEMPORARY: do not replace a Wikidata artist link by a compatible
+    # 5. do not replace a Wikidata artist link by a compatible
     # non-Wikidata artist (e.g. "Olivier Kempf" -> "Kempf") until product
     # artist names are remediated.
     delta_product_df, delta_artist_df = (

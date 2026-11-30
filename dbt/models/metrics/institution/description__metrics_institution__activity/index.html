@@ -9602,10 +9602,6 @@
       
         
       
-        
-      
-        
-      
     
     
     
@@ -9650,62 +9646,6 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../machine_learning/feature/description__ml_feat__item_embedding_128/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Item Embedding 128
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../machine_learning/feature/description__ml_feat__item_embedding_refactor/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Item Embedding
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
             
               
                 
@@ -19352,82 +19292,82 @@ It is designed to be the central model providing institutions activity indicator
 <tbody>
 <tr>
 <td style="text-align: left;">partition_month</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">DATE</td>
 <td style="text-align: left;">Indicates the first day of the month the KPI refers to.</td>
 </tr>
 <tr>
 <td style="text-align: left;">scholar_year</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">Scholar year of the deposit.</td>
 </tr>
 <tr>
 <td style="text-align: left;">institution_region_name</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">Region name of the educational institution.</td>
 </tr>
 <tr>
 <td style="text-align: left;">institution_academy_name</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">Academy name of the educational institution.</td>
 </tr>
 <tr>
 <td style="text-align: left;">institution_department_name</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">Department name of the educational institution.</td>
 </tr>
 <tr>
 <td style="text-align: left;">institution_epci_code</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">EPCI code of the educational institution.</td>
 </tr>
 <tr>
 <td style="text-align: left;">institution_city_code</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">INSEE code of the city where the educational institution is located, at the arrondissement level for Paris, Lyon and Marseille (e.g. <code>75101</code>).</td>
 </tr>
 <tr>
 <td style="text-align: left;">institution_municipality_code</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">INSEE code of the municipality (commune) where the educational institution is located: the parent municipality for the arrondissements of Paris, Lyon and Marseille (<code>75056</code>, <code>69123</code>, <code>13055</code>), the same as <code>institution_city_code</code> everywhere else.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_institutions</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Total number of institutions (schools) registered or eligible within the territory (at the given geographical granularity), for the specified month and school year.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_engaged_institutions</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Total cumulative number of "engaged" institutions (having made at least one booking) within the territory for the specified month and school year.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_ever_credited_institutions</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Number of institutions of the territory credited at least once since the generalisation of the collective part (first deposits in the 2021-2022 scholar year), counted from the start of their first credited scholar year, whether or not they are credited in the row's scholar year. Rows may exist for territories with no institution credited in the row's scholar year (<code>total_institutions</code> = 0).</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_deposit</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">FLOAT64</td>
 <td style="text-align: left;">Credit granted to the institutions of the territory for the row's scholar year (sum of all their educational deposits of that year), repeated on every month of the scholar year.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_amount_spent</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">FLOAT64</td>
 <td style="text-align: left;">Total amount spent (consumed) by the institutions of the territory during the specified month and school year.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_bookings</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Total number of bookings made by the institutions or beneficiaries of the territory during the specified month and school year.</td>
 </tr>
 <tr>
 <td style="text-align: left;">cumulative_total_amount_spent</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">FLOAT64</td>
 <td style="text-align: left;">Cumulative total amount spent by the institutions of the territory from the start of the given school year up to and including the specified month.</td>
 </tr>
 <tr>
 <td style="text-align: left;">cumulative_total_bookings</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Cumulative total number of bookings made within the territory from the start of the given school year up to and including the specified month.</td>
 </tr>
 </tbody>

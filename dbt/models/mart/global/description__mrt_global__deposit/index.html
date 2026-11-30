@@ -9602,10 +9602,6 @@
       
         
       
-        
-      
-        
-      
     
     
     
@@ -9650,62 +9646,6 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../machine_learning/feature/description__ml_feat__item_embedding_128/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Item Embedding 128
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../machine_learning/feature/description__ml_feat__item_embedding_refactor/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Item Embedding
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
             
               
                 
@@ -19341,6 +19281,7 @@
 <p><em>GRANT_15_17</em> refers to credits for users aged 15 to 17, capped at €80. This amount reflects specific age-based offers: €20 for users aged 15 and €30 for users aged 16 and 17.</p>
 <p><em>GRANT_18</em> covers credits for users aged 18, ranging between €300 and €500, with a duration of two years, offering an extended cultural allowance for this age group.</p>
 <p><em>Since the March 2025 reform</em>, GRANT_15_17 and GRANT_18 are being replaced, for new cohorts, by a single <em>GRANT_17_18</em> credit (150€, valid until the day before the beneficiary turns 21); 15–16-year-olds now receive <em>GRANT_FREE</em> (0€, granting access to free bookings only). GRANT_18 is therefore a legacy (pre-reform) credit: to measure conversion to an adult credit <strong>across</strong> the reform, count <code>GRANT_18</code> OR <code>GRANT_17_18</code> — never GRANT_18 alone, whose fall after March 2025 reflects the renaming, not a change in behaviour. Use <code>deposit_reform_category</code> to separate pre- and post-reform cohorts. A GRANT_17_18 deposit is a single deposit recredited at each age, and <code>deposit_reform_category</code> only keeps its last stage: <code>first_recredit_17_date</code> / <code>first_recredit_18_date</code> give the recredits of each deposit, and the young-person columns <code>first_credit_17_date</code> / <code>first_credit_18_date</code> / <code>user_has_credit_before_18</code> on mrt_global__user_beneficiary count who received the 17 and 18 credits across the reform.</p>
+<p>Bonus recredits are included in <code>total_recredit_amount</code>. Use <code>total_bonus_recredit_amount</code>, <code>total_bonus_recredit</code>, and <code>first_bonus_recredit_date</code> to analyze them separately. To count young people rather than deposits, count distinct <code>user_id</code> where <code>total_bonus_recredit &gt; 0</code>. The available recredit data does not identify the reason for a bonus, so these fields cannot distinguish disability-related bonuses from family financial situation bonuses.</p>
 <p>In this context, a "deposit" signifies a cultural credit allocated individually to users aged 15-18 through the application, granting access to cultural resources like books, digital goods, and various experiences. These deposits serve as financial allowances that differ by age and grant type (e.g., individual or duo offers), empowering users to engage with cultural activities either alone or with a companion.</p>
 
 <h2 id="table-description">Table description</h2>
@@ -19511,7 +19452,22 @@
 <tr>
 <td style="text-align: left;">total_recredit_amount</td>
 <td style="text-align: left;">FLOAT64</td>
-<td style="text-align: left;">Total amount recredited, in euros: age credits (RECREDIT_*) and balance transferred from a previous deposit (PREVIOUS_DEPOSIT). Age recredits are already included in the deposit amount (deposit_amount, or total_deposit_amount at user level), so the two must not be added.</td>
+<td style="text-align: left;">Total amount recredited, in euros, across all recredit types, including age credits (RECREDIT_*), balance transferred from a previous deposit (PREVIOUS_DEPOSIT), bonus credits (BONUS_CREDIT), and manual modifications. It includes total_bonus_recredit_amount: do not add them together. Age recredits are already included in deposit_amount (or total_deposit_amount at user level), so total_recredit_amount must not be added to it.</td>
+</tr>
+<tr>
+<td style="text-align: left;">total_bonus_recredit_amount</td>
+<td style="text-align: left;">FLOAT64</td>
+<td style="text-align: left;">Sum of BONUS_CREDIT recredit amounts on the deposit, in euros. Zero if there are no bonus recredits in the global deposit models; included in total_recredit_amount. This total does not distinguish the reasons for the bonus.</td>
+</tr>
+<tr>
+<td style="text-align: left;">total_bonus_recredit</td>
+<td style="text-align: left;">INT64</td>
+<td style="text-align: left;">Number of distinct BONUS_CREDIT recredits on the deposit. Zero if there are none in the global deposit models. Use a positive count to identify deposits with at least one bonus recredit, even when their summed amount is zero.</td>
+</tr>
+<tr>
+<td style="text-align: left;">first_bonus_recredit_date</td>
+<td style="text-align: left;">DATE</td>
+<td style="text-align: left;">Date of the earliest BONUS_CREDIT recredit on the deposit; null if there are none.</td>
 </tr>
 <tr>
 <td style="text-align: left;">first_recredit_17_date</td>

@@ -6,7 +6,7 @@ Each row represents the key indicators related to student EAC participation, cal
 
 | name                    | data_type | description                                                                                                                                  |
 | ----------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| partition_month         | STRING    | Indicates the first day of the month the KPI refers to.                                                                                      |
+| partition_month         | DATE      | Indicates the first day of the month the KPI refers to.                                                                                      |
 | scholar_year            | STRING    | Scholar year of the deposit.                                                                                                                 |
 | region_code             | INTEGER   | The official code of the region (région) containing the IRIS area.                                                                           |
 | region_name             | STRING    | The official name of the region containing the IRIS area.                                                                                    |

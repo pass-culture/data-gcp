@@ -117,7 +117,7 @@ An offer is considered bookable if it meets the following criteria:
 
 **is_coming_soon**: Indicates if the offer is published in the app but not bookable yet (coming soon).
 
-**item_id**: Identifier of the work (item) the offer belongs to, used internally by the data science team; several offers of the same book or film share an item_id.
+**item_id**: Identifier of the work (item) the offer belongs to, used internally by the data science team; several offers of the same book or film share an item_id, and so do all the offers of the same event series (e.g. the dates of a tour in different cities).
 
 **search_group_name**: Legacy: Category displayed in the application
 

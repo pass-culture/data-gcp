@@ -9602,10 +9602,6 @@
       
         
       
-        
-      
-        
-      
     
     
     
@@ -9650,62 +9646,6 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../machine_learning/feature/description__ml_feat__item_embedding_128/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Item Embedding 128
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../machine_learning/feature/description__ml_feat__item_embedding_refactor/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Item Embedding
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
             
               
                 
@@ -19352,227 +19292,227 @@ It is designed to be the central model providing beneficiaries indicators for ex
 <tbody>
 <tr>
 <td style="text-align: left;">partition_month</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">DATE</td>
 <td style="text-align: left;">Indicates the first day of the month the KPI refers to.</td>
 </tr>
 <tr>
 <td style="text-align: left;">region_name</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">The official name of the region containing the IRIS area.</td>
 </tr>
 <tr>
 <td style="text-align: left;">region_code</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">The official code of the region (région) containing the IRIS area.</td>
 </tr>
 <tr>
 <td style="text-align: left;">department_name</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">The official name of the department containing the IRIS area.</td>
 </tr>
 <tr>
 <td style="text-align: left;">department_code</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">The official code of the department (département) containing the IRIS area.</td>
 </tr>
 <tr>
 <td style="text-align: left;">epci_name</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">Name of the EPCI (Établissement Public de Coopération Intercommunale) of the user's registered address; 'non localisé' when not located. It reflects the user's last known address (geocoded in a full pass in February–March 2025, then re-geocoded as users change address), not necessarily their current residence.</td>
 </tr>
 <tr>
 <td style="text-align: left;">epci_code</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">Code of the EPCI (Etablissement Public de Cooperation Intercommunale) where the user is located.</td>
 </tr>
 <tr>
 <td style="text-align: left;">city_name</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">Name of the city associated with the user's registered address, at the arrondissement level for Paris, Lyon and Marseille (e.g. <code>Paris 1er Arrondissement</code>).</td>
 </tr>
 <tr>
 <td style="text-align: left;">city_code</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">INSEE code of the city associated with the user's registered address, at the arrondissement level for Paris, Lyon and Marseille (e.g. <code>75101</code>).</td>
 </tr>
 <tr>
 <td style="text-align: left;">municipality_label</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">Name of the municipality (commune) of <code>user_municipality_code</code> (e.g. <code>Paris</code> for every Paris arrondissement).</td>
 </tr>
 <tr>
 <td style="text-align: left;">municipality_code</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">The official INSEE code of the municipality (<em>commune</em>) the IRIS belongs to: the parent municipality for the arrondissements of Paris, Lyon and Marseille (<code>75056</code>, <code>69123</code>, <code>13055</code>), the municipality itself everywhere else. This is the level at which INSEE publishes municipal data (population, EPCI, density grid, zonings), so it is the code to join a municipality referential on — unlike <code>city_code</code>, which goes down to the arrondissement. Not a postal code.</td>
 </tr>
 <tr>
 <td style="text-align: left;">age_at_calculation</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">The user's age calculated at the specific reference date of the record (usually the end of the month). Unlike the current age, this value reflects the user's age at the historical point in time represented by the row.</td>
 </tr>
 <tr>
 <td style="text-align: left;">is_in_qpv</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">BOOLEAN</td>
 <td style="text-align: left;">Boolean. TRUE when the user's geocoded address falls inside a priority neighbourhood (QPV). Membership is computed on the geocoded address, not derived from the IRIS: one IRIS can mix addresses in and out of QPVs.</td>
 </tr>
 <tr>
 <td style="text-align: left;">macro_density_label</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">Two-class density of the user's registered address, derived from the INSEE municipal density grid: 'urbain' (levels 1 to 4), 'rural' (levels 5 to 7), or 'non localisé' when the address cannot be attached to a municipality. It reflects the user's last known address (geocoded in a full pass in February–March 2025, then re-geocoded as users change address), not necessarily their current residence.</td>
 </tr>
 <tr>
 <td style="text-align: left;">micro_density_label</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">String column. Label of the INSEE municipal density grid (grille communale de densité, 7 levels) of the municipality of the user's registered address; 'non localisé' when not located. It reflects the user's last known address (geocoded in a full pass in February–March 2025, then re-geocoded as users change address), not necessarily their current residence.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_actual_beneficiaries</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">The total count of active beneficiaries at the time of calculation. To be included, a user must have a non-expired credit and a remaining amount of credit available for booking.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_beneficiaries</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Number of beneficiaries at the end of the partition month, broken down by <code>age_at_calculation</code>. Counts every user with an active account (or suspended upon user request) who has ever received credit, regardless of whether the credit is currently active, exhausted, or expired. A user's <code>age_at_calculation</code> is recomputed each month, so the same user can appear in different age buckets across partition_months. Not a true running total — users with deactivated accounts drop from the count.</td>
 </tr>
 <tr>
 <td style="text-align: left;">cell_key_beneficiaries</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Cell key (0-255) of the matching count, used to perturb that count on publication (statistical disclosure control, cell key method): the salted record keys of the counted users, each user once, summed modulo 256. Neither a measure nor a dimension: do not display it. When rows covering disjoint sets of users are aggregated, the key of the aggregate is mod(abs(sum(cell_key)), 256), not the plain sum: it equals the key computed directly from the users of the aggregate.</td>
 </tr>
 <tr>
 <td style="text-align: left;">cell_key_actual_beneficiaries</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Cell key (0-255) of the matching count, used to perturb that count on publication (statistical disclosure control, cell key method): the salted record keys of the counted users, each user once, summed modulo 256. Neither a measure nor a dimension: do not display it. When rows covering disjoint sets of users are aggregated, the key of the aggregate is mod(abs(sum(cell_key)), 256), not the plain sum: it equals the key computed directly from the users of the aggregate.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_actual_beneficiaries_not_in_education</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Active beneficiaries (see <code>total_actual_beneficiaries</code>) who are not in education: declared activity neither Collégien, Lycéen, Etudiant, Apprenti nor Alternant, or no declared activity.</td>
 </tr>
 <tr>
 <td style="text-align: left;">cell_key_actual_beneficiaries_not_in_education</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Cell key (0-255) of the matching count, used to perturb that count on publication (statistical disclosure control, cell key method): the salted record keys of the counted users, each user once, summed modulo 256. Neither a measure nor a dimension: do not display it. When rows covering disjoint sets of users are aggregated, the key of the aggregate is mod(abs(sum(cell_key)), 256), not the plain sum: it equals the key computed directly from the users of the aggregate.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_actual_beneficiaries_male</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Active beneficiaries (see <code>total_actual_beneficiaries</code>) whose civility is M.</td>
 </tr>
 <tr>
 <td style="text-align: left;">cell_key_actual_beneficiaries_male</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Cell key (0-255) of the matching count, used to perturb that count on publication (statistical disclosure control, cell key method): the salted record keys of the counted users, each user once, summed modulo 256. Neither a measure nor a dimension: do not display it. When rows covering disjoint sets of users are aggregated, the key of the aggregate is mod(abs(sum(cell_key)), 256), not the plain sum: it equals the key computed directly from the users of the aggregate.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_actual_beneficiaries_female</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Active beneficiaries (see <code>total_actual_beneficiaries</code>) whose civility is Mme.</td>
 </tr>
 <tr>
 <td style="text-align: left;">cell_key_actual_beneficiaries_female</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Cell key (0-255) of the matching count, used to perturb that count on publication (statistical disclosure control, cell key method): the salted record keys of the counted users, each user once, summed modulo 256. Neither a measure nor a dimension: do not display it. When rows covering disjoint sets of users are aggregated, the key of the aggregate is mod(abs(sum(cell_key)), 256), not the plain sum: it equals the key computed directly from the users of the aggregate.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_actual_beneficiaries_without_civility</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Active beneficiaries (see <code>total_actual_beneficiaries</code>) who did not declare a civility.</td>
 </tr>
 <tr>
 <td style="text-align: left;">cell_key_actual_beneficiaries_without_civility</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Cell key (0-255) of the matching count, used to perturb that count on publication (statistical disclosure control, cell key method): the salted record keys of the counted users, each user once, summed modulo 256. Neither a measure nor a dimension: do not display it. When rows covering disjoint sets of users are aggregated, the key of the aggregate is mod(abs(sum(cell_key)), 256), not the plain sum: it equals the key computed directly from the users of the aggregate.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_actual_beneficiaries_activity_apprenti</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Active beneficiaries (see <code>total_actual_beneficiaries</code>) whose declared activity is the one named by the column suffix (apprenti, chomeur, volontaire, alternant, employe, etudiant, lyceen, collegien, inactif). Beneficiaries with another or no declared activity are in none of these columns.</td>
 </tr>
 <tr>
 <td style="text-align: left;">cell_key_actual_beneficiaries_activity_apprenti</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Cell key (0-255) of the matching count, used to perturb that count on publication (statistical disclosure control, cell key method): the salted record keys of the counted users, each user once, summed modulo 256. Neither a measure nor a dimension: do not display it. When rows covering disjoint sets of users are aggregated, the key of the aggregate is mod(abs(sum(cell_key)), 256), not the plain sum: it equals the key computed directly from the users of the aggregate.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_actual_beneficiaries_activity_chomeur</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Active beneficiaries (see <code>total_actual_beneficiaries</code>) whose declared activity is the one named by the column suffix (apprenti, chomeur, volontaire, alternant, employe, etudiant, lyceen, collegien, inactif). Beneficiaries with another or no declared activity are in none of these columns.</td>
 </tr>
 <tr>
 <td style="text-align: left;">cell_key_actual_beneficiaries_activity_chomeur</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Cell key (0-255) of the matching count, used to perturb that count on publication (statistical disclosure control, cell key method): the salted record keys of the counted users, each user once, summed modulo 256. Neither a measure nor a dimension: do not display it. When rows covering disjoint sets of users are aggregated, the key of the aggregate is mod(abs(sum(cell_key)), 256), not the plain sum: it equals the key computed directly from the users of the aggregate.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_actual_beneficiaries_activity_volontaire</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Active beneficiaries (see <code>total_actual_beneficiaries</code>) whose declared activity is the one named by the column suffix (apprenti, chomeur, volontaire, alternant, employe, etudiant, lyceen, collegien, inactif). Beneficiaries with another or no declared activity are in none of these columns.</td>
 </tr>
 <tr>
 <td style="text-align: left;">cell_key_actual_beneficiaries_activity_volontaire</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Cell key (0-255) of the matching count, used to perturb that count on publication (statistical disclosure control, cell key method): the salted record keys of the counted users, each user once, summed modulo 256. Neither a measure nor a dimension: do not display it. When rows covering disjoint sets of users are aggregated, the key of the aggregate is mod(abs(sum(cell_key)), 256), not the plain sum: it equals the key computed directly from the users of the aggregate.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_actual_beneficiaries_activity_alternant</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Active beneficiaries (see <code>total_actual_beneficiaries</code>) whose declared activity is the one named by the column suffix (apprenti, chomeur, volontaire, alternant, employe, etudiant, lyceen, collegien, inactif). Beneficiaries with another or no declared activity are in none of these columns.</td>
 </tr>
 <tr>
 <td style="text-align: left;">cell_key_actual_beneficiaries_activity_alternant</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Cell key (0-255) of the matching count, used to perturb that count on publication (statistical disclosure control, cell key method): the salted record keys of the counted users, each user once, summed modulo 256. Neither a measure nor a dimension: do not display it. When rows covering disjoint sets of users are aggregated, the key of the aggregate is mod(abs(sum(cell_key)), 256), not the plain sum: it equals the key computed directly from the users of the aggregate.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_actual_beneficiaries_activity_employe</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Active beneficiaries (see <code>total_actual_beneficiaries</code>) whose declared activity is the one named by the column suffix (apprenti, chomeur, volontaire, alternant, employe, etudiant, lyceen, collegien, inactif). Beneficiaries with another or no declared activity are in none of these columns.</td>
 </tr>
 <tr>
 <td style="text-align: left;">cell_key_actual_beneficiaries_activity_employe</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Cell key (0-255) of the matching count, used to perturb that count on publication (statistical disclosure control, cell key method): the salted record keys of the counted users, each user once, summed modulo 256. Neither a measure nor a dimension: do not display it. When rows covering disjoint sets of users are aggregated, the key of the aggregate is mod(abs(sum(cell_key)), 256), not the plain sum: it equals the key computed directly from the users of the aggregate.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_actual_beneficiaries_activity_etudiant</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Active beneficiaries (see <code>total_actual_beneficiaries</code>) whose declared activity is the one named by the column suffix (apprenti, chomeur, volontaire, alternant, employe, etudiant, lyceen, collegien, inactif). Beneficiaries with another or no declared activity are in none of these columns.</td>
 </tr>
 <tr>
 <td style="text-align: left;">cell_key_actual_beneficiaries_activity_etudiant</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Cell key (0-255) of the matching count, used to perturb that count on publication (statistical disclosure control, cell key method): the salted record keys of the counted users, each user once, summed modulo 256. Neither a measure nor a dimension: do not display it. When rows covering disjoint sets of users are aggregated, the key of the aggregate is mod(abs(sum(cell_key)), 256), not the plain sum: it equals the key computed directly from the users of the aggregate.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_actual_beneficiaries_activity_lyceen</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Active beneficiaries (see <code>total_actual_beneficiaries</code>) whose declared activity is the one named by the column suffix (apprenti, chomeur, volontaire, alternant, employe, etudiant, lyceen, collegien, inactif). Beneficiaries with another or no declared activity are in none of these columns.</td>
 </tr>
 <tr>
 <td style="text-align: left;">cell_key_actual_beneficiaries_activity_lyceen</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Cell key (0-255) of the matching count, used to perturb that count on publication (statistical disclosure control, cell key method): the salted record keys of the counted users, each user once, summed modulo 256. Neither a measure nor a dimension: do not display it. When rows covering disjoint sets of users are aggregated, the key of the aggregate is mod(abs(sum(cell_key)), 256), not the plain sum: it equals the key computed directly from the users of the aggregate.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_actual_beneficiaries_activity_collegien</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Active beneficiaries (see <code>total_actual_beneficiaries</code>) whose declared activity is the one named by the column suffix (apprenti, chomeur, volontaire, alternant, employe, etudiant, lyceen, collegien, inactif). Beneficiaries with another or no declared activity are in none of these columns.</td>
 </tr>
 <tr>
 <td style="text-align: left;">cell_key_actual_beneficiaries_activity_collegien</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Cell key (0-255) of the matching count, used to perturb that count on publication (statistical disclosure control, cell key method): the salted record keys of the counted users, each user once, summed modulo 256. Neither a measure nor a dimension: do not display it. When rows covering disjoint sets of users are aggregated, the key of the aggregate is mod(abs(sum(cell_key)), 256), not the plain sum: it equals the key computed directly from the users of the aggregate.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_actual_beneficiaries_activity_inactif</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Active beneficiaries (see <code>total_actual_beneficiaries</code>) whose declared activity is the one named by the column suffix (apprenti, chomeur, volontaire, alternant, employe, etudiant, lyceen, collegien, inactif). Beneficiaries with another or no declared activity are in none of these columns.</td>
 </tr>
 <tr>
 <td style="text-align: left;">cell_key_actual_beneficiaries_activity_inactif</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Cell key (0-255) of the matching count, used to perturb that count on publication (statistical disclosure control, cell key method): the salted record keys of the counted users, each user once, summed modulo 256. Neither a measure nor a dimension: do not display it. When rows covering disjoint sets of users are aggregated, the key of the aggregate is mod(abs(sum(cell_key)), 256), not the plain sum: it equals the key computed directly from the users of the aggregate.</td>
 </tr>
 </tbody>

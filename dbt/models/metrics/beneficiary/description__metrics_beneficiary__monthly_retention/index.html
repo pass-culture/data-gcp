@@ -9602,10 +9602,6 @@
       
         
       
-        
-      
-        
-      
     
     
     
@@ -9650,62 +9646,6 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../machine_learning/feature/description__ml_feat__item_embedding_128/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Item Embedding 128
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../machine_learning/feature/description__ml_feat__item_embedding_refactor/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Item Embedding
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
             
               
                 
@@ -19352,37 +19292,37 @@
 <tbody>
 <tr>
 <td style="text-align: left;">activity_month</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">DATE</td>
 <td style="text-align: left;">The month during which the connection and engagement metrics are measured (format: YYYY-MM-01).</td>
 </tr>
 <tr>
 <td style="text-align: left;">deposit_reform_category</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">Categorizes deposits relative to the March 2025 reform: pre-reform ('15_17_pre_reform' for GRANT_15_17, '18_pre_reform' and '18_experiment_phase' for GRANT_18 up to or above €300) vs post-reform ('17_post_reform' and '18_post_reform' for GRANT_17_18, '15_16_post_reform' for GRANT_FREE). For GRANT_17_18 it carries only the LATEST stage: a deposit created at 17 and recredited at 18 is '18_post_reform', so '17_post_reform' misses about a third of 17-credit recipients; read RECREDIT_17 / RECREDIT_18 in the recredit table instead.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_mau</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Total Monthly Active Users (MAU): the count of unique beneficiaries who visited the platform during the month.</td>
 </tr>
 <tr>
 <td style="text-align: left;">avg_dau</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">NUMERIC</td>
 <td style="text-align: left;">Average Daily Active Users (DAU): the average number of unique active beneficiaries per day over the course of the month.</td>
 </tr>
 <tr>
 <td style="text-align: left;">pct_stickiness_dau_mau_ratio</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">NUMERIC</td>
 <td style="text-align: left;">User stickiness ratio calculated as <code>(avg_dau / total_mau)</code>, representing how frequently monthly active users return to the platform on a daily basis.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_eligible_users</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Total number of beneficiaries eligible with at least 5 euros remaining credit to connect and use their pass Culture credit during the month.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_connected_users</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Total number of eligible beneficiaries who successfully logged in or connected to the platform at least once during the month.</td>
 </tr>
 <tr>

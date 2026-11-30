@@ -9602,10 +9602,6 @@
       
         
       
-        
-      
-        
-      
     
     
     
@@ -9650,62 +9646,6 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../machine_learning/feature/description__ml_feat__item_embedding_128/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Item Embedding 128
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../machine_learning/feature/description__ml_feat__item_embedding_refactor/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Item Embedding
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
             
               
                 
@@ -19352,42 +19292,42 @@ It is designed to be the central model providing beneficiary coverage indicators
 <tbody>
 <tr>
 <td style="text-align: left;">partition_month</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">DATE</td>
 <td style="text-align: left;">Indicates the first day of the month the KPI refers to.</td>
 </tr>
 <tr>
 <td style="text-align: left;">region_name</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">The official name of the region containing the IRIS area.</td>
 </tr>
 <tr>
 <td style="text-align: left;">region_code</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">The official code of the region (région) containing the IRIS area.</td>
 </tr>
 <tr>
 <td style="text-align: left;">department_name</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">The official name of the department containing the IRIS area.</td>
 </tr>
 <tr>
 <td style="text-align: left;">department_code</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">The official code of the department (département) containing the IRIS area.</td>
 </tr>
 <tr>
 <td style="text-align: left;">milestone_age</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Age milestone in whole years, used to determine users eligibility: months between birth month and the observation month divided by 12, kept when it is an integer, so milestone_age N is the cohort turning N that month. Stored as INT64 in the beneficiary and population coverage exports, STRING in int_kpi__population_coverage and metrics_population__coverage.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_monthly_beneficiaries</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Number of distinct beneficiaries with an active credit during the partition month whose age in months, that month, is exactly the milestone age, by department. Monthly count, not rolled (0 on a month without any such beneficiary): <code>total_beneficiaries_last_12_months</code> is its sum over the current and 11 previous calendar months.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_beneficiaries_last_12_months</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Rolling sum of distinct users over the last 12 months for a given age and department: the sum of monthly distinct-user counts over the current and 11 previous months, so a user active in several months is counted once per month.</td>
 </tr>
 <tr>

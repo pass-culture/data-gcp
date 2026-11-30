@@ -9602,10 +9602,6 @@
       
         
       
-        
-      
-        
-      
     
     
     
@@ -9650,62 +9646,6 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../machine_learning/feature/description__ml_feat__item_embedding_128/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Item Embedding 128
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../machine_learning/feature/description__ml_feat__item_embedding_refactor/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Item Embedding
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
             
               
                 
@@ -19352,82 +19292,82 @@ It is designed to be the central model providing beneficiary diversity indicator
 <tbody>
 <tr>
 <td style="text-align: left;">deposit_expiration_month</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">DATE</td>
 <td style="text-align: left;">The month when the beneficiary's deposit expires.</td>
 </tr>
 <tr>
 <td style="text-align: left;">is_statistic_secret</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">BOOLEAN</td>
 <td style="text-align: left;">A boolean flag indicating whether the data point is subject to statistical confidentiality (true) or not (false). This is triggered when the KPI falls below a minimum threshold to protect individual privacy and prevent re-identification.</td>
 </tr>
 <tr>
 <td style="text-align: left;">region_name</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">The official name of the region containing the IRIS area.</td>
 </tr>
 <tr>
 <td style="text-align: left;">region_code</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">The official code of the region (région) containing the IRIS area.</td>
 </tr>
 <tr>
 <td style="text-align: left;">department_name</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">The official name of the department containing the IRIS area.</td>
 </tr>
 <tr>
 <td style="text-align: left;">department_code</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">The official code of the department (département) containing the IRIS area.</td>
 </tr>
 <tr>
 <td style="text-align: left;">epci_name</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">Name of the EPCI (Établissement Public de Coopération Intercommunale) of the user's registered address; 'non localisé' when not located. It reflects the user's last known address (geocoded in a full pass in February–March 2025, then re-geocoded as users change address), not necessarily their current residence.</td>
 </tr>
 <tr>
 <td style="text-align: left;">epci_code</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">Code of the EPCI (Etablissement Public de Cooperation Intercommunale) where the user is located.</td>
 </tr>
 <tr>
 <td style="text-align: left;">city_name</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">Name of the city associated with the user's registered address, at the arrondissement level for Paris, Lyon and Marseille (e.g. <code>Paris 1er Arrondissement</code>).</td>
 </tr>
 <tr>
 <td style="text-align: left;">city_code</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">INSEE code of the city associated with the user's registered address, at the arrondissement level for Paris, Lyon and Marseille (e.g. <code>75101</code>).</td>
 </tr>
 <tr>
 <td style="text-align: left;">municipality_label</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">Name of the municipality (commune) of <code>user_municipality_code</code> (e.g. <code>Paris</code> for every Paris arrondissement).</td>
 </tr>
 <tr>
 <td style="text-align: left;">municipality_code</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">The official INSEE code of the municipality (<em>commune</em>) the IRIS belongs to: the parent municipality for the arrondissements of Paris, Lyon and Marseille (<code>75056</code>, <code>69123</code>, <code>13055</code>), the municipality itself everywhere else. This is the level at which INSEE publishes municipal data (population, EPCI, density grid, zonings), so it is the code to join a municipality referential on — unlike <code>city_code</code>, which goes down to the arrondissement. Not a postal code.</td>
 </tr>
 <tr>
 <td style="text-align: left;">is_in_qpv</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">BOOLEAN</td>
 <td style="text-align: left;">Boolean. TRUE when the user's geocoded address falls inside a priority neighbourhood (QPV). Membership is computed on the geocoded address, not derived from the IRIS: one IRIS can mix addresses in and out of QPVs.</td>
 </tr>
 <tr>
 <td style="text-align: left;">macro_density_label</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">Two-class density of the user's registered address, derived from the INSEE municipal density grid: 'urbain' (levels 1 to 4), 'rural' (levels 5 to 7), or 'non localisé' when the address cannot be attached to a municipality. It reflects the user's last known address (geocoded in a full pass in February–March 2025, then re-geocoded as users change address), not necessarily their current residence.</td>
 </tr>
 <tr>
 <td style="text-align: left;">micro_density_label</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">String column. Label of the INSEE municipal density grid (grille communale de densité, 7 levels) of the municipality of the user's registered address; 'non localisé' when not located. It reflects the user's last known address (geocoded in a full pass in February–March 2025, then re-geocoded as users change address), not necessarily their current residence.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_category_booked_beneficiaries</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">The number of beneficiaries who made at least one non-cancelled booking in the specific category by the time their credit expired.</td>
 </tr>
 <tr>

@@ -9602,10 +9602,6 @@
       
         
       
-        
-      
-        
-      
     
     
     
@@ -9650,62 +9646,6 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../machine_learning/feature/description__ml_feat__item_embedding_128/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Item Embedding 128
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../machine_learning/feature/description__ml_feat__item_embedding_refactor/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Item Embedding
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
             
               
                 
@@ -19353,92 +19293,92 @@ The credit allocated at 18 years old remains valid and available until the eve o
 <tbody>
 <tr>
 <td style="text-align: left;">deposit_expiration_month</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">DATE</td>
 <td style="text-align: left;">Month in which the beneficiaries' last deposit expired, as the first day of the month. Only closed months are present: deposits expiring in the current month are excluded.</td>
 </tr>
 <tr>
 <td style="text-align: left;">region_name</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">Region name of the user's registered address.</td>
 </tr>
 <tr>
 <td style="text-align: left;">department_name</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">Department name associated with the user's registered address.</td>
 </tr>
 <tr>
 <td style="text-align: left;">department_code</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">Department code associated with the user's registered address.</td>
 </tr>
 <tr>
 <td style="text-align: left;">epci_name</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">Name of the EPCI (Établissement Public de Coopération Intercommunale) of the user's registered address; 'non localisé' when not located. It reflects the user's last known address (geocoded in a full pass in February–March 2025, then re-geocoded as users change address), not necessarily their current residence.</td>
 </tr>
 <tr>
 <td style="text-align: left;">epci_code</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">Code of the EPCI (Etablissement Public de Cooperation Intercommunale) where the user is located.</td>
 </tr>
 <tr>
 <td style="text-align: left;">city_code</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">INSEE code of the city associated with the user's registered address, at the arrondissement level for Paris, Lyon and Marseille (e.g. <code>75101</code>).</td>
 </tr>
 <tr>
 <td style="text-align: left;">city_name</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">Name of the city associated with the user's registered address, at the arrondissement level for Paris, Lyon and Marseille (e.g. <code>Paris 1er Arrondissement</code>).</td>
 </tr>
 <tr>
 <td style="text-align: left;">municipality_label</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">Name of the municipality (commune) of <code>user_municipality_code</code> (e.g. <code>Paris</code> for every Paris arrondissement).</td>
 </tr>
 <tr>
 <td style="text-align: left;">municipality_code</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">The official INSEE code of the municipality (<em>commune</em>) the IRIS belongs to: the parent municipality for the arrondissements of Paris, Lyon and Marseille (<code>75056</code>, <code>69123</code>, <code>13055</code>), the municipality itself everywhere else. This is the level at which INSEE publishes municipal data (population, EPCI, density grid, zonings), so it is the code to join a municipality referential on — unlike <code>city_code</code>, which goes down to the arrondissement. Not a postal code.</td>
 </tr>
 <tr>
 <td style="text-align: left;">is_in_qpv</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">BOOLEAN</td>
 <td style="text-align: left;">Boolean. TRUE when the user's geocoded address falls inside a priority neighbourhood (QPV). Membership is computed on the geocoded address, not derived from the IRIS: one IRIS can mix addresses in and out of QPVs.</td>
 </tr>
 <tr>
 <td style="text-align: left;">macro_density_label</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">Two-class density of the user's registered address, derived from the INSEE municipal density grid: 'urbain' (levels 1 to 4), 'rural' (levels 5 to 7), or 'non localisé' when the address cannot be attached to a municipality. It reflects the user's last known address (geocoded in a full pass in February–March 2025, then re-geocoded as users change address), not necessarily their current residence.</td>
 </tr>
 <tr>
 <td style="text-align: left;">micro_density_label</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">STRING</td>
 <td style="text-align: left;">String column. Label of the INSEE municipal density grid (grille communale de densité, 7 levels) of the municipality of the user's registered address; 'non localisé' when not located. It reflects the user's last known address (geocoded in a full pass in February–March 2025, then re-geocoded as users change address), not necessarily their current residence.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_expired_deposit_beneficiaries</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Number of beneficiaries whose GRANT_18 or GRANT_17_18 deposit expired during the month (closed months only). This column serves as the denominator (baseline) for calculating percentages related to user behavior at the end of their eligibility period (e.g., the proportion of users who diversified their bookings).</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_deposit_amount_at_expiration</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">NUMERIC</td>
 <td style="text-align: left;">The total amount of all credits received by beneficiaries whose deposit reached its expiration date during the given month. Divide <code>total_actual_amount_spent_at_expiration</code> by it to get the share of credits spent.</td>
 </tr>
 <tr>
 <td style="text-align: left;">average_deposit_amount_at_expiration</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">NUMERIC</td>
 <td style="text-align: left;">The average deposit amount allocated per beneficiary at the time of expiration. Do not average it across rows: recompute it from the totals.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_actual_amount_spent_at_expiration</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">NUMERIC</td>
 <td style="text-align: left;">The total deposit amount effectively spent by beneficiaries before it expired.</td>
 </tr>
 <tr>
 <td style="text-align: left;">average_actual_amount_spent_at_expiration</td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;">NUMERIC</td>
 <td style="text-align: left;">The average deposit amount effectively spent per beneficiary at the time of expiration. Do not average it across rows: recompute it from the totals.</td>
 </tr>
 </tbody>

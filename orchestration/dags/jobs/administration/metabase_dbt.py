@@ -3,7 +3,7 @@ import datetime
 from airflow import DAG
 from airflow.models import Param
 from common import macros
-from common.callback import on_failure_vm_callback
+from common.alerts.task_fail import task_fail_slack_alert
 from common.config import (
     DAG_FOLDER,
     DAG_TAGS,
@@ -11,27 +11,24 @@ from common.config import (
     GCP_PROJECT_ID,
     GCS_AIRFLOW_BUCKET,
 )
-from common.operators.gce import (
-    DeleteGCEOperator,
-    InstallDependenciesOperator,
-    SSHGCEOperator,
-    StartGCEOperator,
-)
+from common.operators.kubernetes import CustomKubernetesPodOperator
 from common.utils import (
     get_airflow_schedule,
 )
+from kubernetes.client import V1ResourceRequirements
 
 DAG_NAME = "metabase-dbt"
-BASE_PATH = "data-gcp/jobs/etl_jobs/external/metabase-dbt"
-dag_config = {
-    "PROJECT_NAME": GCP_PROJECT_ID,
-    "ENV_SHORT_NAME": ENV_SHORT_NAME,
-}
+MICROSERVICE_PATH = "jobs/etl_jobs/external/metabase-dbt"
+# The dbt manifest is loaded in memory: above the default 1Gi limit.
+CONTAINER_RESOURCES = V1ResourceRequirements(
+    requests={"cpu": "0.5", "memory": "1Gi"},
+    limits={"cpu": "1", "memory": "3Gi"},
+)
 
 default_dag_args = {
     "start_date": datetime.datetime(2020, 12, 21),
     "retries": 0,
-    "on_failure_callback": on_failure_vm_callback,
+    "on_failure_callback": task_fail_slack_alert,
     "retry_delay": datetime.timedelta(minutes=5),
     "project_id": GCP_PROJECT_ID,
 }
@@ -52,10 +49,6 @@ with DAG(
             default="production" if ENV_SHORT_NAME == "prod" else "master",
             type="string",
         ),
-        "instance_name": Param(
-            default=f"metabase-dbt-{ENV_SHORT_NAME}",
-            type="string",
-        ),
         "airflow_bucket_name": Param(
             default=GCS_AIRFLOW_BUCKET,
             type="string",
@@ -69,50 +62,44 @@ with DAG(
             type="string",
         ),
     },
-    tags=[DAG_TAGS.VM.value, DAG_TAGS.DE.value],
+    tags=[DAG_TAGS.POD.value, DAG_TAGS.DE.value],
 ) as dag:
-    gce_instance_start = StartGCEOperator(
-        instance_name="{{ params.instance_name }}",
-        task_id="gce_start_task",
-        labels={"dag_name": DAG_NAME},
-    )
-    fetch_install_code = InstallDependenciesOperator(
-        task_id="fetch_install_code",
-        instance_name="{{ params.instance_name }}",
-        branch="{{ params.branch }}",
-        base_dir=BASE_PATH,
-        python_version="3.13",
-        retries=2,
-        dag=dag,
+    kpo_common = dict(
+        orchestration_mode="celery",
+        queue="k8s-watcher",
+        runtime_mode="gitsynced",
+        runtime_branch="{{ params.branch }}",
+        runtime_image="py313",
+        runtime_image_tag="v1",
+        microservice_path=MICROSERVICE_PATH,
+        env_vars={"PROJECT_NAME": GCP_PROJECT_ID},
+        container_resources=CONTAINER_RESOURCES,
     )
 
-    export_models_to_metabase = SSHGCEOperator(
+    export_models_to_metabase = CustomKubernetesPodOperator(
         task_id="export_models_to_metabase",
-        instance_name="{{ params.instance_name }}",
-        base_dir=BASE_PATH,
-        environment=dag_config,
-        command="uv run main.py export-models --airflow-bucket-name {{ params.airflow_bucket_name}} ",
-        do_xcom_push=True,
+        arguments=[
+            "main.py",
+            "export-models",
+            "--airflow-bucket-name",
+            "{{ params.airflow_bucket_name }}",
+        ],
+        **kpo_common,
     )
 
-    export_exposures_to_airflow = SSHGCEOperator(
+    export_exposures_to_airflow = CustomKubernetesPodOperator(
         task_id="export_exposures_to_airflow",
-        instance_name="{{ params.instance_name }}",
-        base_dir=BASE_PATH,
-        environment=dag_config,
-        command="uv run main.py export-exposures --airflow-bucket-name {{ params.airflow_bucket_name}} --exposure-dataset-name {{ params.exposure_dataset_name }} --exposure-table-name {{ params.exposure_table_name }}",
-        do_xcom_push=True,
+        arguments=[
+            "main.py",
+            "export-exposures",
+            "--airflow-bucket-name",
+            "{{ params.airflow_bucket_name }}",
+            "--exposure-dataset-name",
+            "{{ params.exposure_dataset_name }}",
+            "--exposure-table-name",
+            "{{ params.exposure_table_name }}",
+        ],
+        **kpo_common,
     )
 
-    gce_instance_stop = DeleteGCEOperator(
-        task_id="gce_stop_task",
-        instance_name="{{ params.instance_name }}",
-    )
-
-    (
-        gce_instance_start
-        >> fetch_install_code
-        >> export_models_to_metabase
-        >> export_exposures_to_airflow
-        >> gce_instance_stop
-    )
+    export_models_to_metabase >> export_exposures_to_airflow

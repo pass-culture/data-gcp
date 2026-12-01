@@ -7,7 +7,7 @@ description: How to calculate the number of used individual bookings and the amo
 
 ### Definition
 
-Number of used individual bookings made by beneficiaries (`total_used_bookings`) and amount they spent from their pass Culture credit (`total_used_amount`, in euros), by month of use, territory of **residence of the young person** and offer category. Categories are as declared by the cultural partner when creating the offer.
+Number of used individual bookings made by beneficiaries (`total_used_bookings`) and amount they spent from their pass Culture credit (`total_used_amount`, in euros), by month of use, territory of **residence of the young person** (department, QPV, urban / rural) and offer category. Categories are as declared by the cultural partner when creating the offer.
 
 Unlike the [venue territory KPIs](../partners/individual_bookings_venue_territory.md), bookings are counted when used, whether or not they are already in a payment batch.
 
@@ -19,26 +19,28 @@ Unlike the [venue territory KPIs](../partners/individual_bookings_venue_territor
 
 ### Calculation
 
-Rows with `offer_category_id = 'ALL'` hold the territory total; the other rows the categories. Never sum the two together. Each level (`DEP`, `REG`, `GROUP`, `NAT`) has its own rows: filter on it, never sum departments.
-
-The share of a category divides it by the `ALL` row of the same month and territory. Don't divide by the sum of the category rows: masked categories are NULL and the `ALL` row has its own mask, so that sum is not the territory total.
+Each row is a fine cell: department × QPV × urban / rural × category. There is no total row: sum the rows for a region, France, all categories or all QPV / density values. The sums equal the totals of external reporting, which reads the same rows. Masked rows are NULL and left out of the sums (about 0.006% of the bookings and amounts since 2022). Rows with `is_in_qpv` NULL merge the two QPV values of a small cell (about 0.01%): leave them out of a QPV / non-QPV comparison.
 
 ```sql
+WITH by_category AS (
+    SELECT
+        partition_month,
+        is_in_qpv,
+        offer_category_id,
+        SUM(total_used_bookings) AS used_bookings,
+        SUM(total_used_amount) AS amount_spent
+    FROM `booking_beneficiary`
+    GROUP BY partition_month, is_in_qpv, offer_category_id
+)
+
 SELECT
-    partition_month,
-    offer_category_id,
-    total_used_bookings AS used_bookings,
-    total_used_amount AS amount_spent,
+    *,
     SAFE_DIVIDE(
-        total_used_bookings,
-        MAX(IF(offer_category_id = 'ALL', total_used_bookings, NULL)) OVER (
-            PARTITION BY partition_month, territory_level, territory_code
-        )
+        used_bookings,
+        SUM(used_bookings) OVER (PARTITION BY partition_month, is_in_qpv)
     ) AS category_share
-FROM `booking_beneficiary`
-WHERE territory_level = 'NAT'
-QUALIFY offer_category_id != 'ALL'
-ORDER BY partition_month, used_bookings DESC
+FROM by_category
+ORDER BY partition_month, is_in_qpv, used_bookings DESC
 ```
 
 ### Available dimensions
@@ -46,8 +48,11 @@ ORDER BY partition_month, used_bookings DESC
 | Dimension | Column | Description |
 |-----------|--------|-------------|
 | Month of use | `partition_month` | Month when the booking was used |
-| Territory | `territory_level`, `territory_code`, `territory_name` | Territory of residence, one level per row: `DEP`, `REG`, `GROUP` (METRO / DROM / COM), `NAT` |
-| Parent region | `region_code` | Region of a department (NULL for overseas collectivities) |
+| Department | `department_code`, `department_name` | Department of residence of the beneficiary |
+| Region | `region_code`, `region_name` | Region of residence (no code for overseas collectivities) |
+| Territory group | `territory_group` | METRO, DROM or COM |
+| QPV | `is_in_qpv` | Beneficiary living in a priority neighbourhood (QPV); NULL when both values are merged |
+| Urban / rural | `macro_density_label` | Density of the municipality of residence (`urbain`, `rural`, `non localisé`) |
 | Category | `offer_category_id` | Offer category |
 
 ### Temporal tracking
@@ -56,11 +61,11 @@ ORDER BY partition_month, used_bookings DESC
 
 ### Data protection
 
-Low count rule, applied once in [exp_base__booking_beneficiary](../../models/export/export_base/description__exp_base__booking_beneficiary.md). Values are not perturbed, but a row is NULL on every month (`is_low_count` TRUE) when fewer than 5 distinct beneficiaries account for it since 2022 (the bookers of the territory for an `ALL` row, of the category in the territory for a category row), or when the territory has fewer than 20 bookers for a category row. A secondary mask hides one more department when a region, group or France total would otherwise give a masked set of 1 to 4 bookers by subtraction. Each level is computed on unmasked data, so regions and France are exact.
+Low count rule, applied once in [exp_base__booking_beneficiary](../../models/export/export_base/description__exp_base__booking_beneficiary.md). Values are not perturbed. A cell where fewer than 5 distinct beneficiaries booked in the category since 2022 is merged with the other QPV value of its urban / rural area when external reporting gives the total of that area (no masked municipality), and NULL on every month (`is_low_count` TRUE) otherwise. External reporting sums these rows for France, the regions and the departments, so a masked cell cannot be recovered by subtraction.
 
 ### Notes and caveats
 
 - The territory is the **current** address of the beneficiary, not his address at booking date: a young person who moved has all his past bookings in his new department.
-- Bookings of users no longer known as beneficiaries (deleted, suspended, GRANT_FREE accounts: about 0.2% of the used bookings) have no residence and are left out, national total included. Beneficiaries without a located address are counted in France only.
+- Bookings of users no longer known as beneficiaries (deleted, suspended, GRANT_FREE accounts: about 0.2% of the used bookings) have no residence and are left out, national total included. Beneficiaries without a located address have no department code: they count in France only.
 - Category rows cover the external reporting categories (`get_categories()`); marginal categories are kept as is (`MEDIA`, `CARTE_JEUNES`: about 1,000-1,500 bookings a year each; `LIVRE` and `CINEMA` make up 85% of the bookings).
 - Amounts are booking amounts paid with the credit: this is the young people's spending, not the partners' revenue.

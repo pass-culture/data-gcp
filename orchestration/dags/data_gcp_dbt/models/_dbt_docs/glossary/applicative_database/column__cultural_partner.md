@@ -23,3 +23,8 @@
 {% docs column__partner_qpv_code %}Code of the QPV containing the cultural partner's geocoded address, null otherwise.{% enddocs %}
 {% docs column__partner_qpv_name %}Name of the QPV containing the cultural partner's geocoded address; `hors QPV` if geocoded outside any QPV; `non localisé` if not geocoded.{% enddocs %}
 {% docs column__partner_qpv_municipality %}Municipality (commune) label of the QPV containing the cultural partner, null if the partner is not in a QPV.{% enddocs %}
+{% docs column__venue_labels %}Ministry of Culture labels of the venue (venue tags of category 1, e.g. LIR, Cinéma d'art et d'essai, CDN), comma-separated; null when the venue has no label.{% enddocs %}
+{% docs column__is_active_individual %}Boolean. True if the venue had a bookable individual offer in the last 365 days.{% enddocs %}
+{% docs column__is_active_collective %}Boolean. True if the venue had a bookable collective offer in the last 365 days.{% enddocs %}
+{% docs column__is_active_dual_part %}Boolean. True if the venue is active both in individual and in collective.{% enddocs %}
+{% docs column__is_partner_type %}Boolean, one column `is_<type>` per partner type of `get_partner_types` (same name as `partner_type` in `exp_vidoc__cultural_partner_by_type`): true if the venue is in that type. `tag_*` types are labels within a type.{% enddocs %}

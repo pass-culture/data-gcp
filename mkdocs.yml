@@ -116,22 +116,23 @@ nav:
           - population_coverage: dbt/models/export/vidoc/description__exp_vidoc_population__coverage.md
           - diversity: dbt/models/export/vidoc/description__exp_vidoc_diversity.md
           - diversity_by_category: dbt/models/export/vidoc/description__exp_vidoc_diversity__by_category.md
-          - booking_beneficiary: dbt/models/export/vidoc/description__exp_vidoc_booking_beneficiary.md
+          - beneficiary_booking: dbt/models/export/vidoc/description__exp_vidoc_beneficiary_booking.md
           - cultural_partner: dbt/models/export/vidoc/description__exp_vidoc_cultural_partner.md
           - cultural_partner_by_type: dbt/models/export/vidoc/description__exp_vidoc_cultural_partner__by_type.md
-          - booking_partner_finance_individual: dbt/models/export/vidoc/description__exp_vidoc_booking_partner_finance__individual.md
+          - cultural_partner_list: dbt/models/export/vidoc/description__exp_vidoc_cultural_partner_list.md
+          - cultural_partner_booking_individual: dbt/models/export/vidoc/description__exp_vidoc_cultural_partner_booking_individual.md
           - student_coverage: dbt/models/export/vidoc/description__exp_vidoc_student__coverage.md
           - institution_activity: dbt/models/export/vidoc/description__exp_vidoc_institution__activity.md
-          - booking_collective: dbt/models/export/vidoc/description__exp_vidoc_booking_collective.md
-          - booking_collective_venue: dbt/models/export/vidoc/description__exp_vidoc_booking_collective_venue.md
-          - booking_collective_by_domain: dbt/models/export/vidoc/description__exp_vidoc_booking_collective_by_domain.md
-          - booking_collective_by_format: dbt/models/export/vidoc/description__exp_vidoc_booking_collective_by_format.md
-          - offer_collective_bookable: dbt/models/export/vidoc/description__exp_vidoc_offer_collective_bookable.md
-          - top_offer: dbt/models/export/vidoc/description__exp_vidoc__top_offer.md
-          - top_offer_category: dbt/models/export/vidoc/description__exp_vidoc__top_offer_category.md
-          - top_offer_labelled: dbt/models/export/vidoc/description__exp_vidoc__top_offer_labelled.md
-          - top_venue: dbt/models/export/vidoc/description__exp_vidoc__top_venue.md
-          - top_venue_labelled: dbt/models/export/vidoc/description__exp_vidoc__top_venue_labelled.md
+          - institution_booking_collective: dbt/models/export/vidoc/description__exp_vidoc_institution_booking_collective.md
+          - cultural_partner_booking_collective: dbt/models/export/vidoc/description__exp_vidoc_cultural_partner_booking_collective.md
+          - institution_booking_collective_by_domain: dbt/models/export/vidoc/description__exp_vidoc_institution_booking_collective_by_domain.md
+          - institution_booking_collective_by_format: dbt/models/export/vidoc/description__exp_vidoc_institution_booking_collective_by_format.md
+          - cultural_partner_offer_collective: dbt/models/export/vidoc/description__exp_vidoc_cultural_partner_offer_collective.md
+          - cultural_partner_top_offer: dbt/models/export/vidoc/description__exp_vidoc__cultural_partner_top_offer.md
+          - cultural_partner_top_offer_category: dbt/models/export/vidoc/description__exp_vidoc__cultural_partner_top_offer_category.md
+          - cultural_partner_top_offer_labelled: dbt/models/export/vidoc/description__exp_vidoc__cultural_partner_top_offer_labelled.md
+          - cultural_partner_top_venue: dbt/models/export/vidoc/description__exp_vidoc__cultural_partner_top_venue.md
+          - cultural_partner_top_venue_labelled: dbt/models/export/vidoc/description__exp_vidoc__cultural_partner_top_venue_labelled.md
         - Ministry:
           - dbt/ministry_kpis/index.md
           - User and deposits: dbt/ministry_kpis/user_and_deposit.md

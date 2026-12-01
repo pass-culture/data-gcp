@@ -133,7 +133,26 @@ def _default_applicative_connection_id() -> str:
 
 
 APPLICATIVE_EXTERNAL_CONNECTION_ID = _default_applicative_connection_id()
-METABASE_EXTERNAL_CONNECTION_ID = os.environ.get("METABASE_EXTERNAL_CONNECTION_ID", "")
+
+METABASE_EXTERNAL_CONNECTION_IDS_EU9 = {
+    "stg": "pc-data-stg.europe-west9.cloudsql-metabase-analytics-stg-replica-bigquery-eu9",
+    "prd": "pc-data-prd.europe-west9.cloudsql-metabase-analytics-prd-replica-bigquery-eu9",
+}
+
+
+def _default_metabase_connection_id() -> str:
+    """Return the Metabase replica connection depending on the datacenter.
+    This function will be removed once all projects are migrated to the new datacenter.
+    """
+    if (
+        GCP_PROJECT_ID.startswith("pc-data-")
+        and ENV_SHORT_NAME in METABASE_EXTERNAL_CONNECTION_IDS_EU9
+    ):
+        return METABASE_EXTERNAL_CONNECTION_IDS_EU9[ENV_SHORT_NAME]
+    return os.environ.get("METABASE_EXTERNAL_CONNECTION_ID", "")
+
+
+METABASE_EXTERNAL_CONNECTION_ID = _default_metabase_connection_id()
 
 DATA_GCS_BUCKET_NAME = os.environ.get(
     "DATA_GCS_BUCKET_NAME", f"data-bucket-{ENV_SHORT_NAME}"

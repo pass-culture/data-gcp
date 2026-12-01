@@ -1,11 +1,8 @@
 -- noqa: disable=all
 {{
     config(
-        **custom_incremental_config(
-            incremental_strategy="insert_overwrite",
-            partition_by={"field": "partition_month", "data_type": "date"},
-            on_schema_change="append_new_columns",
-        )
+        materialized="table",
+        partition_by={"field": "partition_month", "data_type": "date"},
     )
 }}
 
@@ -16,7 +13,15 @@
     "since the generalisation", the last 6 months for the last semester.
     Bookings of users missing from mrt_global__user_beneficiary (deleted,
     suspended, GRANT_FREE) are left out, NAT included.
+
+    NAT, REG and DEP are sums of the cells of exp_base__booking_beneficiary
+    (base_dimensions), masked cells left out, so that they match the vidoc
+    export and no masked cell is a total minus the others. EPCI and COM are
+    rolled up from metrics_booking__individual and masked by
+    external_reporting__individual. A table: the masked cells of the base are
+    decided over the whole history, so every month is recomputed.
 #}
+{% set base_dimensions = ["NAT", "REG", "DEP"] %}
 {% set kpis = {
     "total_reservations_beneficiaires": "sum(total_used_bookings)",
     "total_montant_beneficiaires": "sum(total_used_amount)",
@@ -50,13 +55,12 @@ with
                     cast(coalesce({{ expression }}, 0) as float64) as {{ kpi_name }}
                     {% if not loop.last %},{% endif %}
                 {% endfor %}
-            from {{ ref("metrics_booking__individual") }}
-            where
-                user_is_beneficiary and total_used_bookings > 0
-                {% if is_incremental() %}
-                    and partition_month
-                    = date_trunc(date_sub(date('{{ ds() }}'), interval 1 month), month)
-                {% endif %}
+            {% if dim.name in base_dimensions %}
+                from {{ ref("exp_base__booking_beneficiary") }}
+            {% else %}
+                from {{ ref("metrics_booking__individual") }}
+                where user_is_beneficiary and total_used_bookings > 0
+            {% endif %}
             group by partition_month, dimension_name, dimension_value
         {% endfor %}
     )

@@ -1,8 +1,8 @@
 version: 2
 
 models:
-  - name: exp_vidoc__booking_collective_venue
-    description: "{{ doc('description__exp_vidoc_booking_collective_venue') }}"
+  - name: exp_vidoc__cultural_partner_booking_collective
+    description: "{{ doc('description__exp_vidoc_cultural_partner_booking_collective') }}"
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

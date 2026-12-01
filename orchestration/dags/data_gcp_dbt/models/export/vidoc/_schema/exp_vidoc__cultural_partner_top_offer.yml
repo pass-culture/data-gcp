@@ -1,8 +1,8 @@
 version: 2
 
 models:
-  - name: exp_vidoc__top_offer_category
-    description: '{{ doc("description__exp_vidoc__top_offer_category") }}'
+  - name: exp_vidoc__cultural_partner_top_offer
+    description: '{{ doc("description__exp_vidoc__cultural_partner_top_offer") }}'
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -10,7 +10,6 @@ models:
               - partition_month
               - geo_level
               - geo_value
-              - offer_category_id
               - offer_rank
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -18,7 +17,6 @@ models:
               - partition_month
               - geo_level
               - geo_value
-              - offer_category_id
               - item_id
     columns:
       - name: partition_month

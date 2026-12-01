@@ -9,13 +9,13 @@ description: How to calculate confirmed collective (EAC) bookings, amounts and t
 
 Confirmed collective bookings (same definition as [EAC collective bookings](eac_collective_bookings.md)) split by the **format** of the booked offer (e.g. REPRESENTATION, ATELIER_DE_PRATIQUE, VISITE_GUIDEE), as declared by the cultural partner. Indicators: bookings, amount and tickets (same values as `external_reporting__eac_format`), and distinct schools involved.
 
-**An offer can have several formats** (11% of the 2025-2026 bookings): its bookings count in **each** of its formats. Formats are therefore **not summable**: in 2025-2026 the sum over formats is 113,189 bookings for 99,019 actual bookings (+14%). Take totals from `exp_vidoc__booking_collective`.
+**An offer can have several formats** (11% of the 2025-2026 bookings): its bookings count in **each** of its formats. Formats are therefore **not summable**: in 2025-2026 the sum over formats is 113,189 bookings for 99,019 actual bookings (+14%). Take totals from `exp_vidoc__institution_booking_collective`.
 
 ### Published in
 
 **VIDOC** (ministry dashboard):
 
-[exp_vidoc__booking_collective_by_format](../../models/export/vidoc/description__exp_vidoc_booking_collective_by_format.md) (school geography)
+[exp_vidoc__institution_booking_collective_by_format](../../models/export/vidoc/description__exp_vidoc_institution_booking_collective_by_format.md) (school geography)
 
 ### Calculation
 
@@ -27,7 +27,7 @@ SELECT
     SUM(total_collective_booking_amount) AS collective_amount,
     SUM(total_collective_tickets) AS collective_tickets,
     SUM(IF(partition_month = '2026-08-01', cumulative_total_collective_institutions, 0)) AS schools
-FROM `booking_collective_by_format`
+FROM `institution_booking_collective_by_format`
 WHERE scholar_year = '2025-2026'
 GROUP BY scholar_year, collective_offer_format
 ```

@@ -11,6 +11,9 @@ models:
               - department_name
               - epci_code
               - municipality_code
+              - is_in_qpv
+              - macro_density_label
+              - micro_density_label
               - offer_category_id
     columns:
       - name: partition_month
@@ -32,6 +35,15 @@ models:
       - name: municipality_code
         description: '{{ doc("column__user_municipality_code") }}'
         data_type: STRING
+      - name: is_in_qpv
+        data_type: BOOLEAN
+        description: "{{ doc('column__user_is_in_qpv') }}"
+      - name: macro_density_label
+        data_type: STRING
+        description: "{{ doc('column__user_macro_density_label') }}"
+      - name: micro_density_label
+        data_type: STRING
+        description: "{{ doc('column__user_density_label') }}"
 
       - name: offer_category_id
         description: '{{ doc("column__offer_category_id") }}'

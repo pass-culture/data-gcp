@@ -4,7 +4,7 @@
     secret of businesses: see venue_secret_levels. Same source and months as
     external_reporting__collective_partner_booking: 2022 to the month before
     the run date. Bookings by school territory are not secret (public money):
-    see exp_vidoc__booking_collective.
+    see exp_vidoc__institution_booking_collective.
 #}
 {% set last_month = (
     "date_trunc(date_sub(date('" ~ ds() ~ "'), interval 1 month), month)"

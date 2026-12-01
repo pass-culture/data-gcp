@@ -1,12 +1,12 @@
 ---
 title: Collective booking metrics (school geography) for vidoc export
-description: Key indicators from the `exp_vidoc__booking_collective` model.
+description: Key indicators from the `exp_vidoc__institution_booking_collective` model.
 ---
 
-{% docs description__exp_vidoc_booking_collective %}
+{% docs description__exp_vidoc_institution_booking_collective %}
 
-The `exp_vidoc__booking_collective` model provides the confirmed collective (EAC) bookings and their amount by month, scholar year and **school (educational institution) department**, rolled up from `metrics_booking__collective_institution`.
-It computes the same values as the `total_reservations_collectives_etablissements` and `total_montant_engage_etablissements` KPIs of `external_reporting__eac_offer_booking`. It is the vidoc default for collective bookings: it follows where pupils are, like the domain and format splits. The same indicators by cultural partner location are in `exp_vidoc__booking_collective_venue`.
+The `exp_vidoc__institution_booking_collective` model provides the confirmed collective (EAC) bookings and their amount by month, scholar year and **school (educational institution) department**, rolled up from `metrics_booking__collective_institution`.
+It computes the same values as the `total_reservations_collectives_etablissements` and `total_montant_engage_etablissements` KPIs of `external_reporting__eac_offer_booking`. It is the vidoc default for collective bookings: it follows where pupils are, like the domain and format splits. The same indicators by cultural partner location are in `exp_vidoc__cultural_partner_booking_collective`.
 
 {% enddocs %}
 

@@ -30,6 +30,6 @@ External reporting reads its France, region and department totals from these row
 
 Same sources as external reporting (`external_reporting__beneficiary_booking`): current address of the beneficiary (`mrt_global__user_beneficiary`, which also gives QPV and density), bookings of users missing from it (deleted, suspended, GRANT_FREE) left out, categories of `get_categories()`, months from January 2022 to the month before the run date, rows only for cells with at least one used booking. Departments missing from the `region_department` referential (overseas collectivities, beneficiaries without a located address) have no code nor territory group; their region is the one of the metrics (`Collectivités d'outre-mer`, `non localisé`).
 
-Read by [exp_vidoc_booking_beneficiary](../vidoc/description__exp_vidoc_booking_beneficiary.md). See [Statistical confidentiality](../../../references/statistical_confidentiality.md).
+Read by [exp_vidoc_beneficiary_booking](../vidoc/description__exp_vidoc_beneficiary_booking.md). See [Statistical confidentiality](../../../references/statistical_confidentiality.md).
 
 {% docs table__exp_base__booking_beneficiary %}{% enddocs %}

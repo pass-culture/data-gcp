@@ -17,7 +17,7 @@ Ties in revenue are broken deterministically using `item_id ASC`.
 
 **VIDOC** (ministry dashboard):
 
-[exp_vidoc__top_offer_labelled](../../models/export/vidoc/description__exp_vidoc__top_offer_labelled.md)
+[exp_vidoc__cultural_partner_top_offer_labelled](../../models/export/vidoc/description__exp_vidoc__cultural_partner_top_offer_labelled.md)
 
 ### Calculation
 
@@ -36,7 +36,7 @@ SELECT
     offer_subcategory_id,
     total_booking_amount,
     total_booking_quantity
-FROM `top_offer_labelled`
+FROM `cultural_partner_top_offer_labelled`
 WHERE partition_month = '2026-10-01'
   AND geo_level = 'national'
   AND geo_value = 'NAT'

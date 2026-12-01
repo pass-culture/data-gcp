@@ -15,7 +15,7 @@ Item metadata (`offer_name`, `offer_category_id`, `offer_subcategory_id`) are un
 
 **VIDOC** (ministry dashboard):
 
-[exp_vidoc__top_offer](../../models/export/vidoc/description__exp_vidoc__top_offer.md)
+[exp_vidoc__cultural_partner_top_offer](../../models/export/vidoc/description__exp_vidoc__cultural_partner_top_offer.md)
 
 ### Calculation
 
@@ -32,7 +32,7 @@ SELECT
     offer_category_id,
     total_booking_amount,
     total_booking_quantity
-FROM `top_offer`
+FROM `cultural_partner_top_offer`
 WHERE partition_month = '2026-10-01'
   AND geo_level = 'region'
   AND geo_value = 'Auvergne-Rhône-Alpes'

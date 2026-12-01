@@ -88,7 +88,7 @@ VIDOC_MODELS = {
     ],
     # lot 2.2: FI3.3, fine cells department x QPV x urban / rural x category
     # (masked rows < 5 young people, < 20 for the categories); VIDOC sums them
-    "booking_beneficiary": [
+    "beneficiary_booking": [
         "partition_month",
         "region_code",
         "region_name",

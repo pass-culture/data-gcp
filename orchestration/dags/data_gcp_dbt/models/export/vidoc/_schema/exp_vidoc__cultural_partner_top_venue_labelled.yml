@@ -1,8 +1,8 @@
 version: 2
 
 models:
-  - name: exp_vidoc__top_venue
-    description: '{{ doc("description__exp_vidoc__top_venue") }}'
+  - name: exp_vidoc__cultural_partner_top_venue_labelled
+    description: '{{ doc("description__exp_vidoc__cultural_partner_top_venue_labelled") }}'
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -10,6 +10,7 @@ models:
               - partition_month
               - geo_level
               - geo_value
+              - venue_tag_name
               - venue_rank
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -17,11 +18,14 @@ models:
               - partition_month
               - geo_level
               - geo_value
+              - venue_tag_name
               - venue_id
     columns:
       - name: partition_month
         description: '{{ doc("column__partition_month") }}'
         data_type: DATE
+        data_tests:
+          - not_null
 
       - name: geo_level
         description: '{{ doc("column__geo_level") }}'
@@ -52,6 +56,12 @@ models:
 
       - name: offerer_name
         description: '{{ doc("column__offerer_name") }}'
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: venue_tag_name
+        description: '{{ doc("column__venue_tag_name") }}'
         data_type: STRING
         data_tests:
           - not_null

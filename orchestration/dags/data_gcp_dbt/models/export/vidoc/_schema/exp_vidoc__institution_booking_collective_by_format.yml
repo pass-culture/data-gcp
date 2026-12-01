@@ -1,8 +1,8 @@
 version: 2
 
 models:
-  - name: exp_vidoc__booking_collective_by_format
-    description: "{{ doc('description__exp_vidoc_booking_collective_by_format') }}"
+  - name: exp_vidoc__institution_booking_collective_by_format
+    description: "{{ doc('description__exp_vidoc_institution_booking_collective_by_format') }}"
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns:

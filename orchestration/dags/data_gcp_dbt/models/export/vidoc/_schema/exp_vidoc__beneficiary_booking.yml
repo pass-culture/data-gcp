@@ -1,8 +1,8 @@
 version: 2
 
 models:
-  - name: exp_vidoc__booking_beneficiary
-    description: "{{ doc('description__exp_vidoc_booking_beneficiary') }}"
+  - name: exp_vidoc__beneficiary_booking
+    description: "{{ doc('description__exp_vidoc_beneficiary_booking') }}"
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

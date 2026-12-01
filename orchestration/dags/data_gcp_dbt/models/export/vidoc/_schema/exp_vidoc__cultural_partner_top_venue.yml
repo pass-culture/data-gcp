@@ -1,8 +1,8 @@
 version: 2
 
 models:
-  - name: exp_vidoc__top_offer
-    description: '{{ doc("description__exp_vidoc__top_offer") }}'
+  - name: exp_vidoc__cultural_partner_top_venue
+    description: '{{ doc("description__exp_vidoc__cultural_partner_top_venue") }}'
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -10,20 +10,18 @@ models:
               - partition_month
               - geo_level
               - geo_value
-              - offer_rank
+              - venue_rank
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns:
               - partition_month
               - geo_level
               - geo_value
-              - item_id
+              - venue_id
     columns:
       - name: partition_month
         description: '{{ doc("column__partition_month") }}'
         data_type: DATE
-        data_tests:
-          - not_null
 
       - name: geo_level
         description: '{{ doc("column__geo_level") }}'
@@ -40,24 +38,20 @@ models:
         data_tests:
           - not_null
 
-      - name: item_id
-        description: '{{ doc("column__item_id") }}'
+      - name: venue_id
+        description: '{{ doc("column__venue_id") }}'
         data_type: STRING
         data_tests:
           - not_null
 
-      - name: offer_category_id
-        description: '{{ doc("column__offer_category_id") }}'
+      - name: venue_name
+        description: '{{ doc("column__venue_name") }}'
         data_type: STRING
         data_tests:
           - not_null
 
-      - name: offer_subcategory_id
-        description: '{{ doc("column__offer_subcategory_id") }}'
-        data_type: STRING
-
-      - name: offer_name
-        description: '{{ doc("column__offer_name") }}'
+      - name: offerer_name
+        description: '{{ doc("column__offerer_name") }}'
         data_type: STRING
         data_tests:
           - not_null
@@ -68,14 +62,8 @@ models:
         data_tests:
           - not_null
 
-      - name: total_booking_quantity
-        description: '{{ doc("column__total_booking_quantity") }}'
-        data_type: INT64
-        data_tests:
-          - not_null
-
-      - name: offer_rank
-        description: '{{ doc("column__offer_rank") }}'
+      - name: venue_rank
+        description: '{{ doc("column__venue_rank") }}'
         data_type: INT64
         data_tests:
           - not_null

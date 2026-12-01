@@ -9,13 +9,13 @@ description: How to calculate confirmed collective (EAC) bookings, amounts, tick
 
 Confirmed collective bookings (same definition as [EAC collective bookings](eac_collective_bookings.md)) split by the **educational domain** of the booked offer (e.g. Théâtre, Cinéma, Patrimoine), as declared by the cultural partner. Indicators: bookings, amount, tickets, bookings made with a venue labelled by the Ministry of Culture, and distinct schools involved in the month. Same values as `external_reporting__eac_domain`.
 
-**An offer can have several domains** (about 21% of collective offers have 2 or more): its bookings count in **each** of its domains. Domains are therefore **not summable**: in 2025-2026 the sum over domains is 133,227 bookings for 99,019 actual bookings (+35%), and 51.8 M€ for 37.6 M€. Take totals from `exp_vidoc__booking_collective`.
+**An offer can have several domains** (about 21% of collective offers have 2 or more): its bookings count in **each** of its domains. Domains are therefore **not summable**: in 2025-2026 the sum over domains is 133,227 bookings for 99,019 actual bookings (+35%), and 51.8 M€ for 37.6 M€. Take totals from `exp_vidoc__institution_booking_collective`.
 
 ### Published in
 
 **VIDOC** (ministry dashboard):
 
-[exp_vidoc__booking_collective_by_domain](../../models/export/vidoc/description__exp_vidoc_booking_collective_by_domain.md) (school geography)
+[exp_vidoc__institution_booking_collective_by_domain](../../models/export/vidoc/description__exp_vidoc_institution_booking_collective_by_domain.md) (school geography)
 
 ### Calculation
 
@@ -29,7 +29,7 @@ SELECT
     SAFE_DIVIDE(SUM(total_labelled_collective_bookings), SUM(total_collective_bookings)) AS labelled_share,
     -- distinct schools since the start of the scholar year: read the last month
     SUM(IF(partition_month = '2026-08-01', cumulative_total_collective_institutions, 0)) AS schools
-FROM `booking_collective_by_domain`
+FROM `institution_booking_collective_by_domain`
 WHERE scholar_year = '2025-2026'
 GROUP BY scholar_year, educational_domain_name
 ```

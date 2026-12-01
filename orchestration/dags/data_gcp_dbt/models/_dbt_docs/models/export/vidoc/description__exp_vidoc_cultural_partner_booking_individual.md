@@ -1,11 +1,11 @@
 ---
 title: Booking finance individual metrics for vidoc export
-description: Key indicators from the `exp_vidoc_booking_partner_finance_individual` model.
+description: Key indicators from the `exp_vidoc_cultural_partner_booking_individual` model.
 ---
 
-{% docs description__exp_vidoc_booking_partner_finance__individual %}
+{% docs description__exp_vidoc_cultural_partner_booking_individual %}
 
-The `exp_vidoc_booking_partner_finance_individual` model provides the used individual bookings and their amounts by month and venue territory (the venue's location, not the beneficiary's residence).
+The `exp_vidoc_cultural_partner_booking_individual` model provides the used individual bookings and their amounts by month and venue territory (the venue's location, not the beneficiary's residence).
 It is designed to be exported to the ministry for vidoc visualisation. It reads [exp_base__booking_venue_individual](../export_base/description__exp_base__booking_venue_individual.md), where the statistical secret of businesses is applied.
 
 {% enddocs %}

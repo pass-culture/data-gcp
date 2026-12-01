@@ -1,11 +1,11 @@
 ---
 title: Individual booking metrics by beneficiary territory for vidoc export
-description: Key indicators from the `exp_vidoc_booking_beneficiary` model.
+description: Key indicators from the `exp_vidoc_beneficiary_booking` model.
 ---
 
-{% docs description__exp_vidoc_booking_beneficiary %}
+{% docs description__exp_vidoc_beneficiary_booking %}
 
-The `exp_vidoc_booking_beneficiary` model provides the used individual bookings and the amounts spent by young people, by month of use, offer category and cell of residence of the beneficiary (department, QPV, urban / rural).
+The `exp_vidoc_beneficiary_booking` model provides the used individual bookings and the amounts spent by young people, by month of use, offer category and cell of residence of the beneficiary (department, QPV, urban / rural).
 It is designed to be exported to the ministry for vidoc visualisation.
 It reads [exp_base__booking_beneficiary](../export_base/description__exp_base__booking_beneficiary.md), where the low count rule is applied.
 
@@ -21,4 +21,4 @@ It reads [exp_base__booking_beneficiary](../export_base/description__exp_base__b
 - When `is_low_count` is TRUE, both figures are NULL on every month (rules in the base): sums leave them out (about 0.006% of the bookings and amounts since 2022).
 - Months from January 2022 to the month before the run date; rows only for cells with at least one used booking.
 
-{% docs table__exp_vidoc__booking_beneficiary %}{% enddocs %}
+{% docs table__exp_vidoc__beneficiary_booking %}{% enddocs %}

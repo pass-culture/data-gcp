@@ -9,6 +9,8 @@ The `exp_vidoc__cultural_partner_offer_collective` model provides the bookable c
 It computes the same values as the `total_offres_reservables_creees`, `total_offres_reservables_prereservees` and `total_partenaires_offres_reservables` KPIs of `external_reporting__eac_offer_booking`.
 Only bookable offers are counted: showcase (template, "vitrine") offers are excluded.
 
+It reads [exp_base__cultural_partner_offer_collective](../export_base/description__exp_base__cultural_partner_offer_collective.md), the export base of these figures.
+
 {% enddocs %}
 
 ## Table Description

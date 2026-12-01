@@ -54,6 +54,8 @@ Every table is counted on one geography: where the young person lives, where the
 
 Table names start with their geography: `beneficiary_` (residence of the young people), `cultural_partner_` (venue location), `institution_` (school location). Lot 1 tables (`beneficiary`, `*_coverage`, `diversity*`) keep their published names.
 
+The export base follows the same names: the collective tables read `exp_base__institution_activity`, `exp_base__institution_booking_collective` (`_by_domain`, `_by_format`) and `exp_base__cultural_partner_offer_collective`.
+
 | Tables | Exported | Geography | Protection |
 |---|---|---|---|
 | `beneficiary`, `beneficiary_coverage`, `population_coverage`, `diversity`, `diversity_by_category` | Yes | Young person's residence | Counts of young people perturbed (cell key method) |

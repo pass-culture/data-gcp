@@ -4,8 +4,9 @@
     same filters and same partner types as int_kpi__cultural_partner_activation
     (_by_type), so that counting this list gives the latest month of
     exp_vidoc__cultural_partner and, per is_<type> flag, of
-    exp_vidoc__cultural_partner_by_type. No amounts: partner lists are public,
-    revenue is under the business secret.
+    exp_vidoc__cultural_partner_by_type. Department level, as every vidoc
+    export: no EPCI, municipality or postal code. No amounts: partner lists are
+    public, revenue is under the business secret.
 #}
 {% set partner_types = get_partner_types() %}
 
@@ -97,10 +98,6 @@ select
     gcp.partner_region_code,
     gcp.partner_department_name,
     gcp.partner_department_code,
-    gcp.partner_epci_code,
-    gcp.partner_municipality_code,
-    gcp.partner_municipality_label,
-    gcp.partner_postal_code,
     gcp.cultural_partner_is_in_qpv as partner_is_in_qpv,
     {% for partner_type in partner_types %}
         ptl.is_{{ partner_type.name }}{% if not loop.last %},{% endif %}

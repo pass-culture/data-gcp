@@ -9,6 +9,8 @@ The `exp_vidoc__institution_booking_collective_by_format` model provides the con
 Bookings, amounts and tickets are the same values as `external_reporting__eac_format` (bookings without a format left out); the school counts come from `metrics_booking__collective_by_format`.
 An offer can have several formats: its bookings count in each of them, so **formats must not be summed**.
 
+It reads [exp_base__institution_booking_collective_by_format](../export_base/description__exp_base__institution_booking_collective_by_format.md), the export base of these figures.
+
 {% enddocs %}
 
 ## Table Description

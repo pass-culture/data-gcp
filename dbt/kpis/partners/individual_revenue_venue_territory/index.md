@@ -13,7 +13,7 @@ Only bookings already included in a payment batch are counted.
 
 **VIDOC** (ministry dashboard):
 
-[exp_vidoc_booking_partner_finance_individual](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/description__exp_vidoc_booking_partner_finance__individual/index.md)
+[exp_vidoc_cultural_partner_booking_individual](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/description__exp_vidoc_cultural_partner_booking_individual/index.md)
 
 ### Calculation
 
@@ -24,7 +24,7 @@ SELECT
     total_reimbursed_amount AS reimbursed,
     total_contribution_amount AS partner_contribution,
     SAFE_DIVIDE(total_reimbursed_amount, total_revenue_amount) AS reimbursement_rate
-FROM `booking_partner_finance_individual`
+FROM `cultural_partner_booking_individual`
 WHERE territory_level = 'NAT'
 ORDER BY partition_month
 ```

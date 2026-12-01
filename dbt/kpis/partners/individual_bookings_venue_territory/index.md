@@ -10,7 +10,7 @@ Only bookings already included in a payment batch are counted: a used booking is
 
 **VIDOC** (ministry dashboard):
 
-[exp_vidoc_booking_partner_finance_individual](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/description__exp_vidoc_booking_partner_finance__individual/index.md)
+[exp_vidoc_cultural_partner_booking_individual](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/description__exp_vidoc_cultural_partner_booking_individual/index.md)
 
 ### Calculation
 
@@ -21,7 +21,7 @@ SELECT
     territory_name,
     total_bookings AS used_bookings,
     total_quantities AS tickets
-FROM `booking_partner_finance_individual`
+FROM `cultural_partner_booking_individual`
 WHERE territory_level = 'REG'
 ORDER BY partition_month
 ```

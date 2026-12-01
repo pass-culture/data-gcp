@@ -10,7 +10,7 @@ Ties in revenue are broken deterministically using `venue_id ASC`.
 
 **VIDOC** (ministry dashboard):
 
-[exp_vidoc\_\_top_venue_labelled](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/description__exp_vidoc__top_venue_labelled/index.md)
+[exp_vidoc\_\_cultural_partner_top_venue_labelled](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/description__exp_vidoc__cultural_partner_top_venue_labelled/index.md)
 
 ### Calculation
 
@@ -27,7 +27,7 @@ SELECT
     venue_name,
     offerer_name,
     total_booking_amount
-FROM `top_venue_labelled`
+FROM `cultural_partner_top_venue_labelled`
 WHERE partition_month = '2026-10-01'
   AND geo_level = 'national'
   AND geo_value = 'NAT'

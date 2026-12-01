@@ -17,8 +17,8 @@ Same values as the external reporting KPIs `total_reservations_collectives_etabl
 
 Two geographies are available; **the school geography is the vidoc default**.
 
-- [exp_vidoc\_\_booking_collective](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/description__exp_vidoc_booking_collective/index.md): by **school** department (where pupils are), consistent with the domain and format splits; no statistical secret.
-- [exp_vidoc\_\_booking_collective_venue](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/description__exp_vidoc_booking_collective_venue/index.md): by **cultural partner (venue)** department, under the statistical secret.
+- [exp_vidoc\_\_institution_booking_collective](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/description__exp_vidoc_institution_booking_collective/index.md): by **school** department (where pupils are), consistent with the domain and format splits; no statistical secret.
+- [exp_vidoc\_\_cultural_partner_booking_collective](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/description__exp_vidoc_cultural_partner_booking_collective/index.md): by **cultural partner (venue)** department, under the statistical secret.
 
 National totals are the same on both sides (except the venue departments masked by the secret).
 
@@ -34,7 +34,7 @@ SELECT
     SUM(total_collective_bookings) AS collective_bookings,
     SUM(total_collective_amount_spent) AS collective_amount,
     SAFE_DIVIDE(SUM(total_collective_amount_spent), SUM(total_collective_bookings)) AS average_booking_amount
-FROM `booking_collective`
+FROM `institution_booking_collective`
 WHERE scholar_year = '2025-2026'
 GROUP BY scholar_year, institution_region_code, institution_region_name
 ```

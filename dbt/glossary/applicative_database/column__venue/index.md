@@ -34,7 +34,7 @@
 
 **venue_is_open_to_public**: This field will replace the venue_is_permanent field (mid-2025), as part of the offer-adresse project. It is a venue that can receive public permanently, that can propose offers, and that is managed by the partner.
 
-**venue_is_acessibility_synched**: Indicates if the venue's accessibility is synchronized.
+**venue_is_acessibility_synched**: Indicates if the venue is linked to an Acceslibre record (acceslibre.beta.gouv.fr, the national accessibility database of places open to the public): its accessibility information is synchronized from Acceslibre. FALSE does not mean the accessibility is unknown: the partner may have declared it by hand in the pro portal.
 
 **venue_type_label**: Type of the venue ('Musée', 'Cinéma','Librairie', etc). Selected by the partner in a drop-down list during subscription. If you need to study bookings and offers per cultural sector, use the offer categories instead. "Autre" category contains many administrative venues of live performance actors and local authorities. NB : this venue_type_label segmentation is limited and currently being revised.
 

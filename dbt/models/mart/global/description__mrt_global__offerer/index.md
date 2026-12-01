@@ -9,7 +9,7 @@ The `mrt_global__offerer` table aims to list all the offerer (identifiable by a 
 **Business Rules**
 
 - Only active offerer (is_active = TRUE)
-- Only offerer approved through certification (validation_status = 'VALIDATED')
+- Only offerer approved through certification (validation status VALIDATED): new, pending, rejected and closed offerers are excluded
 - All activation statuses (including offerer that have never published an offer)
 
 ## Table description
@@ -20,7 +20,7 @@ The `mrt_global__offerer` table aims to list all the offerer (identifiable by a 
 | partner_id                              |           | Unique identifier of the partner.                                                                                   |
 | offerer_name                            |           | Name of the offerer.                                                                                                |
 | offerer_creation_date                   |           | Date when the offerer was created. Equals to the registration date of the offerer on the professional portal.       |
-| offerer_validation_date                 |           | Date when the offerer was validated (validation_status = ‘VALIDATED’).                                              |
+| offerer_validation_date                 |           | Date when pass Culture validated the offerer.                                                                       |
 | first_stock_creation_date               |           | Date of the first stock creation of the offerer.                                                                    |
 | first_individual_offer_creation_date    |           | Date of the first individual offer creation.                                                                        |
 | last_individual_offer_creation_date     |           | Date of the last individual offer creation.                                                                         |

@@ -4,7 +4,7 @@
 
 **offerer_creation_date**: Date when the offerer was created. Equals to the registration date of the offerer on the professional portal.
 
-**offerer_validation_date**: Date when the offerer was validated (validation_status = ‘VALIDATED’).
+**offerer_validation_date**: Date when pass Culture validated the offerer.
 
 **offerer_siren**: SIREN number of the offerer.
 
@@ -36,9 +36,9 @@
 
 **offerer_is_synchro_adage**: Indicates if the offerer is synchronized with adage.
 
-**offerer_validation_status**: Validation status of the offerer.
+**offerer_validation_status**: Status of the offerer in the pass Culture validation workflow: new or pending (registered, not yet validated), validated, rejected, or closed (the offerer has ceased its activity).
 
-**venue_offerer_validation_status**: Validation status of the offerer. The table keeps only venues of validated offerers, so the column is constant.
+**venue_offerer_validation_status**: Validation status of the offerer. The table keeps only venues of validated offerers, so the column is constant: venues of new, pending, rejected or closed offerers are not in the table.
 
 **offerer_is_active**: Indicates if the offerer is active. Returns 'true' if offerer is active. Returns 'false' if the offerer has been deactivated.
 

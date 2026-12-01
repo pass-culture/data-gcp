@@ -10,7 +10,7 @@ Item metadata (`offer_name`, `offer_category_id`, `offer_subcategory_id`) are un
 
 **VIDOC** (ministry dashboard):
 
-[exp_vidoc\_\_top_offer_category](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/description__exp_vidoc__top_offer_category/index.md)
+[exp_vidoc\_\_cultural_partner_top_offer_category](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/description__exp_vidoc__cultural_partner_top_offer_category/index.md)
 
 ### Calculation
 
@@ -27,7 +27,7 @@ SELECT
     offer_name,
     total_booking_amount,
     total_booking_quantity
-FROM `top_offer_category`
+FROM `cultural_partner_top_offer_category`
 WHERE partition_month = '2026-10-01'
   AND geo_level = 'department'
   AND geo_value = 'Gironde'

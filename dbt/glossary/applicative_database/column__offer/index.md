@@ -40,11 +40,11 @@ An offer is considered bookable if it meets the following criteria:
 1. **User access**: It can be booked by users in the app.
 1. **Offerer Validation**: The offerer who created the offer must be officially validated.
 
-**offer_is_digital_goods**: Indicates if the offer includes digital goods.
+**offer_is_digital_goods**: Indicates if the offer's subcategory is a digital good: its bookings count toward the digital share of the beneficiary's credit (streaming, e-books, online subscriptions, livestreams...). Set by the subcategory, not by the offer. Not the same as an online offer: some online subcategories, such as online meetings (`RENCONTRE_EN_LIGNE`) or distance sales, are not digital goods (see `offer_url`).
 
 **offer_is_physical_goods**: Indicates if the offer includes physical goods.
 
-**offer_is_event**: Indicates if the offer is an event.
+**offer_is_event**: Indicates if the offer's subcategory is an event: a dated occurrence (show, screening, visit, workshop, meeting...) whose stocks carry a date. Set by the subcategory, not by the offer. Online events (livestreams, online meetings) are events too; combine with `offer_url` to tell online events from events held in a venue.
 
 **offer_humanized_id**: Human-readable identifier for the offer used in various platforms.
 
@@ -54,7 +54,7 @@ An offer is considered bookable if it meets the following criteria:
 
 **offer_subcategory_id**: Identifier for the subcategory of the offer. Determined by the cultural partner via a list of pre-set options. Each subcategory belongs to exactly one offer category (offer_category_id).
 
-**offer_url**: URL to the offer.
+**offer_url**: URL where the beneficiary accesses an online offer (streaming, download, online meeting...). Filled for the offers of online subcategories, NULL for offers that take place in or are collected from a venue.
 
 **offer_is_national**: Indicates if the offer is available nationally. This Information is originally filled by pass Culture teams but is no longer used. It will be decommissioned soon.
 
@@ -62,14 +62,11 @@ An offer is considered bookable if it meets the following criteria:
 
 **offer_is_geolocated**: Indicates if the offer is geolocated.
 
-**offer_is_active**: Indicates if the offer is active (the offer has been deactivated and is no longer visible in app).
+**offer_is_active**: Indicates if the offer is active. FALSE when the offer has been deactivated (by its partner or by pass Culture): it is no longer visible nor bookable in the app. TRUE does not mean bookable: a bookable offer also needs available stock (`offer_is_bookable`).
 
-**offer_validation**: Current status of the offer validation by internal teams. The offer may be:
+**offer_validation**: Current status of the offer in the pass Culture validation workflow: a draft not yet published by the partner, published and pending review by the fraud team, approved (can be made available to users), or rejected (never made available).
 
-- "DRAFT" (yet to be published by the cultural partner)
-- "PENDING" (published, yet to be reviewed by the pass Culture Fraud team)
-- "VALIDATED" (validated by pass Culture fraud team, ready to be made available to users)
-- "REJECTED" (rejected and not made available to users)
+**global_offer_validation**: Current status of the offer in the pass Culture validation workflow. The table keeps only approved offers, so the column is constant.
 
 **author**: The offer's author (a book's author, a music's singer, a movie's director).
 

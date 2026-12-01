@@ -16,7 +16,7 @@ An offer belongs to the scholar year of its **action** (event date); an offer cr
 
 **VIDOC** (ministry dashboard):
 
-[exp_vidoc\_\_offer_collective_bookable](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/description__exp_vidoc_offer_collective_bookable/index.md) (cultural partner geography)
+[exp_vidoc\_\_cultural_partner_offer_collective](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/description__exp_vidoc_cultural_partner_offer_collective/index.md) (cultural partner geography)
 
 ### Calculation
 
@@ -32,7 +32,7 @@ SELECT
         SUM(total_created_bookable_collective_offers)
     ) AS prereservation_rate,
     SUM(new_bookable_offer_partners) AS partners
-FROM `offer_collective_bookable`
+FROM `cultural_partner_offer_collective`
 WHERE scholar_year = '2025-2026'
 GROUP BY scholar_year, venue_region_code, venue_region_name
 ```

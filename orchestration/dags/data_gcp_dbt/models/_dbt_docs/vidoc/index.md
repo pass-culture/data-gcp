@@ -41,7 +41,7 @@ Partners are counted as **active** (a bookable offer in the last 365 days) and a
 |---|---|---|---|
 | FI3.3 | Bookings and spending by category, in volume and value, by territory of residence of the young people | `booking_beneficiary`: `total_used_bookings`, `total_used_amount` by department, `is_in_qpv`, `macro_density_label` and `offer_category_id` (fine cells: sum them for every total) | [Individual bookings by beneficiary territory](../kpis/usage/individual_bookings_beneficiary_territory.md) |
 | FI4.2 | Cultural partners by channel (at least one channel, individual, collective) | `cultural_partner`: `total_active_partners_*`, `total_cumulative_activated_partners_*` | [Active cultural partners](../kpis/partners/active_cultural_partners.md) |
-| FI4.3 | Cultural partners by type | `cultural_partner_by_type`: `total_active_partners_*`, `total_cumulative_activated_partners_*` for one `partner_type` | [Partners by type](../kpis/partners/active_cultural_partners_by_type.md) |
+| FI4.3 | Cultural partners by type and label | `cultural_partner_by_type`: `total_active_partners_*`, `total_cumulative_activated_partners_*` for one `partner_type`; labels are the `tag_*` types (Art et Essai cinemas, LIR bookshops, labelled performing arts venues, Musées de France), as in external reporting | [Partners by type](../kpis/partners/active_cultural_partners_by_type.md) |
 | – | List of the partners active in the current month, with their type, labels and channel | `cultural_partner_list` | [Partner list](../models/export/vidoc/description__exp_vidoc_cultural_partner_list.md) |
 
 ### Open data

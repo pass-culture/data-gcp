@@ -32,7 +32,7 @@
         {
             "name": "tag_spectacle_vivant_labels",
             "label": "Spectacle Vivant avec Labels",
-            "condition": "partner_type IN ('Spectacle vivant') AND venue_tag_name IN ('CCN','CDCN','CDN','CNAREP','SCIN','Scène nationale','Théâtre lyrique','Théâtres nationaux')",
+            "condition": "partner_type IN ('Spectacle vivant') AND venue_tag_name IN ('CCN - Centre Chorégraphique National','CDCN - Centre de développement chorégraphique national','CDN - Centre dramatique national','CNAREP','SCIN','Scène nationale','Théâtre lyrique','Théâtres nationaux')",
         },
         {
             "name": "musique_live",

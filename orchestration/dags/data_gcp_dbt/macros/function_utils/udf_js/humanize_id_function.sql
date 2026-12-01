@@ -9,7 +9,7 @@
     options
         (
             library
-            = "gs://de-tools-{{ 'dev' if target_name == 'local' else target_name }}/base32-encode/base32.js"
+            = "gs://de-tools-{{ {'local': 'dev', 'local_tst': 'tst'}.get(target_name, target_name) }}/base32-encode/base32.js"
         )
     as
         """

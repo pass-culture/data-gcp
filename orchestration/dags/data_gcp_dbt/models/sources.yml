@@ -1,6 +1,10 @@
 version: 1
 
 sources:
+  # Tables whose import DAG is already migrated AND activated on the new datacenter
+  # (see orchestration/scripts/migrated_dags.yaml). Always read from the new
+  # project, whatever the Airflow running dbt (old: dev/stg/prod, new: tst/stg/prd).
+  # To switch another source: move its table here and use source("raw_eu9", ...).
   - name: raw_eu9 # Paris
     schema: >
       {%- if var('ENV_SHORT_NAME') in ['prd', 'prod'] -%}
@@ -29,10 +33,23 @@ sources:
       - name: gsheet_tiktok_campaign_tag
 
 
+  # Project of the sources below, chosen from ENV_SHORT_NAME (the data we want to
+  # read), not from the target (where dbt writes):
+  #   prod -> passculture-data-prod | prd -> pc-data-prd | tst -> pc-data-tst
+  #   dev  -> passculture-data-ehp
+  #   stg  -> exists in both infras: pc-data-stg if the target is on the new infra
+  #           (pc-data-* project), else passculture-data-ehp
+  # Defined once here (YAML anchor &env_source_project) and reused below.
   - name: raw
     schema: raw_{{ var('ENV_SHORT_NAME') }}
-    #    database: "{{ 'passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp' }}"
-    database: "{{ target.project }}"
+    database: &env_source_project >-
+      {%- set env = var('ENV_SHORT_NAME') -%}
+      {%- if env == 'prod' -%} passculture-data-prod
+      {%- elif env == 'prd' -%} pc-data-prd
+      {%- elif env == 'tst' -%} pc-data-tst
+      {%- elif env == 'stg' -%} {{ 'pc-data-stg' if target.project.startswith('pc-data-') else 'passculture-data-ehp' }}
+      {%- else -%} passculture-data-ehp
+      {%- endif -%}
     tables:
       - name: adage
       - name: adage_involved_student
@@ -217,7 +234,7 @@ sources:
       - name: raw_titelive_products
   - name: history
     schema: history_{{ var('ENV_SHORT_NAME') }}
-    database: "{{ target.project if target.project.startswith('pc-data-') else ('passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp') }}"
+    database: *env_source_project
     tables:
       - name: applicative_database_booking_history
       - name: applicative_database_stock_history
@@ -228,19 +245,19 @@ sources:
 
   - name: int_metabase
     schema: int_metabase_{{ var('ENV_SHORT_NAME') }}
-    database: "{{ target.project if target.project.startswith('pc-data-') else ('passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp') }}"
+    database: *env_source_project
     tables:
       - name: dashboard_documentation
 
   - name: analytics
     schema: analytics_{{ var('ENV_SHORT_NAME') }}
-    database: "{{ target.project if target.project.startswith('pc-data-') else ('passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp') }}"
+    database: *env_source_project
     tables:
       - name: adage
 
   - name: seed
     schema: seed_{{ var('ENV_SHORT_NAME') }}
-    database: "{{ target.project if target.project.startswith('pc-data-') else ('passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp') }}"
+    database: *env_source_project
     tables:
       - name: agg_partner_cultural_sector
       - name: deps_cultural_practices_2018
@@ -301,7 +318,7 @@ sources:
 
   - name: ml_preproc
     schema: ml_preproc_{{ var('ENV_SHORT_NAME') }}
-    database: "{{ target.project if target.project.startswith('pc-data-') else ('passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp') }}"
+    database: *env_source_project
     tables:
       - name: delta_artist
       - name: delta_product_artist_link
@@ -322,12 +339,12 @@ sources:
         description: Last item_embedding DAG load of the all_items_offer_names vector (truncated each run)
   - name: ml_linkage
     schema: ml_linkage_{{ var('ENV_SHORT_NAME') }}
-    database: "{{ target.project if target.project.startswith('pc-data-') else ('passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp') }}"
+    database: *env_source_project
     tables:
       - name: item_offer_mapping
   - name: appsflyer_import
     schema: appsflyer_import_{{ var('ENV_SHORT_NAME') }}
-    database: "{{ target.project if target.project.startswith('pc-data-') else ('passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp') }}"
+    database: *env_source_project
     tables:
       - name: cohort_unified_timezone_versioned
       - name: installs

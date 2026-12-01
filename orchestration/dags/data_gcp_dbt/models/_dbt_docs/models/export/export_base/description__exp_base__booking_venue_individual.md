@@ -32,6 +32,6 @@ Masked cells cannot be summed, so every level is **computed on unmasked data and
 - Never sum a level to get another one: the sum of the published departments of a region is lower than the region row when a department is masked.
 - Same source and months as `external_reporting__finance` (all categories, `metrics_booking__finance_individual`): bookings already in a payment batch, on their month of use, from January 2022 to the month before the run date.
 
-Read by [exp_vidoc_booking_partner_finance_individual](../vidoc/description__exp_vidoc_booking_partner_finance__individual.md). See [Statistical confidentiality](../../../references/statistical_confidentiality.md).
+Read by [exp_vidoc_cultural_partner_booking_individual](../vidoc/description__exp_vidoc_cultural_partner_booking_individual.md). See [Statistical confidentiality](../../../references/statistical_confidentiality.md).
 
 {% docs table__exp_base__booking_venue_individual %}{% enddocs %}

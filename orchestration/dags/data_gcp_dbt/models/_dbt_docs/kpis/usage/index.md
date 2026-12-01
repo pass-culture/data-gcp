@@ -13,4 +13,4 @@ Use of the individual credit by young people: amounts granted and spent at expir
 |-----|-----------|-----------------|--------------|----------|
 | [Amount granted, spent and spending rate](credit_amount_at_expiration.md) | Average amount granted and spent per beneficiary, and share of credit spent, at expiration | `exp_vidoc_diversity` | – | Monthly |
 | [Distribution by share of credit spent](credit_spent_share_distribution.md) | Beneficiaries by bucket of share of credit spent at expiration | `exp_vidoc_diversity` | – | Monthly |
-| [Individual bookings by category and beneficiary territory](individual_bookings_beneficiary_territory.md) | Used individual bookings and amount spent by young people, by department of residence, QPV, urban / rural and category | `exp_vidoc_booking_beneficiary` | – | Monthly |
+| [Individual bookings by category and beneficiary territory](individual_bookings_beneficiary_territory.md) | Used individual bookings and amount spent by young people, by department of residence, QPV, urban / rural and category | `exp_vidoc_beneficiary_booking` | – | Monthly |

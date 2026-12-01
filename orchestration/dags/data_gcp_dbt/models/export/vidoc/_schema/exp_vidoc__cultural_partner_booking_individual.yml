@@ -1,8 +1,8 @@
 version: 2
 
 models:
-  - name: exp_vidoc__booking_partner_finance_individual
-    description: "{{ doc('description__exp_vidoc_booking_partner_finance__individual') }}"
+  - name: exp_vidoc__cultural_partner_booking_individual
+    description: "{{ doc('description__exp_vidoc_cultural_partner_booking_individual') }}"
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

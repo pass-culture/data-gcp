@@ -15,7 +15,7 @@ Unlike the [venue territory KPIs](../partners/individual_bookings_venue_territor
 
 **VIDOC** (ministry dashboard):
 
-[exp_vidoc_booking_beneficiary](../../models/export/vidoc/description__exp_vidoc_booking_beneficiary.md)
+[exp_vidoc_beneficiary_booking](../../models/export/vidoc/description__exp_vidoc_beneficiary_booking.md)
 
 ### Calculation
 
@@ -29,7 +29,7 @@ WITH by_category AS (
         offer_category_id,
         SUM(total_used_bookings) AS used_bookings,
         SUM(total_used_amount) AS amount_spent
-    FROM `booking_beneficiary`
+    FROM `beneficiary_booking`
     GROUP BY partition_month, is_in_qpv, offer_category_id
 )
 

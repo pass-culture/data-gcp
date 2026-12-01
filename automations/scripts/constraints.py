@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import tomlkit
@@ -17,6 +18,39 @@ def load_constraint_dependencies() -> list[dict]:
     """
     config = yaml.safe_load(CONSTRAINTS_CONFIG_PATH.read_text())
     return config["constraints"]
+
+
+def load_exclude_newer() -> str:
+    """Load the shared dependency cooldown, e.g. "7 days"."""
+    config = yaml.safe_load(CONSTRAINTS_CONFIG_PATH.read_text())
+    return config["exclude_newer"]
+
+
+def ensure_exclude_newer(path: Path, value: str, dry_run: bool) -> bool:
+    """Set [tool.uv] exclude-newer in `path` if it is missing.
+
+    The key goes right under the [tool.uv] header: Semgrep's
+    uv-missing-dependency-cooldown rule only looks between that header and
+    the next "[", so it must come before any array or sub-table.
+
+    Additive only: an existing value is left untouched, and a file without a
+    [project] table (not a uv project) is skipped. Returns whether the file
+    was (or, if dry_run, would be) changed.
+    """
+    text = path.read_text()
+    doc = tomlkit.parse(text)
+    if "project" not in doc or "exclude-newer" in doc.get("tool", {}).get("uv", {}):
+        return False
+
+    line = f'exclude-newer = "{value}"\n'
+    text, found = re.subn(
+        r"^\[tool\.uv\][^\n]*\n", rf"\g<0>{line}", text, count=1, flags=re.M
+    )
+    if not found:
+        text = f"{text.rstrip()}\n\n[tool.uv]\n{line}"
+    if not dry_run:
+        path.write_text(text)
+    return True
 
 
 def package_name(spec: str) -> str:

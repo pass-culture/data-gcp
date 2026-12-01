@@ -167,10 +167,6 @@ VIDOC_MODELS = {
         "partner_region_code",
         "partner_department_name",
         "partner_department_code",
-        "partner_epci_code",
-        "partner_municipality_code",
-        "partner_municipality_label",
-        "partner_postal_code",
         "partner_is_in_qpv",
         *[
             f"is_{partner_type}"

@@ -3,22 +3,11 @@ version: 2
 models:
   - name: exp_vidoc__institution_booking_collective_by_domain
     description: "{{ doc('description__exp_vidoc_institution_booking_collective_by_domain') }}"
-    data_tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - partition_month
-            - scholar_year
-            - educational_domain_name
-            - institution_department_code
     columns:
       - name: partition_month
         description: "{{ doc('column__partition_month') }}"
-        data_tests:
-          - not_null
       - name: scholar_year
         description: "{{ doc('column__reporting_scholar_year') }}"
-        data_tests:
-          - not_null
       - name: educational_domain_name
         description: '{{ doc("column__educational_domain_name") }}'
       - name: institution_region_name

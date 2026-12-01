@@ -5,10 +5,11 @@ models:
     description: "{{ doc('description__exp_base__cultural_partner_offer_collective') }}"
     data_tests:
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - partition_month
-            - scholar_year
-            - venue_department_code
+          arguments:
+            combination_of_columns:
+              - partition_month
+              - scholar_year
+              - venue_department_code
     columns:
       - name: partition_month
         description: "{{ doc('column__partition_month') }}"

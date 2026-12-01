@@ -3,6 +3,13 @@ version: 2
 models:
   - name: exp_base__institution_activity
     description: "{{ doc('description__exp_base__institution_activity') }}"
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - partition_month
+              - scholar_year
+              - department_name
     columns:
       - name: partition_month
         description: "{{ doc('column__partition_month') }}"

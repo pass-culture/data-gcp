@@ -5,11 +5,12 @@ models:
     description: "{{ doc('description__exp_base__institution_booking_collective_by_format') }}"
     data_tests:
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - partition_month
-            - scholar_year
-            - collective_offer_format
-            - institution_department_code
+          arguments:
+            combination_of_columns:
+              - partition_month
+              - scholar_year
+              - collective_offer_format
+              - institution_department_code
     columns:
       - name: partition_month
         description: "{{ doc('column__partition_month') }}"

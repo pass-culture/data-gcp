@@ -1,7 +1,5 @@
--- Same source and rules as external_reporting__eac_coverage.
--- ADAGE department aggregates (not individuals): no cell key, no perturbation.
--- Values are snapshots since the start of the scholar year (last ADAGE
--- snapshot of each month); complete months only.
+-- vidoc export of exp_base__student_coverage: ADAGE eligible and engaged
+-- students by school department
 select
     partition_month,
     scholar_year,
@@ -12,5 +10,4 @@ select
     department_name,
     total_eligible_students,
     total_engaged_students
-from {{ ref("metrics_student__coverage") }}
-where partition_month < date_trunc(current_date(), month)
+from {{ ref("exp_base__student_coverage") }}

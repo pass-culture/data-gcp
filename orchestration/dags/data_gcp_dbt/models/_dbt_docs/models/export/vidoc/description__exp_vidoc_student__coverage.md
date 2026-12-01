@@ -6,7 +6,7 @@ description: Key indicators from the `exp_vidoc_student__coverage` model.
 {% docs description__exp_vidoc_student__coverage %}
 
 The `exp_vidoc_student__coverage` model provides the number of students eligible for EAC (Education Artistique et Culturelle) and the number of students engaged in at least one EAC action, by school year, month and territory.
-It is designed to be exported to ministry for vidoc visualisation.
+It is designed to be exported to ministry for vidoc visualisation. It reads [exp_base__student_coverage](../export_base/description__exp_base__student_coverage.md).
 
 {% enddocs %}
 

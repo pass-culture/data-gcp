@@ -173,7 +173,10 @@ DS_DATA_ARCHIVE_BUCKET_NAME = os.environ.get(
     "DS_DATA_ARCHIVE_BUCKET_NAME", f"ds-data-archive-{ENV_SHORT_NAME}"
 )
 DE_TOOLS_BUCKET_NAME = os.environ.get(
-    "DE_TOOLS_BUCKET_NAME", f"de-tools-{ENV_SHORT_NAME}"
+    "DE_TOOLS_BUCKET_NAME",
+    f"de-tools-eu-{ENV_SHORT_NAME}"
+    if GCP_PROJECT_ID.startswith("pc-data-")
+    else f"de-tools-{ENV_SHORT_NAME}",
 )
 DE_BIGQUERY_TMP_BACKUP_BUCKET_NAME = os.environ.get(
     "DE_BIGQUERY_TMP_BACKUP_BUCKET_NAME",

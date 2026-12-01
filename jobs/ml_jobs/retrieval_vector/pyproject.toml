@@ -47,6 +47,7 @@ dev = [
 
 ## uv
 [tool.uv]
+exclude-newer = "7 days"
 no-binary-package = ["flask-testing"]
 environments = [
     "sys_platform == 'darwin'",

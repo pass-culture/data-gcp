@@ -27,6 +27,7 @@ dev = [
 
 ## uv
 [tool.uv]
+exclude-newer = "7 days"
 constraint-dependencies = [
     "cryptography >= 50.0.0", # GHSA-537c-gmf6-5ccf, GHSA-m2h6-j472-rp4c, GHSA-jwv3-5hgf-82ww, GHSA-g6cj-pr64-35w5, PYSEC-2026-3552
     "urllib3 >= 2.8.0", # GHSA-qccp-gfcp-xxvc, GHSA-mf9v-mfxr-j63j

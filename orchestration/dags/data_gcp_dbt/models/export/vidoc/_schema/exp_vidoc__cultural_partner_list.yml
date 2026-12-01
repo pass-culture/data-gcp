@@ -63,18 +63,6 @@ models:
       - name: partner_department_code
         data_type: STRING
         description: "{{ doc('column__partner_department_code') }}"
-      - name: partner_epci_code
-        data_type: STRING
-        description: "{{ doc('column__partner_epci_code') }}"
-      - name: partner_municipality_code
-        data_type: STRING
-        description: "{{ doc('column__partner_municipality_code') }}"
-      - name: partner_municipality_label
-        data_type: STRING
-        description: "{{ doc('column__partner_municipality_label') }}"
-      - name: partner_postal_code
-        data_type: STRING
-        description: "{{ doc('column__partner_postal_code') }}"
       - name: partner_is_in_qpv
         data_type: BOOLEAN
         description: "{{ doc('column__cultural_partner_is_in_qpv') }}"

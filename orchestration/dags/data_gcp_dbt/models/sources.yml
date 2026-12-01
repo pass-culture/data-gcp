@@ -2,9 +2,6 @@ version: 1
 
 sources:
   # Tables whose import DAG is already migrated AND activated on the new datacenter
-  # (see orchestration/scripts/migrated_dags.yaml). Always read from the new
-  # project, whatever the Airflow running dbt (old: dev/stg/prod, new: tst/stg/prd).
-  # To switch another source: move its table here and use source("raw_eu9", ...).
   - name: raw_eu9 # Paris
     schema: >
       {%- if var('ENV_SHORT_NAME') in ['prd', 'prod'] -%}
@@ -33,13 +30,6 @@ sources:
       - name: gsheet_tiktok_campaign_tag
 
 
-  # Project of the sources below, chosen from ENV_SHORT_NAME (the data we want to
-  # read), not from the target (where dbt writes):
-  #   prod -> passculture-data-prod | prd -> pc-data-prd | tst -> pc-data-tst
-  #   dev  -> passculture-data-ehp
-  #   stg  -> exists in both infras: pc-data-stg if the target is on the new infra
-  #           (pc-data-* project), else passculture-data-ehp
-  # Defined once here (YAML anchor &env_source_project) and reused below.
   - name: raw
     schema: raw_{{ var('ENV_SHORT_NAME') }}
     database: &env_source_project >-

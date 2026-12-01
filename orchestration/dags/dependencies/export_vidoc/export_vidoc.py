@@ -135,19 +135,6 @@ VIDOC_MODELS = {
         ],
         *CUMULATIVE_ACTIVATED_PARTNERS,
     ],
-    "cultural_partner_by_label": [
-        "partition_month",
-        "partner_region_name",
-        "partner_region_code",
-        "partner_department_name",
-        "partner_department_code",
-        "partner_label",
-        *[
-            f"total_active_partners_{channel}"
-            for channel in ("global", "individual", "collective", "dual_part")
-        ],
-        *CUMULATIVE_ACTIVATED_PARTNERS,
-    ],
     # detail of the partners active in the current month (public lists, no
     # amounts, no SIRET); one is_<type> flag per type of get_partner_types
     "cultural_partner_list": [

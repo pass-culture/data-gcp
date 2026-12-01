@@ -35,7 +35,7 @@ repos:
       - id: sqlfmt
         language_version: python
         additional_dependencies: ['.[jinjafmt]']
-        exclude: orchestration/dags/dependencies/applicative_database/sql/raw/.*\.sql$|orchestration/dags/data_gcp_dbt/snapshots/.*\.sql$
+        exclude: orchestration/dags/dependencies/applicative_database/sql/raw/.*\.sql$|orchestration/dags/data_gcp_dbt/snapshots/.*\.sql$|orchestration/dags/data_gcp_dbt/macros/function_utils/udf_js/base32_js_lib\.sql$
 
   - repo: https://github.com/sqlfluff/sqlfluff
     rev: 4.4.0

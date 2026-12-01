@@ -6,8 +6,8 @@
     create or replace function {{ target_schema }}.dehumanize_id(id string)
     returns string
     language js
-    options (library = "gs://{{ get_de_tools_bucket() }}/base32-encode/base32.js")
     as """
+{{ base32_js_lib() }}
 var public_id = id.replace(/8/g, 'O').replace(/9/g, 'I');
 var byteArray = new Uint8Array(base32Decode(public_id, 'RFC4648')).reverse();
 var value = 0;

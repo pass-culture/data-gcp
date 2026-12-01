@@ -29,9 +29,10 @@ sources:
       - name: gsheet_tiktok_campaign_tag
 
 
-  - name: raw # Belgique (legacy)
+  - name: raw
     schema: raw_{{ var('ENV_SHORT_NAME') }}
-    database: "{{ 'passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp' }}"
+    #    database: "{{ 'passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp' }}"
+    database: "{{ target.project }}"
     tables:
       - name: adage
       - name: adage_involved_student
@@ -216,7 +217,7 @@ sources:
       - name: raw_titelive_products
   - name: history
     schema: history_{{ var('ENV_SHORT_NAME') }}
-    database: "{{ 'passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp' }}"
+    database: "{{ target.project if target.project.startswith('pc-data-') else ('passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp') }}"
     tables:
       - name: applicative_database_booking_history
       - name: applicative_database_stock_history
@@ -227,19 +228,19 @@ sources:
 
   - name: int_metabase
     schema: int_metabase_{{ var('ENV_SHORT_NAME') }}
-    database: "{{ 'passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp' }}"
+    database: "{{ target.project if target.project.startswith('pc-data-') else ('passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp') }}"
     tables:
       - name: dashboard_documentation
 
   - name: analytics
     schema: analytics_{{ var('ENV_SHORT_NAME') }}
-    database: "{{ 'passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp' }}"
+    database: "{{ target.project if target.project.startswith('pc-data-') else ('passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp') }}"
     tables:
       - name: adage
 
   - name: seed
     schema: seed_{{ var('ENV_SHORT_NAME') }}
-    database: "{{ 'passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp' }}"
+    database: "{{ target.project if target.project.startswith('pc-data-') else ('passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp') }}"
     tables:
       - name: agg_partner_cultural_sector
       - name: deps_cultural_practices_2018
@@ -300,7 +301,7 @@ sources:
 
   - name: ml_preproc
     schema: ml_preproc_{{ var('ENV_SHORT_NAME') }}
-    database: "{{ 'passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp' }}"
+    database: "{{ target.project if target.project.startswith('pc-data-') else ('passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp') }}"
     tables:
       - name: delta_artist
       - name: delta_product_artist_link
@@ -321,12 +322,12 @@ sources:
         description: Last item_embedding DAG load of the all_items_offer_names vector (truncated each run)
   - name: ml_linkage
     schema: ml_linkage_{{ var('ENV_SHORT_NAME') }}
-    database: "{{ 'passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp' }}"
+    database: "{{ target.project if target.project.startswith('pc-data-') else ('passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp') }}"
     tables:
       - name: item_offer_mapping
   - name: appsflyer_import
     schema: appsflyer_import_{{ var('ENV_SHORT_NAME') }}
-    database: "{{ 'passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp' }}"
+    database: "{{ target.project if target.project.startswith('pc-data-') else ('passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp') }}"
     tables:
       - name: cohort_unified_timezone_versioned
       - name: installs

@@ -1,14 +1,16 @@
 -- vidoc export of exp_base__booking_beneficiary: used individual bookings and
--- amounts by territory of residence of the beneficiaries, all categories
--- ('ALL') and by category, every published level (DEP, REG, GROUP, NAT), low
--- count rule applied in the base
+-- amounts by cell of residence of the beneficiaries (department, QPV, urban /
+-- rural) and category, low count rule applied in the base. Regions, France and
+-- all categories are sums of these rows.
 select
     partition_month,
-    territory_level,
-    territory_code,
-    territory_name,
     region_code,
+    region_name,
+    department_code,
+    department_name,
     territory_group,
+    is_in_qpv,
+    macro_density_label,
     offer_category_id,
     is_low_count,
     total_used_bookings,

@@ -16,7 +16,7 @@ The KPIs computed from these tables are defined in [KPIs](../kpis/index.md).
 | Beneficiaries | [beneficiary](../models/export/vidoc/description__exp_vidoc_beneficiary.md), [beneficiary_coverage](../models/export/vidoc/description__exp_vidoc_beneficiary__coverage.md), [population_coverage](../models/export/vidoc/description__exp_vidoc_population__coverage.md) | 1 | `beneficiary`, `beneficiary_coverage` (the INSEE population is not republished) |
 | Diversity | [diversity](../models/export/vidoc/description__exp_vidoc_diversity.md), [diversity_by_category](../models/export/vidoc/description__exp_vidoc_diversity__by_category.md) | 1 (3+ categories), 2 (amounts, 1+ to 5+, spent share) | `diversity` (3+ categories only), `diversity_by_category` |
 | Usage | [booking_beneficiary](../models/export/vidoc/description__exp_vidoc_booking_beneficiary.md) | 2 | – |
-| Cultural partners | [cultural_partner](../models/export/vidoc/description__exp_vidoc_cultural_partner.md), [cultural_partner_by_type](../models/export/vidoc/description__exp_vidoc_cultural_partner__by_type.md), [booking_partner_finance_individual](../models/export/vidoc/description__exp_vidoc_booking_partner_finance__individual.md) | 2 | – |
+| Cultural partners | [cultural_partner](../models/export/vidoc/description__exp_vidoc_cultural_partner.md), [cultural_partner_by_type](../models/export/vidoc/description__exp_vidoc_cultural_partner__by_type.md), [cultural_partner_list](../models/export/vidoc/description__exp_vidoc_cultural_partner_list.md), [booking_partner_finance_individual](../models/export/vidoc/description__exp_vidoc_booking_partner_finance__individual.md) | 2 | – |
 | Collective (EAC) | [student_coverage](../models/export/vidoc/description__exp_vidoc_student__coverage.md), [institution_activity](../models/export/vidoc/description__exp_vidoc_institution__activity.md), [booking_collective](../models/export/vidoc/description__exp_vidoc_booking_collective.md), [booking_collective_venue](../models/export/vidoc/description__exp_vidoc_booking_collective_venue.md), [booking_collective_by_domain](../models/export/vidoc/description__exp_vidoc_booking_collective_by_domain.md), [booking_collective_by_format](../models/export/vidoc/description__exp_vidoc_booking_collective_by_format.md), [offer_collective_bookable](../models/export/vidoc/description__exp_vidoc_offer_collective_bookable.md) | 2 | – |
 | Tops | [top_offer](../models/export/vidoc/description__exp_vidoc__top_offer.md), [top_offer_category](../models/export/vidoc/description__exp_vidoc__top_offer_category.md), [top_offer_labelled](../models/export/vidoc/description__exp_vidoc__top_offer_labelled.md), [top_venue](../models/export/vidoc/description__exp_vidoc__top_venue.md), [top_venue_labelled](../models/export/vidoc/description__exp_vidoc__top_venue_labelled.md) | – | – |
 
@@ -32,6 +32,17 @@ The first lot 2 indicators are sent in the `diversity` table. VIDOC validated th
 | FI3.2 | Average amount granted, spent, and spending rate | `total_deposit_amount_at_expiration`, `total_actual_amount_spent_at_expiration`, `total_expired_deposit_beneficiaries` | [Credit amounts at expiration](../kpis/usage/credit_amount_at_expiration.md) |
 
 Counts of young people are perturbed (cell key method) and must be summed before dividing. Amounts and the number of venues are not perturbed: they are empty on rows with fewer than 5 young people before perturbation, so averages must leave those rows out of the numerator **and** the denominator.
+
+### Lot 2.2: usages and cultural partners
+
+Partners are counted as **active** (a bookable offer in the last 365 days) and as **cumulative activated** (at least one bookable offer since the start). No partner amounts: revenue and reimbursements are under the business secret.
+
+| Sheet | Indicator | Table and columns | Definition |
+|---|---|---|---|
+| FI3.3 | Bookings and spending by category, in volume and value, by territory of residence of the young people | `booking_beneficiary`: `total_used_bookings`, `total_used_amount` by department, `is_in_qpv`, `macro_density_label` and `offer_category_id` (fine cells: sum them for every total) | [Individual bookings by beneficiary territory](../kpis/usage/individual_bookings_beneficiary_territory.md) |
+| FI4.2 | Cultural partners by channel (at least one channel, individual, collective) | `cultural_partner`: `total_active_partners_*`, `total_cumulative_activated_partners_*` | [Active cultural partners](../kpis/partners/active_cultural_partners.md) |
+| FI4.3 | Cultural partners by type | `cultural_partner_by_type`: `total_active_partners_*`, `total_cumulative_activated_partners_*` for one `partner_type` | [Partners by type](../kpis/partners/active_cultural_partners_by_type.md) |
+| – | List of the partners active in the current month, with their type, labels and channel | `cultural_partner_list` | [Partner list](../models/export/vidoc/description__exp_vidoc_cultural_partner_list.md) |
 
 ### Open data
 

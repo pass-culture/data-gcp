@@ -28,7 +28,7 @@ def get_endpoint():
         return "https://omogen-api-tst-pr.phm.education.gouv.fr/adage-api-test/v1"
 
 
-def access_secret(project_id, secret_id, version_id=1, default=None):
+def access_secret(project_id, secret_id, version_id="latest", default=None):
     try:
         client = secretmanager.SecretManagerServiceClient()
         name = f"projects/{project_id}/secrets/{secret_id}/versions/{version_id}"

@@ -1,5 +1,3 @@
--- vidoc export of exp_base__population_coverage: INSEE population estimation,
--- denominator of the coverage rates
 select
     partition_month,
     birth_month,

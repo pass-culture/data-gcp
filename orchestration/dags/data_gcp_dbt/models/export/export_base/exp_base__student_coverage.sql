@@ -1,11 +1,3 @@
--- Students eligible for the collective part and students engaged in at least
--- one EAC action, from ADAGE (Ministry of Education), as
--- external_reporting__eac_coverage.
--- ADAGE department aggregates (not individuals): no cell key, no perturbation.
--- Not our source: VIDOC gets both counts; open data and the institutional site
--- publish only the engaged students and the share engaged.
--- Values are snapshots since the start of the scholar year (last ADAGE
--- snapshot of each month); complete months only.
 select
     partition_month,
     scholar_year,

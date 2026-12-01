@@ -1,5 +1,3 @@
--- vidoc export of exp_base__student_coverage: ADAGE eligible and engaged
--- students by school department
 select
     partition_month,
     scholar_year,

@@ -11,6 +11,10 @@
 # already constrains is left untouched, even if its version differs from
 # the one below.
 
+# Dependency cooldown: uv ignores package versions published less than this
+# long ago ([tool.uv] exclude-newer, needs uv >= 0.9.17).
+exclude_newer: "7 days"
+
 # please keep this list sorted in alphabetical order by package name.
 constraints:
   - spec: "aiohttp>=3.14.3"

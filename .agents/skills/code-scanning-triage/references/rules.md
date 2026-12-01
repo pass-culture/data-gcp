@@ -113,7 +113,12 @@ interpolated into code (SQL, shell, Python) without validation. Untrusted is a T
 
 ### `package_managers.uv.uv-missing-dependency-cooldown.uv-missing-dependency-cooldown`
 
-- Mechanical, fixed in bulk (`exclude-newer = "7 days"` under `[tool.uv]`, through `automations/`). Skip in triage.
+- Fixed in every uv project (`exclude-newer = "7 days"` under `[tool.uv]`). New jobs get it from the `automations/` template;
+  for a project missing it: `uv run python automations/scripts/sync_constraint_dependencies.py --module <path> --cooldown-only --no-dry-run`,
+  then `uv lock`.
+- The rule is a regex: it only reads `[tool.uv]` up to the next `[`, so `exclude-newer` must be the first key,
+  before any array (`constraint-dependencies = [`) or sub-table. `--baseline-commit` hides a misplaced key
+  in a file that already had the finding: check with `semgrep --config r/<rule id> <file>` without baseline.
 
 ## SonarCloud
 

@@ -109,6 +109,7 @@ runtime-evaluated-base-classes = ["pydantic.BaseModel"]
 # see https://beta.ruff.rs/docs/settings/#flake8-type-checking-runtime-evaluated-base-classes for ruff documentation
 
 [tool.uv]
+exclude-newer = "7 days"
 environments = [
     "sys_platform == 'darwin'",
     "sys_platform == 'linux'",

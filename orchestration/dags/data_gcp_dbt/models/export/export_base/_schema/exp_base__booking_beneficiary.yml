@@ -34,7 +34,6 @@ models:
       - name: territory_group
         description: "{{ doc('column__territory_group') }}"
       - name: is_in_qpv
-        # NULL: QPV pair merged under the low count rule
         description: "{{ doc('column__user_is_in_qpv') }}"
       - name: macro_density_label
         description: "{{ doc('column__user_macro_density_label') }}"

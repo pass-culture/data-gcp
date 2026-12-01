@@ -13,7 +13,7 @@ Coverage indicators are computed against the monthly French population estimatio
 
 **Related models:**
 - [`int_seed__monthly_insee_population_estimation`](#!/model/model.data_gcp_dbt.int_seed__monthly_insee_population_estimation) — the seed table holding the population estimation used as denominator here.
-- [`metrics_population__coverage`](#!/model/model.data_gcp_dbt.metrics_population__coverage) — upstream metrics model this export is built from.
+- [`exp_base__population_coverage`](../export_base/description__exp_base__population_coverage.md) — the export base this table reads (`select` of its columns), built from `metrics_population__coverage`.
 
 {% enddocs %}
 

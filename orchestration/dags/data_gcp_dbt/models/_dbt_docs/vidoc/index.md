@@ -50,4 +50,16 @@ The lot 1 beneficiary and diversity tables are also published as open data on [d
 
 ### Data protection
 
-Beneficiary counts are perturbed with the cell key method; partner and finance figures follow the external reporting rules. See [Statistical confidentiality](../references/statistical_confidentiality.md).
+Every table is counted on one geography: where the young person lives, where the school is, or where the cultural partner (venue) is. The exported tables never count bookings or amounts at the venue location: individual bookings are counted where the young person lives, collective bookings where the school is. Bookings and amounts at the venue location are partner revenue, under the business secret, and are not exported.
+
+| Tables | Exported | Geography | Protection |
+|---|---|---|---|
+| `beneficiary`, `beneficiary_coverage`, `population_coverage`, `diversity`, `diversity_by_category` | Yes | Young person's residence | Counts of young people perturbed (cell key method) |
+| `booking_beneficiary` | Yes | Young person's residence | Low count rule (5 bookers): spending of the young people, not partner revenue |
+| `cultural_partner`, `cultural_partner_by_type`, `cultural_partner_list` | Yes | Venue location | None: counts and lists of partners are public, no amounts |
+| `booking_collective`, `booking_collective_by_domain`, `booking_collective_by_format`, `institution_activity`, `student_coverage` | No | School location | None (public money), as in external reporting |
+| `offer_collective_bookable` | No | Venue location | None: counts of offers, no amounts |
+| `booking_partner_finance_individual`, `booking_collective_venue` | No | Venue location | Business secret: fewer than 3 partners, or one partner above 85% of the revenue (`venue_secret_levels`) |
+| `top_venue`, `top_venue_labelled`, `top_offer`, `top_offer_labelled`, `top_offer_category` | No | Venue location | Amounts per venue or offer: business secret, to be decided before any export |
+
+See [Statistical confidentiality](../references/statistical_confidentiality.md).

@@ -34,14 +34,16 @@ with DAG(
     DAG_NAME,
     default_args=default_dag_args,
     description="Send alerts when bigquery table is not updated in expected schedule",
-    schedule=get_airflow_schedule("00 08 * * *" if ENV_SHORT_NAME == "prod" else None),
+    schedule=get_airflow_schedule(
+        "00 08 * * *" if ENV_SHORT_NAME in ("prod", "prd") else None
+    ),
     catchup=False,
     dagrun_timeout=datetime.timedelta(minutes=120),
     user_defined_macros=macros.default,
     template_searchpath=DAG_FOLDER,
     params={
         "branch": Param(
-            default="production" if ENV_SHORT_NAME == "prod" else "master",
+            default="production" if ENV_SHORT_NAME in ("prod", "prd") else "master",
             type="string",
         ),
         "dry_run": Param(
@@ -65,6 +67,7 @@ with DAG(
         runtime_image="py310",
         runtime_image_tag="v1",
         microservice_path=MICROSERVICE_PATH,
+        service_account_name=f"sa-airflow-dags-rcs-{ENV_SHORT_NAME}-admin",
         arguments=[
             "main.py",
             "{{ '--dry-run' if params.dry_run else '--no-dry-run' }}",

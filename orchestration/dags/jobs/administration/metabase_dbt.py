@@ -38,7 +38,7 @@ with DAG(
     default_args=default_dag_args,
     description="Import metabase tables from CloudSQL & archive old cards",
     schedule=get_airflow_schedule("0 */6 * * 1-5")
-    if ENV_SHORT_NAME == "prod"
+    if ENV_SHORT_NAME in ("prod", "prd")
     else None,
     catchup=False,
     dagrun_timeout=datetime.timedelta(minutes=120),
@@ -46,7 +46,7 @@ with DAG(
     template_searchpath=DAG_FOLDER,
     params={
         "branch": Param(
-            default="production" if ENV_SHORT_NAME == "prod" else "master",
+            default="production" if ENV_SHORT_NAME in ("prod", "prd") else "master",
             type="string",
         ),
         "airflow_bucket_name": Param(
@@ -72,6 +72,7 @@ with DAG(
         runtime_image="py313",
         runtime_image_tag="v1",
         microservice_path=MICROSERVICE_PATH,
+        service_account_name=f"sa-airflow-dags-rcs-{ENV_SHORT_NAME}-admin",
         env_vars={"PROJECT_NAME": GCP_PROJECT_ID},
         container_resources=CONTAINER_RESOURCES,
     )

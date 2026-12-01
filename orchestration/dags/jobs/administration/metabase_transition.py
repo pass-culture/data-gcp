@@ -37,7 +37,7 @@ with DAG(
     template_searchpath=DAG_FOLDER,
     params={
         "branch": Param(
-            default="production" if ENV_SHORT_NAME == "prod" else "master",
+            default="production" if ENV_SHORT_NAME in ("prod", "prd") else "master",
             type="string",
         ),
         "database_name": Param(
@@ -66,6 +66,7 @@ with DAG(
         runtime_image="py313",
         runtime_image_tag="v1",
         microservice_path=MICROSERVICE_PATH,
+        service_account_name=f"sa-airflow-dags-rcs-{ENV_SHORT_NAME}-admin",
         env_vars={"PROJECT_NAME": GCP_PROJECT_ID},
         container_resources=DEFAULT_CONTAINER_RESOURCES,
     )

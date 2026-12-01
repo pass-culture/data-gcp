@@ -16,6 +16,12 @@ environments:
     destination_suffix: prd
 
 dags_in_paris:
+  bigquery_alerts:
+    source_dataset: raw
+    tables_to_copy: [stale_tables_moved_log] # append-only table migration log
+  bigquery_archive_partition:
+    source_dataset: raw
+    tables_to_copy: [] # exports partitions to GCS; no BigQuery destination table
   import_gsheet:
     source_dataset: raw
     tables_to_copy: [] # full refresh -> no tables to copy
@@ -100,3 +106,15 @@ dags_in_paris:
   import_metabase:
     source_dataset: raw
     tables_to_copy: []
+  metabase-dbt:
+    source_dataset: int_metabase
+    tables_to_copy: [] # writes to Metabase and GCS; no BigQuery destination table
+  metabase_docs:
+    source_dataset: int_metabase
+    tables_to_copy: [dashboard_documentation] # one WRITE_TRUNCATE per run-date partition
+  metabase_governance:
+    source_dataset: int_metabase
+    tables_to_copy: [archiving_log] # append-only operational history; other tables rebuild
+  metabase_transition:
+    source_dataset: int_metabase
+    tables_to_copy: [migration_log] # append-only migration log

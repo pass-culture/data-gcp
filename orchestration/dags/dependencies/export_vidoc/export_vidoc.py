@@ -4,6 +4,18 @@ from common.config import ENV_SHORT_NAME
 
 S3_SECRET_NAME = f"dbt_export_s3_config_snum_{ENV_SHORT_NAME}"
 
+CUMULATIVE_ACTIVATED_PARTNERS = [
+    f"total_cumulative_activated_partners_{channel}"
+    for channel in (
+        "global",
+        "individual",
+        "collective",
+        "dual_part",
+        "individual_only",
+        "collective_only",
+    )
+]
+
 # Columns exported to the prod bucket: the validated vidoc KPIs (see
 # _dbt_docs/kpis), so that new columns can be added to the exp_vidoc__* models
 # without being sent to prod. The dev and staging buckets get all the columns of
@@ -73,6 +85,103 @@ VIDOC_MODELS = {
         "department_code",
         "milestone_age",
         "total_beneficiaries_last_12_months",
+    ],
+    # lot 2.2: FI3.3, fine cells department x QPV x urban / rural x category
+    # (masked rows < 5 young people, < 20 for the categories); VIDOC sums them
+    "booking_beneficiary": [
+        "partition_month",
+        "region_code",
+        "region_name",
+        "department_code",
+        "department_name",
+        "territory_group",
+        "is_in_qpv",
+        "macro_density_label",
+        "offer_category_id",
+        "is_low_count",
+        "total_used_bookings",
+        "total_used_amount",
+    ],
+    # lot 2.2: FI4.2, FI4.3 (active and cumulative activated partners)
+    "cultural_partner": [
+        "partition_month",
+        "partner_region_name",
+        "partner_region_code",
+        "partner_department_name",
+        "partner_department_code",
+        *[
+            f"total_active_partners_{channel}"
+            for channel in (
+                "global",
+                "individual",
+                "collective",
+                "dual_part",
+                "individual_only",
+                "collective_only",
+            )
+        ],
+        *CUMULATIVE_ACTIVATED_PARTNERS,
+    ],
+    "cultural_partner_by_type": [
+        "partition_month",
+        "partner_region_name",
+        "partner_region_code",
+        "partner_department_name",
+        "partner_department_code",
+        "partner_type",
+        *[
+            f"total_active_partners_{channel}"
+            for channel in ("global", "individual", "collective", "dual_part")
+        ],
+        *CUMULATIVE_ACTIVATED_PARTNERS,
+    ],
+    # detail of the partners active in the current month (public lists, no
+    # amounts, no SIRET); one is_<type> flag per type of get_partner_types
+    "cultural_partner_list": [
+        "partition_month",
+        "venue_id",
+        "venue_name",
+        "offerer_id",
+        "offerer_name",
+        "venue_type_label",
+        "venue_labels",
+        "is_active_individual",
+        "is_active_collective",
+        "is_active_dual_part",
+        "last_individual_bookable_date",
+        "last_collective_bookable_date",
+        "partner_region_name",
+        "partner_region_code",
+        "partner_department_name",
+        "partner_department_code",
+        "partner_is_in_qpv",
+        *[
+            f"is_{partner_type}"
+            for partner_type in (
+                "cinemas",
+                "tag_cinemas_art_et_essai",
+                "librairies",
+                "tag_librairies_lir",
+                "spectacle_vivant",
+                "tag_spectacle_vivant_labels",
+                "musique_live",
+                "musee",
+                "tag_musee_labels",
+                "arts_visuels_plastiques_galeries",
+                "autre",
+                "bibliotheques_ou_mediatheques",
+                "centre_culturel",
+                "pratique_art",
+                "culture_scientifique",
+                "festival",
+                "jeux_videos",
+                "magasins_arts_creatifs",
+                "musique_disquaire",
+                "musique_instrument",
+                "offre_numerique",
+                "patrimoine_tourisme",
+            )
+        ],
     ],
 }
 

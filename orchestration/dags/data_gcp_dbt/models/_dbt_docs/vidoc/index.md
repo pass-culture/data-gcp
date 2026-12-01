@@ -5,7 +5,7 @@ description: Tables exported to VIDOC, the Ministry of Culture dashboard, and ho
 
 ## VIDOC exports
 
-VIDOC is the Ministry of Culture dashboard. pass Culture feeds it with the `exp_vidoc__*` tables (BigQuery dataset `export_vidoc_{env}`). The lot 1 tables are also sent to the ministry S3 bucket by the `export_vidoc` DAG, which only sends the columns validated by VIDOC (lot 1, then lot 2.1).
+VIDOC is the Ministry of Culture dashboard. pass Culture feeds it with the `exp_vidoc__*` tables (BigQuery dataset `export_vidoc_{env}`). The lot 1 tables are also sent to the ministry S3 bucket by the `export_vidoc` DAG, which only sends the columns validated by VIDOC (lot 1, then lot 2.1, then lot 2.2).
 
 The KPIs computed from these tables are defined in [KPIs](../kpis/index.md).
 
@@ -35,7 +35,7 @@ Counts of young people are perturbed (cell key method) and must be summed before
 
 ### Lot 2.2: usages and cultural partners
 
-Partners are counted as **active** (a bookable offer in the last 365 days) and as **cumulative activated** (at least one bookable offer since the start). No partner amounts: revenue and reimbursements are under the business secret.
+The lot 2.2 tables are sent to the dev, staging and prod buckets (prod: the columns listed in `export_vidoc.py`). Partners are counted as **active** (a bookable offer in the last 365 days) and as **cumulative activated** (at least one bookable offer since the start). No partner amounts: revenue and reimbursements are under the business secret.
 
 | Sheet | Indicator | Table and columns | Definition |
 |---|---|---|---|

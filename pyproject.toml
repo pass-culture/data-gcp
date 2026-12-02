@@ -53,6 +53,7 @@ dev = [
 ]
 
 [tool.uv]
+exclude-newer = "7 days"
 no-binary-package = ["grapheme", "python-nvd3", "ratelimit"]
 default-groups = ["airflow", "dbt", 'dev', 'docs']
 constraint-dependencies = [

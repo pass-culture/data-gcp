@@ -13,7 +13,7 @@ The KPIs computed from these tables are defined in [KPIs](../kpis/index.md).
 
 | Domain | Tables | Lot | Also published on data.gouv.fr |
 |---|---|---|---|
-| Beneficiaries | [beneficiary](../models/export/vidoc/description__exp_vidoc_beneficiary.md), [beneficiary_coverage](../models/export/vidoc/description__exp_vidoc_beneficiary__coverage.md), [population_coverage](../models/export/vidoc/description__exp_vidoc_population__coverage.md) | 1 | `beneficiary`, `beneficiary_coverage` (the INSEE population is not republished) |
+| Beneficiaries | [beneficiary](../models/export/vidoc/description__exp_vidoc_beneficiary.md), [beneficiary_coverage](../models/export/vidoc/description__exp_vidoc_beneficiary__coverage.md), [population_coverage](../models/export/vidoc/description__exp_vidoc_population__coverage.md) | 1 | `beneficiary`, `beneficiary_coverage` (the INSEE population, kept apart in `exp_base__population_coverage`, is not republished) |
 | Diversity | [diversity](../models/export/vidoc/description__exp_vidoc_diversity.md), [diversity_by_category](../models/export/vidoc/description__exp_vidoc_diversity__by_category.md) | 1 (3+ categories), 2 (amounts, 1+ to 5+, spent share) | `diversity` (3+ categories only), `diversity_by_category` |
 | Usage | [beneficiary_booking](../models/export/vidoc/description__exp_vidoc_beneficiary_booking.md) | 2 | – |
 | Cultural partners | [cultural_partner](../models/export/vidoc/description__exp_vidoc_cultural_partner.md), [cultural_partner_by_type](../models/export/vidoc/description__exp_vidoc_cultural_partner__by_type.md), [cultural_partner_list](../models/export/vidoc/description__exp_vidoc_cultural_partner_list.md), [cultural_partner_booking_individual](../models/export/vidoc/description__exp_vidoc_cultural_partner_booking_individual.md) | 2 | – |
@@ -53,6 +53,8 @@ The lot 1 beneficiary and diversity tables are also published as open data on [d
 Every table is counted on one geography: where the young person lives, where the school is, or where the cultural partner (venue) is. The exported tables never count bookings or amounts at the venue location: individual bookings are counted where the young person lives, collective bookings where the school is. Bookings and amounts at the venue location are partner revenue, under the business secret, and are not exported.
 
 Table names start with their geography: `beneficiary_` (residence of the young people), `cultural_partner_` (venue location), `institution_` (school location). Lot 1 tables (`beneficiary`, `*_coverage`, `diversity*`) keep their published names.
+
+The export base follows the same names: the collective tables read `exp_base__institution_activity`, `exp_base__institution_booking_collective` (`_by_domain`, `_by_format`) and `exp_base__cultural_partner_offer_collective`.
 
 | Tables | Exported | Geography | Protection |
 |---|---|---|---|

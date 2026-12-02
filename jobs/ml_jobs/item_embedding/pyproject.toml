@@ -30,6 +30,7 @@ dev = [
 ]
 
 [tool.uv]
+exclude-newer = "7 days"
 constraint-dependencies = [
     "anyio >= 4.14.2", # GHSA-5p39-cfhj-2xmp, GHSA-82r6-8w77-94w6
     "transformers >= 5.10.0", # GHSA-69w3-r845-3855, PYSEC-2025-217, GHSA-29pf-2h5f-8g72, GHSA-fgcw-684q-jj6r, GHSA-xrqw-3rrv-vx5w

@@ -1,11 +1,15 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = "==3.13.*"
 resolution-markers = [
     "sys_platform == 'win32'",
     "sys_platform == 'emscripten'",
     "sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
+
+[options]
+exclude-newer = "0001-01-01T00:00:00Z" # This has no effect and is included for backwards compatibility when using relative exclude-newer values.
+exclude-newer-span = "P7D"
 
 [manifest]
 constraints = [
@@ -260,7 +264,6 @@ dependencies = [
     { name = "pandas" },
     { name = "pandas-gbq" },
     { name = "requests" },
-    { name = "temp" },
     { name = "typer" },
     { name = "werkzeug" },
 ]
@@ -280,7 +283,6 @@ requires-dist = [
     { name = "pandas", specifier = ">=2.0.3" },
     { name = "pandas-gbq", specifier = ">=0.23.1" },
     { name = "requests", specifier = ">=2.32.4" },
-    { name = "temp", specifier = ">=2020.7.2" },
     { name = "typer", specifier = ">=0.24" },
     { name = "werkzeug", specifier = ">=2.2.3" },
 ]
@@ -1048,12 +1050,6 @@ sdist = { url = "https://files.pythonhosted.org/packages/94/e7/b2c673351809dca68
 wheels = [
     { url = "https://files.pythonhosted.org/packages/b7/ce/149a00dd41f10bc29e5921b496af8b574d8413afcd5e30dfa0ed46c2cc5e/six-1.17.0-py2.py3-none-any.whl", hash = "sha256:4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274", size = 11050, upload-time = "2024-12-04T17:35:26.475Z" },
 ]
-
-[[package]]
-name = "temp"
-version = "2020.7.2"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/a7/0c/54e797cc721e3654e17b29c2416623635a2793961d0b68eaff23e1fa7299/temp-2020.7.2.tar.gz", hash = "sha256:aefecf9e4d0d3900fba7fde844dc9dc62918ab66ad4003c8fdddcf3cd0a1edb4", size = 1383, upload-time = "2020-07-07T17:26:19.114Z" }
 
 [[package]]
 name = "typer"

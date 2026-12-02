@@ -34,6 +34,7 @@ max-doc-length = 100
 ban-relative-imports = "all"
 
 [tool.uv]
+exclude-newer = "7 days"
 constraint-dependencies = [
     "certifi >= 2026.10.18", # certifi advisory
     "cryptography >= 50.0.0", # GHSA-g6cj-pr64-35w5

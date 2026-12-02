@@ -9,6 +9,8 @@ The `exp_vidoc__institution_booking_collective_by_domain` model provides the con
 It computes the same values as `external_reporting__eac_domain` (17 domains of `get_domains`).
 An offer can have several domains: its bookings count in each of them, so **domains must not be summed**.
 
+It reads [exp_base__institution_booking_collective_by_domain](../export_base/description__exp_base__institution_booking_collective_by_domain.md), the export base of these figures.
+
 {% enddocs %}
 
 ## Table Description

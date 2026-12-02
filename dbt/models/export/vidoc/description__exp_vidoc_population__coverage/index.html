@@ -3874,6 +3874,20 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -4122,6 +4136,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../export_base/description__exp_base__cultural_partner_offer_collective/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bookable collective offers by venue territory (export base)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../export_base/description__exp_base__diversity/" class="md-nav__link">
         
   
@@ -4158,6 +4200,174 @@
     
   
     Diversity by offer category (perturbed base)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../export_base/description__exp_base__institution_activity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Description  exp base  institution activity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../export_base/description__exp_base__institution_booking_collective/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Collective bookings by school territory (export base)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../export_base/description__exp_base__institution_booking_collective_by_domain/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Collective bookings by domain and school territory (export base)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../export_base/description__exp_base__institution_booking_collective_by_format/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Collective bookings by format and school territory (export base)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../export_base/description__exp_base__population_coverage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Population of the coverage rates (export base)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../export_base/description__exp_base__student_coverage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Students eligible and engaged in EAC (export base)
   
 
     
@@ -19306,7 +19516,7 @@ It is designed to be exported to ministry for vidoc visualisation.</p>
 Coverage indicators are computed against the monthly French population estimation produced by the <a href="https://github.com/pass-culture/data-insee-population/"><code>data-insee-population</code></a> project. In short, that pipeline takes the 2022 INSEE census as a baseline, projects each birth cohort forward while keeping its geographic distribution stable, anchors totals to INSEE's yearly departmental estimates, and splits cohorts into birth months using regional patterns. Full methodology: <a href="https://github.com/pass-culture/data-insee-population/blob/main/docs/method.md">method.md</a>.</p>
 <p><strong>Related models:</strong>
 - <a href="#!/model/model.data_gcp_dbt.int_seed__monthly_insee_population_estimation"><code>int_seed__monthly_insee_population_estimation</code></a> — the seed table holding the population estimation used as denominator here.
-- <a href="#!/model/model.data_gcp_dbt.metrics_population__coverage"><code>metrics_population__coverage</code></a> — upstream metrics model this export is built from.</p>
+- <a href="../export_base/description__exp_base__population_coverage.md"><code>exp_base__population_coverage</code></a> — the export base this table reads (<code>select</code> of its columns), built from <code>metrics_population__coverage</code>.</p>
 
 <h2 id="table-description">Table Description</h2>
 <p>Each row represents a key indicator calculated for a specific month and a geographic aggregation level.</p>

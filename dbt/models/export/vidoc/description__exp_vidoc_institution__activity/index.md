@@ -1,5 +1,7 @@
 The `exp_vidoc_institution__activity` model provides, for the collective part of the pass Culture, the number of credited and engaged institutions (schools), the credit allocated to them and the credit they consumed, by school year, month and territory. It is designed to be exported to ministry for vidoc visualisation.
 
+It reads [exp_base\_\_institution_activity](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/export_base/description__exp_base__institution_activity.md), the export base of these figures.
+
 ## Table Description
 
 Each row gives, for a school year, a month and a department, the key indicators of the institutions located in that department.

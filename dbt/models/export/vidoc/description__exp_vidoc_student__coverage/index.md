@@ -1,4 +1,4 @@
-The `exp_vidoc_student__coverage` model provides the number of students eligible for EAC (Education Artistique et Culturelle) and the number of students engaged in at least one EAC action, by school year, month and territory. It is designed to be exported to ministry for vidoc visualisation.
+The `exp_vidoc_student__coverage` model provides the number of students eligible for EAC (Education Artistique et Culturelle) and the number of students engaged in at least one EAC action, by school year, month and territory. It is designed to be exported to ministry for vidoc visualisation. It reads [exp_base\_\_student_coverage](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/export_base/description__exp_base__student_coverage.md).
 
 ## Table Description
 

@@ -5,7 +5,7 @@ The `exp_vidoc__population_coverage` model aggregates key performance indicators
 **Related models:**
 
 - [`int_seed__monthly_insee_population_estimation`](#!/model/model.data_gcp_dbt.int_seed__monthly_insee_population_estimation) — the seed table holding the population estimation used as denominator here.
-- [`metrics_population__coverage`](#!/model/model.data_gcp_dbt.metrics_population__coverage) — upstream metrics model this export is built from.
+- [`exp_base__population_coverage`](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/export_base/description__exp_base__population_coverage.md) — the export base this table reads (`select` of its columns), built from `metrics_population__coverage`.
 
 ## Table Description
 

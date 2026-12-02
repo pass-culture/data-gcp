@@ -1,5 +1,7 @@
 The `exp_vidoc__cultural_partner_offer_collective` model provides the bookable collective (EAC) offers created, the ones pre-reserved and the cultural partners creating them, by month, scholar year and **cultural partner (venue) department**, rolled up from `metrics_offer__collective_bookable`. It computes the same values as the `total_offres_reservables_creees`, `total_offres_reservables_prereservees` and `total_partenaires_offres_reservables` KPIs of `external_reporting__eac_offer_booking`. Only bookable offers are counted: showcase (template, "vitrine") offers are excluded.
 
+It reads [exp_base\_\_cultural_partner_offer_collective](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/export_base/description__exp_base__cultural_partner_offer_collective.md), the export base of these figures.
+
 ## Table Description
 
 Each row represents the bookable collective offers created in a month, for a scholar year and a venue department.

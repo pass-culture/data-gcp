@@ -1,5 +1,7 @@
 The `exp_vidoc__institution_booking_collective` model provides the confirmed collective (EAC) bookings and their amount by month, scholar year and **school (educational institution) department**, rolled up from `metrics_booking__collective_institution`. It computes the same values as the `total_reservations_collectives_etablissements` and `total_montant_engage_etablissements` KPIs of `external_reporting__eac_offer_booking`. It is the vidoc default for collective bookings: it follows where pupils are, like the domain and format splits. The same indicators by cultural partner location are in `exp_vidoc__cultural_partner_booking_collective`.
 
+It reads [exp_base\_\_institution_booking_collective](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/export_base/description__exp_base__institution_booking_collective.md), the export base of these figures.
+
 ## Table Description
 
 Each row represents the confirmed collective bookings (confirmed, used, pending reimbursement or reimbursed) created in a month, for a scholar year and a school department.

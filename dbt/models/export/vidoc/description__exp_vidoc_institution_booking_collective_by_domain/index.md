@@ -1,5 +1,7 @@
 The `exp_vidoc__institution_booking_collective_by_domain` model provides the confirmed collective (EAC) bookings, amounts, tickets, bookings with a labelled venue and involved schools by **educational domain**, month, scholar year and school department, rolled up from `metrics_booking__collective_by_domain`. It computes the same values as `external_reporting__eac_domain` (17 domains of `get_domains`). An offer can have several domains: its bookings count in each of them, so **domains must not be summed**.
 
+It reads [exp_base\_\_institution_booking_collective_by_domain](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/export_base/description__exp_base__institution_booking_collective_by_domain.md), the export base of these figures.
+
 ## Table Description
 
 Each row represents the confirmed collective bookings created in a month in an educational domain, for a scholar year and a school department.

@@ -3820,6 +3820,20 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -4068,6 +4082,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../models/export/export_base/description__exp_base__cultural_partner_offer_collective/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bookable collective offers by venue territory (export base)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../models/export/export_base/description__exp_base__diversity/" class="md-nav__link">
         
   
@@ -4104,6 +4146,174 @@
     
   
     Diversity by offer category (perturbed base)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../models/export/export_base/description__exp_base__institution_activity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Description  exp base  institution activity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../models/export/export_base/description__exp_base__institution_booking_collective/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Collective bookings by school territory (export base)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../models/export/export_base/description__exp_base__institution_booking_collective_by_domain/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Collective bookings by domain and school territory (export base)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../models/export/export_base/description__exp_base__institution_booking_collective_by_format/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Collective bookings by format and school territory (export base)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../models/export/export_base/description__exp_base__population_coverage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Population of the coverage rates (export base)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../models/export/export_base/description__exp_base__student_coverage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Students eligible and engaged in EAC (export base)
   
 
     
@@ -19325,7 +19535,7 @@
 <td>Beneficiaries</td>
 <td><a href="../models/export/vidoc/description__exp_vidoc_beneficiary/">beneficiary</a>, <a href="../models/export/vidoc/description__exp_vidoc_beneficiary__coverage/">beneficiary_coverage</a>, <a href="../models/export/vidoc/description__exp_vidoc_population__coverage/">population_coverage</a></td>
 <td>1</td>
-<td><code>beneficiary</code>, <code>beneficiary_coverage</code> (the INSEE population is not republished)</td>
+<td><code>beneficiary</code>, <code>beneficiary_coverage</code> (the INSEE population, kept apart in <code>exp_base__population_coverage</code>, is not republished)</td>
 </tr>
 <tr>
 <td>Diversity</td>
@@ -19441,6 +19651,7 @@
 <h3 id="data-protection">Data protection</h3>
 <p>Every table is counted on one geography: where the young person lives, where the school is, or where the cultural partner (venue) is. The exported tables never count bookings or amounts at the venue location: individual bookings are counted where the young person lives, collective bookings where the school is. Bookings and amounts at the venue location are partner revenue, under the business secret, and are not exported.</p>
 <p>Table names start with their geography: <code>beneficiary_</code> (residence of the young people), <code>cultural_partner_</code> (venue location), <code>institution_</code> (school location). Lot 1 tables (<code>beneficiary</code>, <code>*_coverage</code>, <code>diversity*</code>) keep their published names.</p>
+<p>The export base follows the same names: the collective tables read <code>exp_base__institution_activity</code>, <code>exp_base__institution_booking_collective</code> (<code>_by_domain</code>, <code>_by_format</code>) and <code>exp_base__cultural_partner_offer_collective</code>.</p>
 <table>
 <thead>
 <tr>

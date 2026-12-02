@@ -57,7 +57,7 @@ constraint-dependencies = [
     "fsspec >= 2026.6.0", # GHSA-27vj-qcqg-25rc
     "filelock >= 4.2.1", # GHSA-v4x8-3wr5-3wq8
     "pyarrow >= 23.0.1", # GHSA-rgxp-2hwp-jwgg, PYSEC-2026-113
-    # accelerate skipped: no fixed release yet (GHSA-4j2p-28q2-5m79, PYSEC-2026-3804)
+    # accelerate skipped: no fixed release yet (GHSA-4j2p-28q2-5m79, CVE-2026-69112, PYSEC-2026-3804)
 ]
 environments = [
     "sys_platform == 'darwin'",

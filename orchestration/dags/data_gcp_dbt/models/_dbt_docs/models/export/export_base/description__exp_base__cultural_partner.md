@@ -20,6 +20,6 @@ A venue has one location, so cells are additive: every tool sums them.
 - [exp_vidoc_cultural_partner](../vidoc/description__exp_vidoc_cultural_partner.md): summed to the department;
 - external reporting: `external_reporting__cultural_partner` and the collective share of active partners (`external_reporting__eac_cultural_partner`) sum these cells at every level (NAT, REG, ACAD, DEP, EPCI, COM).
 
-Same definitions as `metrics_cultural_partner__activation`. See [Statistical confidentiality](../../../references/statistical_confidentiality.md).
+Same definitions as `metrics_cultural_partner`. See [Statistical confidentiality](../../../references/statistical_confidentiality.md).
 
 {% docs table__exp_base__cultural_partner %}{% enddocs %}

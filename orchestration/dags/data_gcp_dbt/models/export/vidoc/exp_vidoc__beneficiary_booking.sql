@@ -1,4 +1,4 @@
--- vidoc export of exp_base__booking_beneficiary: used individual bookings and
+-- vidoc export of exp_base__beneficiary_booking: used individual bookings and
 -- amounts by cell of residence of the beneficiaries (department, QPV, urban /
 -- rural) and category, low count rule applied in the base. Regions, France and
 -- all categories are sums of these rows.
@@ -15,4 +15,4 @@ select
     is_low_count,
     total_used_bookings,
     total_used_amount
-from {{ ref("exp_base__booking_beneficiary") }}
+from {{ ref("exp_base__beneficiary_booking") }}

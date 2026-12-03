@@ -15,7 +15,7 @@ select
     sum(
         cumulative_total_collective_institutions
     ) as cumulative_total_collective_institutions
-from {{ ref("metrics_booking__collective_by_domain") }}
+from {{ ref("metrics_institution__booking_collective_by_domain") }}
 where
     educational_domain_name in (
         {% for domain in get_domains() %}

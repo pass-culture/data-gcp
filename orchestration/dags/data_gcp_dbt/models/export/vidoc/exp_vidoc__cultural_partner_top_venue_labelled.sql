@@ -8,4 +8,4 @@ select
     venue_tag_name,
     total_booking_amount,
     venue_rank
-from {{ ref("metrics_top__venue_labelled") }}
+from {{ ref("metrics_cultural_partner__top_venue_labelled") }}

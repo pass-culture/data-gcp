@@ -30,7 +30,7 @@ select
     {% for column in count_columns %}
         sum({{ column }}) as {{ column }}{% if not loop.last %},{% endif %}
     {% endfor %}
-from {{ ref("metrics_cultural_partner__activation_by_type") }}
+from {{ ref("metrics_cultural_partner__by_type") }}
 group by
     partition_month,
     partner_region_name,

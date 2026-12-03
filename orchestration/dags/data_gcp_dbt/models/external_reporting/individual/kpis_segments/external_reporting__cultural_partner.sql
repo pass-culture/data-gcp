@@ -46,9 +46,9 @@
 ] %}
 
 with
-    -- one row per metrics row: all partners from metrics_cultural_partner__activation,
+    -- one row per metrics row: all partners from metrics_cultural_partner,
     -- active individual partners by type from
-    -- metrics_cultural_partner__activation_by_type (pivoted, 0 elsewhere)
+    -- metrics_cultural_partner__by_type (pivoted, 0 elsewhere)
     partner_cells as (
         select
             {{ geo_columns | join(", ") }},

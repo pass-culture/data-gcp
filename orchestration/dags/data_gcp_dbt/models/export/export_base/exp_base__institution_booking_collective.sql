@@ -8,7 +8,7 @@ select
     max(institution_academy_name) as institution_academy_name,
     sum(total_collective_bookings) as total_collective_bookings,
     sum(total_collective_amount_spent) as total_collective_amount_spent
-from {{ ref("metrics_booking__collective_institution") }}
+from {{ ref("metrics_institution__booking_collective") }}
 where
     partition_month <= date_trunc(date_sub(date('{{ ds() }}'), interval 1 month), month)
     and partition_month >= date('2022-01-01')

@@ -7,4 +7,4 @@ select
     offerer_name,
     total_booking_amount,
     venue_rank
-from {{ ref("metrics_top__venue") }}
+from {{ ref("metrics_cultural_partner__top_venue") }}

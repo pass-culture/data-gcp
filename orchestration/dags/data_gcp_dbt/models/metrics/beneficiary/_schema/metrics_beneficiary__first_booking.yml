@@ -1,7 +1,7 @@
 version: 2
 models:
-  - name: metrics_beneficiary__booking_bookers
-    description: '{{ doc("description__metrics_beneficiary__booking_bookers") }}'
+  - name: metrics_beneficiary__first_booking
+    description: '{{ doc("description__metrics_beneficiary__first_booking") }}'
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

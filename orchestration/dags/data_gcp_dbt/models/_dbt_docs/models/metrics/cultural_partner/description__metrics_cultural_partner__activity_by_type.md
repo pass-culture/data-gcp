@@ -1,11 +1,11 @@
 ---
 title: Cultural Partners activation by type metrics
-description: Key indicators from the `metrics_cultural_partner__by_type` model.
+description: Key indicators from the `metrics_cultural_partner__activity_by_type` model.
 ---
 
-{% docs description__metrics_cultural_partner__by_type %}
+{% docs description__metrics_cultural_partner__activity_by_type %}
 
-The `metrics_cultural_partner__by_type` model provides aggregated key indicators related to pass Culture cultural partner activations.
+The `metrics_cultural_partner__activity_by_type` model provides aggregated key indicators related to pass Culture cultural partner activations.
 It is designed to be the central model providing cultural partners activation indicators for export, monitoring and gouvernance.
 
 The model combines two complementary views:
@@ -19,4 +19,4 @@ The model combines two complementary views:
 Each row represents key indicators related to cultural partner activation on the individual and collective parts of pass Culture, calculated for a specific month, a type of partner and geographic aggregation level. For cohort metrics, the month corresponds to the offerer registration month.
 This model is created separately from the activation model because the different types of partner are not additive.
 
-{% docs table__metrics_cultural_partner__by_type %}{% enddocs %}
+{% docs table__metrics_cultural_partner__activity_by_type %}{% enddocs %}

@@ -27,4 +27,4 @@
 {% docs column__is_active_individual %}Boolean. True if the venue had a bookable individual offer in the last 365 days.{% enddocs %}
 {% docs column__is_active_collective %}Boolean. True if the venue had a bookable collective offer in the last 365 days.{% enddocs %}
 {% docs column__is_active_dual_part %}Boolean. True if the venue is active both in individual and in collective.{% enddocs %}
-{% docs column__is_partner_type %}Boolean, one column `is_<type>` per partner type of `get_partner_types` (same name as `partner_type` in `exp_vidoc__cultural_partner_by_type`): true if the venue is in that type. `tag_*` types are labels within a type.{% enddocs %}
+{% docs column__is_partner_type %}Boolean, one column `is_<type>` per partner type of `get_partner_types` (same name as `partner_type` in `exp_vidoc__cultural_partner_activity_by_type`): true if the venue is in that type. `tag_*` types are labels within a type.{% enddocs %}

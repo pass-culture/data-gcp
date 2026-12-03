@@ -103,7 +103,7 @@ VIDOC_MODELS = {
         "total_used_amount",
     ],
     # lot 2.2: FI4.2, FI4.3 (active and cumulative activated partners)
-    "cultural_partner": [
+    "cultural_partner_activity": [
         "partition_month",
         "partner_region_name",
         "partner_region_code",
@@ -122,7 +122,7 @@ VIDOC_MODELS = {
         ],
         *CUMULATIVE_ACTIVATED_PARTNERS,
     ],
-    "cultural_partner_by_type": [
+    "cultural_partner_activity_by_type": [
         "partition_month",
         "partner_region_name",
         "partner_region_code",

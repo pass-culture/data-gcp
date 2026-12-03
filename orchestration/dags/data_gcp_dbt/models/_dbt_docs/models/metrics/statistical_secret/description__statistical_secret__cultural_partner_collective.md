@@ -41,5 +41,5 @@ For each territory and window:
 `secondary_secret`, `none`); `*_secret_reason_label` is its French display label.
 
 This rule differs from the `is_statistic_secret` flag of `metrics_cultural_partner__booking_individual`: at most 3 active
-partners in the city (venues with a bookable offer over 365 days, from `int_kpi__cultural_partner`),
+partners in the city (venues with a bookable offer over 365 days, from `int_kpi__cultural_partner_activity`),
 with no concentration test and no secondary secret.

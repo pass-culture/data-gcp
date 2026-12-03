@@ -1,9 +1,9 @@
 ---
 title: Individual bookers KPI
-description: Description of the `int_kpi__beneficiary_booking_bookers` table.
+description: Description of the `int_kpi__beneficiary_first_booking` table.
 ---
 
-{% docs description__int_kpi__beneficiary_booking_bookers %}
+{% docs description__int_kpi__beneficiary_first_booking %}
 New bookers by month, **beneficiary** geography and offer category, since January 2022 (start of the external
 reporting history). A beneficiary is a new booker on the month of his first used booking since 2022
 (`total_new_bookers`, on the row of the category of that booking), and a new category booker on the month of his

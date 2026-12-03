@@ -69,7 +69,7 @@ with
             macro_density_label,
             offer_category_id,
             sum(total_new_category_bookers) as total_category_bookers
-        from {{ ref("metrics_beneficiary__booking_bookers") }}
+        from {{ ref("metrics_beneficiary__first_booking") }}
         where partition_month <= {{ last_month }} and department_name is not null
         group by department_name, is_in_qpv, macro_density_label, offer_category_id
     ),
@@ -96,7 +96,7 @@ with
                     municipality_code,
                     offer_category_id,
                     sum(total_new_category_bookers) as total_category_bookers
-                from {{ ref("metrics_beneficiary__booking_bookers") }}
+                from {{ ref("metrics_beneficiary__first_booking") }}
                 where
                     partition_month <= {{ last_month }}
                     and department_name is not null

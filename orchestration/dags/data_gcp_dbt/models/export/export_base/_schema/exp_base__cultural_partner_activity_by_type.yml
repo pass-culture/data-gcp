@@ -1,8 +1,8 @@
 version: 2
 
 models:
-  - name: exp_base__cultural_partner_by_type
-    description: "{{ doc('description__exp_base__cultural_partner_by_type') }}"
+  - name: exp_base__cultural_partner_activity_by_type
+    description: "{{ doc('description__exp_base__cultural_partner_activity_by_type') }}"
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

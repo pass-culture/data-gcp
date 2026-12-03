@@ -1,8 +1,8 @@
 version: 2
 
 models:
-  - name: metrics_cultural_partner__by_type
-    description: "{{ doc('description__metrics_cultural_partner__by_type') }}"
+  - name: metrics_cultural_partner__activity
+    description: "{{ doc('description__metrics_cultural_partner__activity') }}"
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns:
@@ -12,7 +12,6 @@ models:
             - partner_epci_code
             - partner_city_code
             - partner_municipality_code
-            - partner_type
     columns:
       - name: partition_month
         description: "{{ doc('column__partition_month') }}"
@@ -26,6 +25,10 @@ models:
 
       - name: partner_region_code
         description: "{{ doc('column__partner_region_code') }}"
+        data_type: STRING
+
+      - name: partner_academy_name
+        description: "{{ doc('column__partner_academy_name') }}"
         data_type: STRING
 
       - name: partner_department_name
@@ -52,12 +55,6 @@ models:
         data_tests:
           - not_null
 
-      - name: partner_type
-        description: "{{ doc('column__partner_type') }}"
-        data_type: STRING
-        data_tests:
-          - not_null
-
       - name: total_active_partners_individual
         description: "{{ doc('column__metrics__total_active_partners_individual') }}"
         data_type: INT64
@@ -78,6 +75,18 @@ models:
 
       - name: total_active_partners_dual_part
         description: "{{ doc('column__metrics__total_active_partners_dual_part') }}"
+        data_type: INT64
+        data_tests:
+          - not_null
+
+      - name: total_active_partners_individual_only
+        description: "{{ doc('column__metrics__total_active_partners_individual_only') }}"
+        data_type: INT64
+        data_tests:
+          - not_null
+
+      - name: total_active_partners_collective_only
+        description: "{{ doc('column__metrics__total_active_partners_collective_only') }}"
         data_type: INT64
         data_tests:
           - not_null
@@ -114,6 +123,12 @@ models:
 
       - name: total_cumulative_activated_partners_dual_part
         description: "{{ doc('column__metrics__total_cumulative_activated_partners_dual_part') }}"
+        data_type: INT64
+        data_tests:
+          - not_null
+
+      - name: total_partners_with_collective_offer
+        description: "{{ doc('column__metrics__total_partners_with_collective_offer') }}"
         data_type: INT64
         data_tests:
           - not_null

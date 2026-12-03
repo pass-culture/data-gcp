@@ -10,4 +10,4 @@ select
     offer_category_id,
     total_new_bookers,
     total_new_category_bookers
-from {{ ref("int_kpi__beneficiary_booking_bookers") }}
+from {{ ref("int_kpi__beneficiary_first_booking") }}

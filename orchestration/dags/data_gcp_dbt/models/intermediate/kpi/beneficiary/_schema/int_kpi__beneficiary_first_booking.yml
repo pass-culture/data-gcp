@@ -1,7 +1,7 @@
 version: 2
 models:
-  - name: int_kpi__beneficiary_booking_bookers
-    description: '{{ doc("description__int_kpi__beneficiary_booking_bookers") }}'
+  - name: int_kpi__beneficiary_first_booking
+    description: '{{ doc("description__int_kpi__beneficiary_first_booking") }}'
     columns:
       - name: partition_month
         description: '{{ doc("column__partition_month") }}'

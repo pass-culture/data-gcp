@@ -21,7 +21,7 @@ True when the row is masked by the low count rule: 1 to 4 beneficiaries booked i
 
 Only the **fine cells** are published: department × QPV (`is_in_qpv`) × urban / rural (`macro_density_label`: `urbain`, `rural`, `non localisé`) × category. There is no total row (no all-categories row, no region or France): the tools sum the cells.
 
-Bookings and amounts are not counts of people and cannot be perturbed. They follow the **low count rule** of external reporting, on the distinct beneficiaries who booked in the category since 2022 (sum of the new category bookers of `metrics_beneficiary__booking_bookers`, which add up across cells). A cell with 1 to 4 bookers is:
+Bookings and amounts are not counts of people and cannot be perturbed. They follow the **low count rule** of external reporting, on the distinct beneficiaries who booked in the category since 2022 (sum of the new category bookers of `metrics_beneficiary__first_booking`, which add up across cells). A cell with 1 to 4 bookers is:
 
 - **merged** with the other cell of its QPV pair (`is_in_qpv` NULL) when external reporting gives the total of its department × urban / rural area, that is when none of the municipalities of the area is masked (density is a property of the municipality). Otherwise the area total minus the other cell would give it. The merged pair then has at least 5 bookers. About 0.01% of the bookings;
 - **masked** otherwise (`is_low_count`): NULL on every month, about 0.006% of the bookings and amounts since 2022, more for rare categories (CARTE_JEUNES 3.5%, MEDIA 0.5% nationally).

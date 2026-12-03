@@ -17,7 +17,7 @@ select
     coalesce(cp.total_active_partners_global <= 3, true) as is_statistic_secret
 from {{ ref("int_kpi__cultural_partner_booking_individual") }} as bf
 left join
-    {{ ref("int_kpi__cultural_partner") }} as cp
+    {{ ref("int_kpi__cultural_partner_activity") }} as cp
     on bf.venue_municipality_code = cp.partner_municipality_code
     and bf.venue_city_code = cp.partner_city_code
     and bf.venue_department_code = cp.partner_department_code

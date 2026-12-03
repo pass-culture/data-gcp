@@ -134,7 +134,7 @@ with
                             {{ expression }} as {{ kpi_name }}
                             {% if not loop.last %},{% endif %}
                         {% endfor %}
-                    from {{ ref("metrics_beneficiary__booking_bookers") }}
+                    from {{ ref("metrics_beneficiary__first_booking") }}
                     where partition_month <= {{ last_month }}
                     group by dimension_name, dimension_value
                 {% endfor %}

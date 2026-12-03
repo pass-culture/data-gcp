@@ -11,7 +11,7 @@
         - is_secret_applicable selects the KPIs subject to the statistical secret:
           bookings and revenue measured on the cultural partner (venue)
           geography. KPIs measured on the beneficiary geography and partner
-          counts (public lists, see exp_base__cultural_partner) are never masked;
+          counts (public lists, see exp_base__cultural_partner_activity) are never masked;
         - aggregation tells consumers how to aggregate over months: "flow" = sum
           the months (and a row every month, see apply_statistical_secret),
           "stock" = read a single month (snapshot, cumulative, average or share).

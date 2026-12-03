@@ -26,10 +26,6 @@ on:
       APPLICATIVE_EXTERNAL_CONNECTION_ID:
         type: string
         required: false
-      IS_COMPOSER:
-        type: boolean
-        required: true
-        description: "Temporary; If false, the workflow will not wait for the composer to be deployed as we are not deploying a composer but custom airflow"
     secrets:
       GCP_EHP_WORKLOAD_IDENTITY_PROVIDER:
         required: true
@@ -342,14 +338,6 @@ jobs:
           gsutil cp target/static_index.html "gs://$AIRFLOW_DAGS_BUCKET/plugins/static/dbt_docs/index.html"
           gsutil cp dist/index.html "gs://$AIRFLOW_DAGS_BUCKET/plugins/static/dbt_docs/colibri.html"
 
-      - name: "Wait for composer to be deployed (10s x 6 times)"
-        if: ${{ inputs.IS_COMPOSER }}
-        env:
-          AIRFLOW_NAME: ${{ inputs.AIRFLOW_NAME }}
-          DATA_GCP_PROJECT: ${{ inputs.DATA_GCP_PROJECT }}
-          GCP_REGION: ${{ env.GCP_REGION }}
-        run: |
-          ./wait_for_dag_deployed.sh "$AIRFLOW_NAME" "$GCP_REGION" airflow_monitoring 6 10 "$DATA_GCP_PROJECT"
       - name: "Post to a Slack channel"
         if: always()
         env:

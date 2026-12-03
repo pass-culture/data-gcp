@@ -13,7 +13,6 @@ from src.linkage.constants import (
     ARTIST_DESCRIPTION_KEY,
     ARTIST_NAME_TO_MATCH_KEY,
     ARTIST_PRO_SEARCH_SCORE_KEY,
-    ARTIST_TYPE_KEY,
     ARTIST_WIKI_ID_KEY,
     ARTISTS_KEYS,
     COMMENT_KEY,
@@ -150,22 +149,23 @@ def match_unmatched_artists_with_wikidata(
     if len(artists_without_wiki_ids_df) == 0:
         return pd.DataFrame(columns=ARTISTS_KEYS)
 
-    # Derive (artist_id → offer_category_id, artist_type) from product/link data
-    artist_category_type_df = (
+    # Derive (artist_id → offer_category_id) from product/link data: an artist
+    # is identified by its name and category, whatever its artist_type.
+    artist_category_df = (
         product_artist_link_df.merge(
             product_df[[PRODUCT_ID_KEY, OFFER_CATEGORY_ID_KEY]].drop_duplicates(),
             on=PRODUCT_ID_KEY,
             how="inner",
         )
-        .loc[:, [ARTIST_ID_KEY, ARTIST_TYPE_KEY, OFFER_CATEGORY_ID_KEY]]
+        .loc[:, [ARTIST_ID_KEY, OFFER_CATEGORY_ID_KEY]]
         .drop_duplicates()
     )
 
-    # Enrich unmatched artists with offer_category and artist_type
+    # Enrich unmatched artists with offer_category
     artists_to_match_df = artists_without_wiki_ids_df[
         [ARTIST_ID_KEY, ARTIST_NAME_KEY, ARTIST_PRO_SEARCH_SCORE_KEY]
     ].merge(
-        artist_category_type_df,
+        artist_category_df,
         on=ARTIST_ID_KEY,
         how="inner",
     )
@@ -179,7 +179,6 @@ def match_unmatched_artists_with_wikidata(
         subset=[
             ARTIST_ID_KEY,
             OFFER_CATEGORY_ID_KEY,
-            ARTIST_TYPE_KEY,
             ARTIST_NAME_TO_MATCH_KEY,
         ]
     ).assign(

@@ -296,14 +296,16 @@ def _link_products_to_artists(
             products_to_link_df=products_to_link_df,
             artist_alias_df=artist_alias_df,
             product_artist_link_df=product_artist_link_df,
+            artist_df=artist_df,
         )
     )
 
-    # Create new artist clusters by offer_category and artist type, using the
-    # word-order-insensitive key so "Grafton Sue" and "Sue Grafton" merge.
+    # Create new artist clusters by offer_category (an artist is the same
+    # whatever its artist_type), using the word-order-insensitive key so
+    # "Grafton Sue" and "Sue Grafton" merge.
     new_artist_clusters_df = (
         preproc_unlinked_products_df.groupby(
-            [OFFER_CATEGORY_ID_KEY, ARTIST_TYPE_KEY, ARTIST_NAME_SORTED_TO_MATCH_KEY]
+            [OFFER_CATEGORY_ID_KEY, ARTIST_NAME_SORTED_TO_MATCH_KEY]
         )
         .agg(
             **{

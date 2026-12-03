@@ -1,0 +1,24 @@
+version: 2
+
+models:
+  - name: exp_vidoc__institution_booking_collective
+    description: "{{ doc('description__exp_vidoc_institution_booking_collective') }}"
+    columns:
+      - name: partition_month
+        description: "{{ doc('column__partition_month') }}"
+      - name: scholar_year
+        description: "{{ doc('column__reporting_scholar_year') }}"
+      - name: institution_region_name
+        description: '{{ doc("column__institution_region_name") }}'
+      - name: institution_region_code
+        description: '{{ doc("column__institution_region_code") }}'
+      - name: institution_department_name
+        description: '{{ doc("column__institution_department_name") }}'
+      - name: institution_department_code
+        description: '{{ doc("column__institution_department_code") }}'
+      - name: institution_academy_name
+        description: '{{ doc("column__institution_academy_name") }}'
+      - name: total_collective_bookings
+        description: '{{ doc("column__total_collective_bookings") }}'
+      - name: total_collective_amount_spent
+        description: '{{ doc("column__total_collective_amount_spent") }}'

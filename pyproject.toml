@@ -50,9 +50,13 @@ dev = [
   "sqlfluff-templater-dbt==4.4.0",
   "dotenv==0.9.9",
   "tomlkit>=0.13.2",
+  "cassis-cli~=4.0", # same range as data-ontology (pass-culture/data-ontology pyproject.toml)
 ]
 
 [tool.uv]
+exclude-newer = "7 days"
+exclude-newer-package = { cassis-cli = false } # Cassis CLI: keep in step with the Cassis server and data-ontology, not 7 days behind
+no-binary-package = ["grapheme", "python-nvd3", "ratelimit"]
 default-groups = ["airflow", "dbt", 'dev', 'docs']
 constraint-dependencies = [
   "aiohttp >= 3.14.3", # GHSA-cq5v-8q36-5273, and related aiohttp advisories

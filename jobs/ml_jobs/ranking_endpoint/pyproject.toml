@@ -26,6 +26,7 @@ dependencies = [
     "typer>=0.7.0",
 ]
 [tool.uv]
+exclude-newer = "7 days"
 environments = [
     "sys_platform == 'darwin'",
     "sys_platform == 'linux'",

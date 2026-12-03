@@ -3,7 +3,7 @@ name = "titelive"
 version = "0.1.0"
 description = "Titelive ETL pipeline with multiple execution modes"
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.12,<3.14"
 dependencies = [
     "aiohttp>=3.9.0",
     "backoff>=2.2.1",
@@ -43,6 +43,7 @@ convention = "google"
 ban-relative-imports = "all"
 
 [tool.uv]
+exclude-newer = "7 days"
 constraint-dependencies = [
     "certifi >= 2026.10.18", # certifi advisory
     "cryptography >= 50.0.0", # GHSA-g6cj-pr64-35w5, GHSA-537c-gmf6-5ccf,

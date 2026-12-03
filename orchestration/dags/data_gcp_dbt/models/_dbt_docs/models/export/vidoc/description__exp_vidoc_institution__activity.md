@@ -8,6 +8,8 @@ description: Key indicators from the `exp_vidoc_institution__activity` model.
 The `exp_vidoc_institution__activity` model provides, for the collective part of the pass Culture, the number of credited and engaged institutions (schools), the credit allocated to them and the credit they consumed, by school year, month and territory.
 It is designed to be exported to ministry for vidoc visualisation.
 
+It reads [exp_base__institution_activity](../export_base/description__exp_base__institution_activity.md), the export base of these figures.
+
 {% enddocs %}
 
 ## Table Description

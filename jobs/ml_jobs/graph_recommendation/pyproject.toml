@@ -34,6 +34,8 @@ dependencies = [
 
 
 [tool.uv]
+exclude-newer = "7 days"
+no-binary-package = ["scikit-surprise"]
 environments = [
     "sys_platform == 'darwin'",
     "sys_platform == 'linux'",

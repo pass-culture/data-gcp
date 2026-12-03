@@ -18,8 +18,8 @@ The `exp_base__booking_venue_collective` table holds the confirmed collective (E
 Same levels and secret rules as [exp_base__booking_venue_individual](description__exp_base__booking_venue_individual.md): each level is computed on unmasked data and published on its own, never sum a level to get another one.
 
 - Same source and values as `external_reporting__collective_partner_booking` (`metrics_booking__collective`): monthly flows summable over a scholar year, bookings created before the scholar year counted in September, months from January 2022 to the month before the run date.
-- Bookings by **school** territory are public money and not secret: see [exp_vidoc_booking_collective](../vidoc/description__exp_vidoc_booking_collective.md).
+- Bookings by **school** territory are public money and not secret: see [exp_vidoc_institution_booking_collective](../vidoc/description__exp_vidoc_institution_booking_collective.md).
 
-Read by [exp_vidoc_booking_collective_venue](../vidoc/description__exp_vidoc_booking_collective_venue.md).
+Read by [exp_vidoc_cultural_partner_booking_collective](../vidoc/description__exp_vidoc_cultural_partner_booking_collective.md).
 
 {% docs table__exp_base__booking_venue_collective %}{% enddocs %}

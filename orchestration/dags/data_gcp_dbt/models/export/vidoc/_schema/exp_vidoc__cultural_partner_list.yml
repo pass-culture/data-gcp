@@ -1,0 +1,178 @@
+version: 2
+
+models:
+  - name: exp_vidoc__cultural_partner_list
+    description: "{{ doc('description__exp_vidoc_cultural_partner_list') }}"
+    columns:
+      - name: partition_month
+        data_type: DATE
+        description: "{{ doc('column__partition_month') }}"
+        data_tests:
+          - not_null
+      - name: venue_id
+        data_type: STRING
+        description: "{{ doc('column__venue_id') }}"
+        data_tests:
+          - not_null
+          - unique
+      - name: venue_name
+        data_type: STRING
+        description: "{{ doc('column__venue_name') }}"
+      - name: offerer_id
+        data_type: STRING
+        description: "{{ doc('column__offerer_id') }}"
+      - name: offerer_name
+        data_type: STRING
+        description: "{{ doc('column__offerer_name') }}"
+      - name: venue_type_label
+        data_type: STRING
+        description: "{{ doc('column__venue_type_label') }}"
+      - name: venue_labels
+        data_type: STRING
+        description: "{{ doc('column__venue_labels') }}"
+      - name: is_active_individual
+        data_type: BOOLEAN
+        description: "{{ doc('column__is_active_individual') }}"
+        data_tests:
+          - not_null
+      - name: is_active_collective
+        data_type: BOOLEAN
+        description: "{{ doc('column__is_active_collective') }}"
+        data_tests:
+          - not_null
+      - name: is_active_dual_part
+        data_type: BOOLEAN
+        description: "{{ doc('column__is_active_dual_part') }}"
+        data_tests:
+          - not_null
+      - name: last_individual_bookable_date
+        data_type: DATE
+        description: "{{ doc('column__last_individual_bookable_offer_date') }}"
+      - name: last_collective_bookable_date
+        data_type: DATE
+        description: "{{ doc('column__last_collective_bookable_offer_date') }}"
+      - name: partner_region_name
+        data_type: STRING
+        description: "{{ doc('column__partner_region_name') }}"
+      - name: partner_region_code
+        data_type: STRING
+        description: "{{ doc('column__partner_region_code') }}"
+      - name: partner_department_name
+        data_type: STRING
+        description: "{{ doc('column__partner_department_name') }}"
+      - name: partner_department_code
+        data_type: STRING
+        description: "{{ doc('column__partner_department_code') }}"
+      - name: partner_is_in_qpv
+        data_type: BOOLEAN
+        description: "{{ doc('column__cultural_partner_is_in_qpv') }}"
+      - name: is_cinemas
+        data_type: BOOLEAN
+        description: "{{ doc('column__is_partner_type') }}"
+        data_tests:
+          - not_null
+      - name: is_tag_cinemas_art_et_essai
+        data_type: BOOLEAN
+        description: "{{ doc('column__is_partner_type') }}"
+        data_tests:
+          - not_null
+      - name: is_librairies
+        data_type: BOOLEAN
+        description: "{{ doc('column__is_partner_type') }}"
+        data_tests:
+          - not_null
+      - name: is_tag_librairies_lir
+        data_type: BOOLEAN
+        description: "{{ doc('column__is_partner_type') }}"
+        data_tests:
+          - not_null
+      - name: is_spectacle_vivant
+        data_type: BOOLEAN
+        description: "{{ doc('column__is_partner_type') }}"
+        data_tests:
+          - not_null
+      - name: is_tag_spectacle_vivant_labels
+        data_type: BOOLEAN
+        description: "{{ doc('column__is_partner_type') }}"
+        data_tests:
+          - not_null
+      - name: is_musique_live
+        data_type: BOOLEAN
+        description: "{{ doc('column__is_partner_type') }}"
+        data_tests:
+          - not_null
+      - name: is_musee
+        data_type: BOOLEAN
+        description: "{{ doc('column__is_partner_type') }}"
+        data_tests:
+          - not_null
+      - name: is_tag_musee_labels
+        data_type: BOOLEAN
+        description: "{{ doc('column__is_partner_type') }}"
+        data_tests:
+          - not_null
+      - name: is_arts_visuels_plastiques_galeries
+        data_type: BOOLEAN
+        description: "{{ doc('column__is_partner_type') }}"
+        data_tests:
+          - not_null
+      - name: is_autre
+        data_type: BOOLEAN
+        description: "{{ doc('column__is_partner_type') }}"
+        data_tests:
+          - not_null
+      - name: is_bibliotheques_ou_mediatheques
+        data_type: BOOLEAN
+        description: "{{ doc('column__is_partner_type') }}"
+        data_tests:
+          - not_null
+      - name: is_centre_culturel
+        data_type: BOOLEAN
+        description: "{{ doc('column__is_partner_type') }}"
+        data_tests:
+          - not_null
+      - name: is_pratique_art
+        data_type: BOOLEAN
+        description: "{{ doc('column__is_partner_type') }}"
+        data_tests:
+          - not_null
+      - name: is_culture_scientifique
+        data_type: BOOLEAN
+        description: "{{ doc('column__is_partner_type') }}"
+        data_tests:
+          - not_null
+      - name: is_festival
+        data_type: BOOLEAN
+        description: "{{ doc('column__is_partner_type') }}"
+        data_tests:
+          - not_null
+      - name: is_jeux_videos
+        data_type: BOOLEAN
+        description: "{{ doc('column__is_partner_type') }}"
+        data_tests:
+          - not_null
+      - name: is_magasins_arts_creatifs
+        data_type: BOOLEAN
+        description: "{{ doc('column__is_partner_type') }}"
+        data_tests:
+          - not_null
+      - name: is_musique_disquaire
+        data_type: BOOLEAN
+        description: "{{ doc('column__is_partner_type') }}"
+        data_tests:
+          - not_null
+      - name: is_musique_instrument
+        data_type: BOOLEAN
+        description: "{{ doc('column__is_partner_type') }}"
+        data_tests:
+          - not_null
+      - name: is_offre_numerique
+        data_type: BOOLEAN
+        description: "{{ doc('column__is_partner_type') }}"
+        data_tests:
+          - not_null
+      - name: is_patrimoine_tourisme
+        data_type: BOOLEAN
+        description: "{{ doc('column__is_partner_type') }}"
+        data_tests:
+          - not_null

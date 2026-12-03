@@ -6,6 +6,7 @@ SELECT
     , type
     , regexp_replace(reason, \'\\(.*?\\)\', \'(XXX)\') as reason
     , reasonCodes
+    , reason_codes_all
     , status
     , eligibility_type
     , thirdpartyid
@@ -19,6 +20,7 @@ FROM (
         , type AS type
         , "reason" AS reason
         , "reasonCodes"[1] AS reasonCodes
+        , BTRIM(array_to_string(CAST("reasonCodes" AS VARCHAR[]), \',\'), \'{\') AS reason_codes_all
         , "status" AS status
         , "eligibilityType" AS eligibility_type
         , "thirdPartyId" AS thirdpartyid

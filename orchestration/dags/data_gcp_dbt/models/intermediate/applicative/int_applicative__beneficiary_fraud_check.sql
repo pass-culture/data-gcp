@@ -5,6 +5,15 @@ select
     bfd.type,
     bfd.reason,
     bfd.reasoncodes,
+    if(
+        bfd.reason_codes_all is null or bfd.reason_codes_all = '',
+        [],
+        split(bfd.reason_codes_all, ',')
+    ) as reason_codes_array,
+    regexp_extract(
+        bfd.reason,
+        r"(?i)(?:est déjà pris(?:e)? par l'utilisateur|duplicat de l'utilisateur) ([0-9]+)"
+    ) as duplicate_original_user_id,
     bfd.status,
     bfd.eligibility_type,
     bfd.thirdpartyid,

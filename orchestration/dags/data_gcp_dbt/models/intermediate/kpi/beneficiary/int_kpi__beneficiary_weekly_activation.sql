@@ -11,14 +11,21 @@ with
     fraud_checks as (
         select distinct user_id
         from {{ ref("int_applicative__beneficiary_fraud_check") }}
+        -- Exclude users with at least one of these reason codes, whatever its
+        -- position in the reason codes array.
         where
-            reasoncodes in (
-                'AGE_NOT_VALID',
-                'AGE_TOO_OLD',
-                'AGE_TOO_YOUNG',
-                'DUPLICATE_ID_PIECE_NUMBER',
-                'DUPLICATE_INE',
-                'NOT_ELIGIBLE'
+            exists (
+                select 1
+                from unnest(reason_codes_array) as reason_code
+                where
+                    reason_code in (
+                        'AGE_NOT_VALID',
+                        'AGE_TOO_OLD',
+                        'AGE_TOO_YOUNG',
+                        'DUPLICATE_ID_PIECE_NUMBER',
+                        'DUPLICATE_INE',
+                        'NOT_ELIGIBLE'
+                    )
             )
     ),
 

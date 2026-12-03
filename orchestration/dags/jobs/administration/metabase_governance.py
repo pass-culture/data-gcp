@@ -3,7 +3,7 @@ import datetime
 from airflow import DAG
 from airflow.models import Param
 from common import macros
-from common.callback import on_failure_vm_callback
+from common.alerts.task_fail import task_fail_slack_alert
 from common.config import (
     BIGQUERY_RAW_DATASET,
     DAG_FOLDER,
@@ -11,28 +11,21 @@ from common.config import (
     ENV_SHORT_NAME,
     GCP_PROJECT_ID,
 )
-from common.operators.gce import (
-    DeleteGCEOperator,
-    InstallDependenciesOperator,
-    SSHGCEOperator,
-    StartGCEOperator,
+from common.operators.kubernetes import (
+    DEFAULT_CONTAINER_RESOURCES,
+    CustomKubernetesPodOperator,
 )
 from common.utils import (
     get_airflow_schedule,
 )
 
 DAG_NAME = "metabase_governance"
-GCE_INSTANCE = f"metabase-governance-{ENV_SHORT_NAME}"
-BASE_PATH = "data-gcp/jobs/etl_jobs/external/metabase-governance"
-dag_config = {
-    "PROJECT_NAME": GCP_PROJECT_ID,
-    "ENV_SHORT_NAME": ENV_SHORT_NAME,
-}
+MICROSERVICE_PATH = "jobs/etl_jobs/external/metabase-governance"
 
 default_dag_args = {
     "start_date": datetime.datetime(2020, 12, 21),
     "retries": 1,
-    "on_failure_callback": on_failure_vm_callback,
+    "on_failure_callback": task_fail_slack_alert,
     "retry_delay": datetime.timedelta(minutes=5),
     "project_id": GCP_PROJECT_ID,
 }
@@ -41,14 +34,16 @@ with DAG(
     DAG_NAME,
     default_args=default_dag_args,
     description="Import metabase tables from CloudSQL & archive old cards",
-    schedule=get_airflow_schedule("00 08 * * *") if ENV_SHORT_NAME == "prod" else None,
+    schedule=get_airflow_schedule("00 08 * * *")
+    if ENV_SHORT_NAME in ("prod", "prd")
+    else None,
     catchup=False,
     dagrun_timeout=datetime.timedelta(minutes=120),
     user_defined_macros=macros.default,
     template_searchpath=DAG_FOLDER,
     params={
         "branch": Param(
-            default="production" if ENV_SHORT_NAME == "prod" else "master",
+            default="production" if ENV_SHORT_NAME in ("prod", "prd") else "master",
             type="string",
         ),
         "taxonomy_source_dataset": Param(default=BIGQUERY_RAW_DATASET, type="string"),
@@ -60,75 +55,59 @@ with DAG(
             default="metabase_collection_taxonomy", type="string"
         ),
     },
-    tags=[DAG_TAGS.DE.value, DAG_TAGS.VM.value],
+    tags=[DAG_TAGS.DE.value, DAG_TAGS.POD.value],
 ) as dag:
-    gce_instance_start = StartGCEOperator(
-        instance_name=GCE_INSTANCE,
-        task_id="gce_start_task",
-        labels={"dag_name": DAG_NAME},
-    )
-    fetch_install_code = InstallDependenciesOperator(
-        task_id="fetch_install_code",
-        instance_name=GCE_INSTANCE,
-        branch="{{ params.branch }}",
-        python_version="3.13",
-        base_dir=BASE_PATH,
-        retries=2,
-        dag=dag,
+    kpo_common = dict(
+        orchestration_mode="celery",
+        queue="k8s-watcher",
+        runtime_mode="gitsynced",
+        runtime_branch="{{ params.branch }}",
+        runtime_image="py313",
+        runtime_image_tag="v1",
+        microservice_path=MICROSERVICE_PATH,
+        env_vars={"PROJECT_NAME": GCP_PROJECT_ID},
+        service_account_name=f"sa-airflow-dags-rcs-{ENV_SHORT_NAME}-admin",
+        container_resources=DEFAULT_CONTAINER_RESOURCES,
     )
 
-    archive_metabase_cards_op = SSHGCEOperator(
+    archive_metabase_cards_op = CustomKubernetesPodOperator(
         task_id="archive_metabase_cards_op",
-        instance_name=GCE_INSTANCE,
-        base_dir=BASE_PATH,
-        environment=dag_config,
-        command="uv run python main.py archive ",
-        do_xcom_push=True,
+        arguments=["main.py", "archive"],
+        **kpo_common,
     )
 
-    sync_permissions_op = SSHGCEOperator(
+    sync_permissions_op = CustomKubernetesPodOperator(
         task_id="sync_permissions_op",
-        instance_name=GCE_INSTANCE,
-        base_dir=BASE_PATH,
-        environment=dag_config,
-        command="uv run python main.py permissions ",
-        do_xcom_push=True,
+        arguments=["main.py", "permissions"],
+        **kpo_common,
     )
 
-    compute_metabase_dependencies_op = SSHGCEOperator(
+    compute_metabase_dependencies_op = CustomKubernetesPodOperator(
         task_id="compute_metabase_dependencies_op",
-        instance_name=GCE_INSTANCE,
-        base_dir=BASE_PATH,
-        environment=dag_config,
-        command="uv run python main.py dependencies ",
-        do_xcom_push=True,
+        arguments=["main.py", "dependencies"],
+        **kpo_common,
     )
 
-    compute_metabase_taxonomy_op = SSHGCEOperator(
+    compute_metabase_taxonomy_op = CustomKubernetesPodOperator(
         task_id="compute_metabase_taxonomy_op",
-        instance_name=GCE_INSTANCE,
-        base_dir=BASE_PATH,
-        environment=dag_config,
-        command=(
-            "uv run python main.py taxonomy "
-            "--dataset-name {{ params.taxonomy_source_dataset }} "
-            "--table-name {{ params.taxonomy_source_table }} "
-            "--destination-dataset {{ params.taxonomy_destination_dataset }} "
-            "--destination-table {{ params.taxonomy_destination_table }}"
-        ),
-        do_xcom_push=True,
-    )
-
-    gce_instance_stop = DeleteGCEOperator(
-        task_id="gce_stop_task", instance_name=GCE_INSTANCE
+        arguments=[
+            "main.py",
+            "taxonomy",
+            "--dataset-name",
+            "{{ params.taxonomy_source_dataset }}",
+            "--table-name",
+            "{{ params.taxonomy_source_table }}",
+            "--destination-dataset",
+            "{{ params.taxonomy_destination_dataset }}",
+            "--destination-table",
+            "{{ params.taxonomy_destination_table }}",
+        ],
+        **kpo_common,
     )
 
     (
-        gce_instance_start
-        >> fetch_install_code
-        >> archive_metabase_cards_op
+        archive_metabase_cards_op
         >> sync_permissions_op
         >> compute_metabase_dependencies_op
         >> compute_metabase_taxonomy_op
-        >> gce_instance_stop
     )

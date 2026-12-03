@@ -3,17 +3,9 @@ import logging
 from time import sleep
 
 import requests
-from google.auth.transport.requests import Request
-from google.oauth2 import id_token
 from tqdm import tqdm
 
 logger = logging.getLogger(__name__)
-
-
-def _redact_token(token):
-    if not token:
-        return f"<EMPTY token type={type(token).__name__}>"
-    return f"len={len(token)} prefix={token[:10]}... suffix=...{token[-6:]}"
 
 
 def _log_http_failure(label, response):
@@ -29,28 +21,12 @@ def _log_http_failure(label, response):
 
 
 class MetabaseAPI:
-    def get_open_id(self, client_id):
-        logger.info("Fetching IAP id_token (audience client_id=%r)", client_id)
-        token = id_token.fetch_id_token(Request(), client_id)
-        logger.info("IAP token fetched: %s", _redact_token(token))
-        return token
-
-    def __init__(self, username, password, host, client_id):
+    def __init__(self, username, password, host):
         self.host = host
-        self.bearer_token = f"Bearer {self.get_open_id(client_id)}"
 
-        url = f"{host}/api/session"
-        logger.info(
-            "POST %s with auth header (bearer %s)",
-            url,
-            _redact_token(self.bearer_token.removeprefix("Bearer ").strip()),
-        )
         response = requests.post(
-            url,
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": self.bearer_token,
-            },
+            f"{host}/api/session",
+            headers={"Content-Type": "application/json"},
             data=json.dumps({"username": username, "password": password}),
         )
         if not response.ok:
@@ -63,7 +39,6 @@ class MetabaseAPI:
             self.headers = {
                 "Content-Type": "application/json",
                 "X-Metabase-Session": token_json["id"],
-                "Authorization": self.bearer_token,
             }
 
     def get_users(self):

@@ -10,7 +10,7 @@ artists, and reconciles both against Wikidata.
 | Command | What it does |
 |---|---|
 | `link-new-products` | Incremental update: links newly-seen products to existing artists (raw + preprocessed offer-name matching), creates new artist clusters for unmatched products, and matches those clusters against Wikidata. |
-| `remediate-product-links` | Remediation (one-off, `linkage_mode=remediation` in the DAG): re-evaluates every existing product-artist link against the current product artist names (name, word-order-insensitive name, Wikidata aliases), removes links whose artist is no longer named, relinks uncovered names, drops no-op changes and temporarily preserves Wikidata links replaced by a compatible non-Wikidata artist. Same options as `link-new-products`. |
+| `remediate-product-links` | Remediation (one-off, `linkage_mode=remediation` in the DAG): re-evaluates every existing product-artist link against the current product artist names (name, word-order-insensitive name, Wikidata aliases), removes links whose artist is no longer named, moves links of namesake artists split by `artist_type` to the canonical artist, relinks uncovered names, drops no-op changes and temporarily preserves Wikidata links replaced by a compatible non-Wikidata artist. Same options as `link-new-products`. |
 | `refresh-metadata` | Refreshes metadata (description, image, aliases...) for artists already matched to Wikidata, and finds Wikidata matches for artists that don't have one yet. |
 | `embed-offer-names` | Encodes offer names for namesake artists' products (via `SentenceTransformer`) as input to `deduplicate`. |
 | `deduplicate` | Merges namesake artists whose product-offer-name embeddings are similar enough to be the same real-world artist. |
@@ -58,12 +58,25 @@ product when their swapped name matches another artist (e.g. "Martin Paul"
 vs "Paul Martin"). We accept these edge cases to link many more artists that
 would otherwise be missed because of the name order.
 
-When several existing artists share the same key (e.g. one artist named
-"John Verdon" and another named "Verdon John") for the same offer category and
-artist type, `match_artist_on_offer_names` links the product to the artist with
-the most linked products. The Wikidata ID is not used to choose; ties are
-resolved arbitrarily. Unlinked products whose names share a key create a single
-new artist.
+## Artist identity: name and offer category
+
+An artist is identified by its order-insensitive name key and its offer
+category, whatever its role (`artist_type`) on the products: someone who is
+both author and translator of books is a single artist, linked to each product
+with the right `artist_type`. Homonyms of different categories (e.g. Jul the
+rapper and Jul the comic author) stay distinct artists.
+
+When several existing artists share the same key in the same offer category
+(e.g. "John Verdon" and "Verdon John", or an author and a translator profile
+created before this rule), `select_canonical_artist_alias` (`matching.py`)
+keeps the artist with a wikidata_id, then the one with the most linked
+products, then the smallest artist_id. New products are linked to it, and
+unlinked products whose names share a key create a single new artist.
+
+`remediate-product-links` merges such existing duplicates: links to a
+non-canonical namesake are removed and relinked, with the same `artist_type`,
+to the canonical artist. A link confirmed only through a Wikidata alias of its
+artist is not redirected. Duplicate artists left without links are not deleted.
 
 ## Dependencies
 

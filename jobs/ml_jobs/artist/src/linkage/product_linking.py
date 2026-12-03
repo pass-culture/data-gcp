@@ -18,7 +18,6 @@ from src.linkage.constants import (
 ALIAS_MERGE_COLUMNS = [
     ARTIST_ID_KEY,
     ARTIST_NAME_KEY,
-    ARTIST_TYPE_KEY,
     OFFER_CATEGORY_ID_KEY,
 ]
 

@@ -92,7 +92,7 @@ constraint-dependencies = [
     "certifi >= 2026.10.19", # GHSA-6q48-6c7w-9gw2
     "anyio >= 4.14.2", # GHSA-82r6-8w77-94w6
     "pyasn1 >= 0.6.5", # GHSA-5q8p-9xrr-4jqm, GHSA-gqpq-g87q-wr6g, GHSA-f39v-xm4p-9hm7, GHSA-2qm8-x737-gmw5, GHSA-9m75-vc3g-4x39, GHSA-fm9c-5rcf-2q5p, GHSA-mm57-4v3p-rchx
-    "mlflow >= 3.17.2", # CVE-2026-0545, CVE-2026-64849 (GHSA-7gwp-5pfp-969j), GHSA-wqmh-qccw-pqwf
+    "mlflow >= 3.18.0", # CVE-2026-0545, CVE-2026-64849 (GHSA-7gwp-5pfp-969j), GHSA-wqmh-qccw-pqwf, CVE-2026-53995
     "cryptography >= 50.0.0", # GHSA-g6cj-pr64-35w5, PYSEC-2026-3552
     # mlflow: GHSA-h7x2-h6g9-p789 (SSRF via api_base) has no fixed release yet; revisit when a fix lands.
     "aiohttp >= 3.14.4", # GHSA-jg22-mg44-37j8, GHSA-hg6j-4rv6-33pg
@@ -108,7 +108,7 @@ constraint-dependencies = [
     "python-dotenv >= 1.2.2", # GHSA-mf9w-mj56-hr94
     "starlette >= 1.3.1", # GHSA-86qp-5c8j-p5mr, PYSEC-2026-161
     # transformers skipped: recommenders>=1.2.1 hard-requires transformers<5, incompatible with >=5.10.0
-    # (PYSEC-2025-217, GHSA-69w3-r845-3855, GHSA-29pf-2h5f-8g72, GHSA-fgcw-684q-jj6r, GHSA-xrqw-3rrv-vx5w, GHSA-x9r9-c232-4q39)
+    # (GHSA-69w3-r845-3855, GHSA-29pf-2h5f-8g72, GHSA-fgcw-684q-jj6r, GHSA-xrqw-3rrv-vx5w; no fix released: PYSEC-2025-217, GHSA-x9r9-c232-4q39)
     "urllib3 >= 2.8.0", # GHSA-qccp-gfcp-xxvc, GHSA-mf9v-mfxr-j63j, PYSEC-2026-142, PYSEC-2026-141
     "graphql-core >= 3.2.12", # GHSA-r77w-qph3-7vf8, GHSA-vj8h-fx38-h3vc
     "fsspec >= 2026.6.0", # GHSA-27vj-qcqg-25rc

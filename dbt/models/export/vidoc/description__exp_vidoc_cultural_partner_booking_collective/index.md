@@ -1,4 +1,4 @@
-The `exp_vidoc__cultural_partner_booking_collective` model provides the confirmed collective (EAC) bookings and their amount by month, scholar year and **cultural partner (venue) territory**. It reads [exp_base\_\_booking_venue_collective](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/export_base/description__exp_base__booking_venue_collective.md), where the statistical secret of businesses is applied; values are those of `external_reporting__collective_partner_booking` (`total_reservations_collectives`, `total_montant_engage`).
+The `exp_vidoc__cultural_partner_booking_collective` model provides the confirmed collective (EAC) bookings and their amount by month, scholar year and **cultural partner (venue) territory**. It reads [exp_base\_\_cultural_partner_booking_collective](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/export_base/description__exp_base__cultural_partner_booking_collective.md), where the statistical secret of businesses is applied; values are those of `external_reporting__collective_partner_booking` (`total_reservations_collectives`, `total_montant_engage`).
 
 ## Table Description
 

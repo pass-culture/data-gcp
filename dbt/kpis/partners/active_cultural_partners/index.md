@@ -23,7 +23,7 @@ Split by channel:
 
 **VIDOC** (ministry dashboard):
 
-[exp_vidoc_cultural_partner](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/description__exp_vidoc_cultural_partner/index.md). Same KPIs as `external_reporting__cultural_partner` (`nombre_total_de_partenaire_actif_*`). The list of the partners active in the current month is [exp_vidoc_cultural_partner_list](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/description__exp_vidoc_cultural_partner_list/index.md).
+[exp_vidoc_cultural_partner_activity](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/description__exp_vidoc_cultural_partner_activity/index.md). Same KPIs as `external_reporting__cultural_partner` (`nombre_total_de_partenaire_actif_*`). The list of the partners active in the current month is [exp_vidoc_cultural_partner_list](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/description__exp_vidoc_cultural_partner_list/index.md).
 
 ### Calculation
 

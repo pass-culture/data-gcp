@@ -36,6 +36,14 @@
 
 **venue_is_acessibility_synched**: Indicates if the venue is linked to an Acceslibre record (acceslibre.beta.gouv.fr, the national accessibility database of places open to the public): its accessibility information is synchronized from Acceslibre. FALSE does not mean the accessibility is unknown: the partner may have declared it by hand in the pro portal.
 
+**venue_audio_disability_compliant**: Indicates if the venue is declared accessible to people with a hearing disability. NULL when this accessibility has not been filled in for the venue; FALSE means declared not accessible.
+
+**venue_mental_disability_compliant**: Indicates if the venue is declared accessible to people with a mental or cognitive disability. NULL when this accessibility has not been filled in for the venue; FALSE means declared not accessible.
+
+**venue_motor_disability_compliant**: Indicates if the venue is declared accessible to people with reduced mobility. NULL when this accessibility has not been filled in for the venue; FALSE means declared not accessible.
+
+**venue_visual_disability_compliant**: Indicates if the venue is declared accessible to people with a visual disability. NULL when this accessibility has not been filled in for the venue; FALSE means declared not accessible.
+
 **venue_type_label**: Type of the venue ('Musée', 'Cinéma','Librairie', etc). Selected by the partner in a drop-down list during subscription. If you need to study bookings and offers per cultural sector, use the offer categories instead. "Autre" category contains many administrative venues of live performance actors and local authorities. NB : this venue_type_label segmentation is limited and currently being revised.
 
 **venue_activity**: V2 Type of the venue ('Musée', 'Cinéma','Librairie', etc). Selected by the partner in a drop-down list during subscription. If you need to study bookings and offers per cultural sector, use the offer categories instead. NB : this is the new version of venue_type_label segmentation which is currently being revised. This field enables dual-writing during the data backfill phase.

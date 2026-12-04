@@ -1,4 +1,4 @@
-The `exp_vidoc_beneficiary_booking` model provides the used individual bookings and the amounts spent by young people, by month of use, offer category and cell of residence of the beneficiary (department, QPV, urban / rural). It is designed to be exported to the ministry for vidoc visualisation. It reads [exp_base\_\_booking_beneficiary](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/export_base/description__exp_base__booking_beneficiary.md), where the low count rule is applied.
+The `exp_vidoc_beneficiary_booking` model provides the used individual bookings and the amounts spent by young people, by month of use, offer category and cell of residence of the beneficiary (department, QPV, urban / rural). It is designed to be exported to the ministry for vidoc visualisation. It reads [exp_base\_\_beneficiary_booking](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/export_base/description__exp_base__beneficiary_booking.md), where the low count rule is applied.
 
 ## Table Description
 

@@ -56,4 +56,4 @@
 
 **is_active_dual_part**: Boolean. True if the venue is active both in individual and in collective.
 
-**is_partner_type**: Boolean, one column `is_<type>` per partner type of `get_partner_types` (same name as `partner_type` in `exp_vidoc__cultural_partner_by_type`): true if the venue is in that type. `tag_*` types are labels within a type.
+**is_partner_type**: Boolean, one column `is_<type>` per partner type of `get_partner_types` (same name as `partner_type` in `exp_vidoc__cultural_partner_activity_by_type`): true if the venue is in that type. `tag_*` types are labels within a type.

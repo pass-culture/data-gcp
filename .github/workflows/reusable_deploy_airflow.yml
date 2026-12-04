@@ -136,7 +136,7 @@ jobs:
             echo "::notice::secret CASSIS_SANDBOX_API_KEY or variable CASSIS_PROJECT_ID is not set: dbt artifacts not pushed to Cassis."
             exit 0
           fi
-          uvx --no-build --from "cassis-cli~=4.0" cassis dbt push target
+          uv run --frozen --no-build cassis dbt push target
 
       - name: "Generate dbt colibri documentation"
         working-directory: "./orchestration/dags/data_gcp_dbt/"

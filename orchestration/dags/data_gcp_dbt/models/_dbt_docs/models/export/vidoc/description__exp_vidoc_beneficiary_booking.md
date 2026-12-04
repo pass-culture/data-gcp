@@ -7,7 +7,7 @@ description: Key indicators from the `exp_vidoc_beneficiary_booking` model.
 
 The `exp_vidoc_beneficiary_booking` model provides the used individual bookings and the amounts spent by young people, by month of use, offer category and cell of residence of the beneficiary (department, QPV, urban / rural).
 It is designed to be exported to the ministry for vidoc visualisation.
-It reads [exp_base__booking_beneficiary](../export_base/description__exp_base__booking_beneficiary.md), where the low count rule is applied.
+It reads [exp_base__beneficiary_booking](../export_base/description__exp_base__beneficiary_booking.md), where the low count rule is applied.
 
 {% enddocs %}
 

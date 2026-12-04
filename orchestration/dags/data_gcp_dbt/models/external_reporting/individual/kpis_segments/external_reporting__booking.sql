@@ -66,7 +66,7 @@ with
                         )
                     ) as monthly_num_volume,
                     sum(total_used_bookings) as monthly_den_volume
-                from {{ ref("metrics_booking__individual") }}
+                from {{ ref("metrics_beneficiary__booking") }}
                 where
                     user_is_beneficiary
                     and total_used_bookings > 0
@@ -108,7 +108,7 @@ with
                 sum(total_created_bookings) as total_reservations_toutes,
                 null as total_offres_gratuites_reservables,
                 null as total_offres_gratuites
-            from {{ ref("metrics_booking__individual") }}
+            from {{ ref("metrics_beneficiary__booking") }}
             where total_created_bookings > 0
             group by partition_month, dimension_name, dimension_value
 
@@ -125,7 +125,7 @@ with
                     cumulative_total_created_free_bookable_offers
                 ) as total_offres_gratuites_reservables,
                 sum(cumulative_total_created_free_offers) as total_offres_gratuites
-            from {{ ref("metrics_offer__individual_free") }}
+            from {{ ref("metrics_cultural_partner__offer_individual_free") }}
             where partition_month <= {{ last_month }}
             group by partition_month, dimension_name, dimension_value
         {% endfor %}

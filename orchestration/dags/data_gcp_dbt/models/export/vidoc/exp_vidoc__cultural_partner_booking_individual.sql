@@ -1,6 +1,6 @@
--- vidoc export of exp_base__booking_venue_individual: individual bookings and
--- amounts by venue territory, every published level (DEP, REG, GROUP, NAT),
--- under the statistical secret of businesses
+-- vidoc export of exp_base__cultural_partner_booking_individual:
+-- individual bookings and amounts by venue territory, every published level
+-- (DEP, REG, GROUP, NAT), under the statistical secret of businesses
 select
     partition_month,
     territory_level,
@@ -14,4 +14,4 @@ select
     total_revenue_amount,
     total_reimbursed_amount,
     total_contribution_amount
-from {{ ref("exp_base__booking_venue_individual") }}
+from {{ ref("exp_base__cultural_partner_booking_individual") }}

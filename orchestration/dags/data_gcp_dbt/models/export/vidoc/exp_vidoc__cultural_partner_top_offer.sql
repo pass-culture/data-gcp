@@ -9,4 +9,4 @@ select
     total_booking_amount,
     total_booking_quantity,
     offer_rank
-from {{ ref("metrics_top__offer") }}
+from {{ ref("metrics_cultural_partner__top_offer") }}

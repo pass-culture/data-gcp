@@ -61,7 +61,7 @@ ORDER BY partition_month, is_in_qpv, used_bookings DESC
 
 ### Data protection
 
-Low count rule, applied once in [exp_base__booking_beneficiary](../../models/export/export_base/description__exp_base__booking_beneficiary.md). Values are not perturbed. A cell where fewer than 5 distinct beneficiaries booked in the category since 2022 is merged with the other QPV value of its urban / rural area when external reporting gives the total of that area (no masked municipality), and NULL on every month (`is_low_count` TRUE) otherwise. External reporting sums these rows for France, the regions and the departments, so a masked cell cannot be recovered by subtraction.
+Low count rule, applied once in [exp_base__beneficiary_booking](../../models/export/export_base/description__exp_base__beneficiary_booking.md). Values are not perturbed. A cell where fewer than 5 distinct beneficiaries booked in the category since 2022 is merged with the other QPV value of its urban / rural area when external reporting gives the total of that area (no masked municipality), and NULL on every month (`is_low_count` TRUE) otherwise. External reporting sums these rows for France, the regions and the departments, so a masked cell cannot be recovered by subtraction.
 
 ### Notes and caveats
 

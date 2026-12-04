@@ -11,7 +11,7 @@
 
 {#
     Collective bookings split by offer format (school geography), rolled up from
-    metrics_booking__collective_by_format. Monthly flows. An offer with several
+    metrics_institution__booking_collective_by_format. Monthly flows. An offer with several
     formats counts in each of them, so formats are not summable.
 #}
 {% set kpis = {
@@ -44,7 +44,7 @@ from
                     cast(sum({{ column }}) as float64) as {{ kpi_name }}
                     {% if not loop.last %},{% endif %}
                 {% endfor %}
-            from {{ ref("metrics_booking__collective_by_format") }}
+            from {{ ref("metrics_institution__booking_collective_by_format") }}
             where
                 collective_offer_format is not null
                 {% if is_incremental() %}

@@ -48,7 +48,7 @@ ORDER BY partition_month
 
 ### Data protection
 
-**Statistical secret of businesses** (INSEE rule, not cell key perturbation), applied once in [exp_base__booking_venue_individual](../../models/export/export_base/description__exp_base__booking_venue_individual.md): a territory is secret when, at the last complete month, for the 6 or 48 month window and on the individual or the collective side, it has fewer than 3 cultural partners with revenue, one partner above 85% of the revenue, or a secondary secret applies. It then has `is_statistic_secret` TRUE and NULL figures on every month. Each level (department, region, group, France) is computed on unmasked data and published with its own secret status; NAT is never secret. Revenue is never published at venue or offer level.
+**Statistical secret of businesses** (INSEE rule, not cell key perturbation), applied once in [exp_base__cultural_partner_booking_individual](../../models/export/export_base/description__exp_base__cultural_partner_booking_individual.md): a territory is secret when, at the last complete month, for the 6 or 48 month window and on the individual or the collective side, it has fewer than 3 cultural partners with revenue, one partner above 85% of the revenue, or a secondary secret applies. It then has `is_statistic_secret` TRUE and NULL figures on every month. Each level (department, region, group, France) is computed on unmasked data and published with its own secret status; NAT is never secret. Revenue is never published at venue or offer level.
 
 ### Notes and caveats
 

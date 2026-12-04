@@ -25,7 +25,7 @@ with
             sum(
                 cumulative_total_reimbursed_collective_amount
             ) as cumulative_reimbursed_amount
-        from {{ ref("metrics_booking__collective_institution") }}
+        from {{ ref("metrics_institution__booking_collective") }}
         where partition_month < date_trunc(current_date(), month)
         group by partition_month, scholar_year, department_name
     ),

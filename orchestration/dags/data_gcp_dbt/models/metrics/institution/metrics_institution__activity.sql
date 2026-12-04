@@ -15,7 +15,7 @@ select
     du.total_bookings,
     du.cumulative_total_amount_spent,
     du.cumulative_total_bookings
-from {{ ref("int_kpi__institution_coverage") }} as ic
+from {{ ref("int_kpi__institution_activity") }} as ic
 left join
     {{ ref("int_kpi__institution_deposit_usage") }} as du
     on ic.partition_month = du.partition_month

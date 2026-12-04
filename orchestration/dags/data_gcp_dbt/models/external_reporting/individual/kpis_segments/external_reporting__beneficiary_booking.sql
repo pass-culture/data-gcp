@@ -14,10 +14,10 @@
     Bookings of users missing from mrt_global__user_beneficiary (deleted,
     suspended, GRANT_FREE) are left out, NAT included.
 
-    NAT, REG and DEP are sums of the cells of exp_base__booking_beneficiary
+    NAT, REG and DEP are sums of the cells of exp_base__beneficiary_booking
     (base_dimensions), masked cells left out, so that they match the vidoc
     export and no masked cell is a total minus the others. EPCI and COM are
-    rolled up from metrics_booking__individual and masked by
+    rolled up from metrics_beneficiary__booking and masked by
     external_reporting__individual. A table: the masked cells of the base are
     decided over the whole history, so every month is recomputed.
 #}
@@ -56,9 +56,9 @@ with
                     {% if not loop.last %},{% endif %}
                 {% endfor %}
             {% if dim.name in base_dimensions %}
-                from {{ ref("exp_base__booking_beneficiary") }}
+                from {{ ref("exp_base__beneficiary_booking") }}
             {% else %}
-                from {{ ref("metrics_booking__individual") }}
+                from {{ ref("metrics_beneficiary__booking") }}
                 where user_is_beneficiary and total_used_bookings > 0
             {% endif %}
             group by partition_month, dimension_name, dimension_value

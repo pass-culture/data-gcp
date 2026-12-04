@@ -46,9 +46,9 @@
 ] %}
 
 with
-    -- one row per metrics row: all partners from metrics_cultural_partner__activation,
+    -- one row per metrics row: all partners from metrics_cultural_partner__activity,
     -- active individual partners by type from
-    -- metrics_cultural_partner__activation_by_type (pivoted, 0 elsewhere)
+    -- metrics_cultural_partner__activity_by_type (pivoted, 0 elsewhere)
     partner_cells as (
         select
             {{ geo_columns | join(", ") }},
@@ -58,7 +58,7 @@ with
             {% for kpi_name in type_kpi_names %}
                 0 as {{ kpi_name }}{% if not loop.last %},{% endif %}
             {% endfor %}
-        from {{ ref("exp_base__cultural_partner") }}
+        from {{ ref("exp_base__cultural_partner_activity") }}
         {% if is_incremental() %}
             where
                 partition_month
@@ -76,7 +76,7 @@ with
                 ) as {{ type_kpi_names[loop.index0] }}
                 {% if not loop.last %},{% endif %}
             {% endfor %}
-        from {{ ref("exp_base__cultural_partner_by_type") }}
+        from {{ ref("exp_base__cultural_partner_activity_by_type") }}
         {% if is_incremental() %}
             where
                 partition_month

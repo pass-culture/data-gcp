@@ -7,24 +7,24 @@ description: Description of the `exp_base__beneficiary_booking` table, the base 
 
 # Table: Individual bookings by beneficiary territory (export base)
 
-The `exp_base__beneficiary_booking` table holds the used individual bookings and the amounts spent by young people, by month of use, offer category and **cell of residence**: department, QPV and urban / rural area. It is the single place where the low count rule of these figures is applied.
+The `exp_base__beneficiary_booking` table holds the used individual bookings and the amounts spent by young people, by month of use, offer category and **cell of residence**: department, QPV and density of the municipality. It is the single place where the low count rule of these figures is applied.
 
 {% enddocs %}
 
 {% docs column__exp_base__beneficiary_booking__is_low_count %}
-True when the row is masked by the low count rule: 1 to 4 beneficiaries booked in the category in the cell since 2022, and external reporting does not give the total of its urban / rural area. `total_used_bookings` and `total_used_amount` are then NULL on every month.
+True when the row is masked by the low count rule: 1 to 4 beneficiaries booked in the category in the cell since 2022, and external reporting does not give the total of its density area. `total_used_bookings` and `total_used_amount` are then NULL on every month.
 {% enddocs %}
 
 ## Table description
 
-**Grain**: `partition_month`, `department_name`, `is_in_qpv`, `macro_density_label`, `offer_category_id`.
+**Grain**: `partition_month`, `department_name`, `is_in_qpv`, `macro_density_label`, `micro_density_label`, `offer_category_id`.
 
-Only the **fine cells** are published: department × QPV (`is_in_qpv`) × urban / rural (`macro_density_label`: `urbain`, `rural`, `non localisé`) × category. There is no total row (no all-categories row, no region or France): the tools sum the cells.
+Only the **fine cells** are published: department × QPV (`is_in_qpv`) × density (`micro_density_label`: 7 levels of the INSEE grid, `non localisé`; `macro_density_label`, `urbain` / `rural`, implied by it) × category. There is no total row (no all-categories row, no region or France): the tools sum the cells.
 
 Bookings and amounts are not counts of people and cannot be perturbed. They follow the **low count rule** of external reporting, on the distinct beneficiaries who booked in the category since 2022 (sum of the new category bookers of `metrics_beneficiary__first_booking`, which add up across cells). A cell with 1 to 4 bookers is:
 
-- **merged** with the other cell of its QPV pair (`is_in_qpv` NULL) when external reporting gives the total of its department × urban / rural area, that is when none of the municipalities of the area is masked (density is a property of the municipality). Otherwise the area total minus the other cell would give it. The merged pair then has at least 5 bookers. About 0.01% of the bookings;
-- **masked** otherwise (`is_low_count`): NULL on every month, about 0.006% of the bookings and amounts since 2022, more for rare categories (CARTE_JEUNES 3.5%, MEDIA 0.5% nationally).
+- **merged** with the other cell of its QPV pair (`is_in_qpv` NULL) when external reporting gives the total of its department × density area, that is when none of the municipalities of the area is masked (density is a property of the municipality). Otherwise the area total minus the other cell would give it. The merged pair then has at least 5 bookers. About 0.2% of the bookings;
+- **masked** otherwise (`is_low_count`): NULL on every month, about 0.01% of the bookings and 0.015% of the amounts since 2022, more for rare categories (CARTE_JEUNES 7%, MEDIA 2% of the bookings nationally).
 
 External reporting reads its France, region and department totals from these rows (`external_reporting__beneficiary_booking`, masked cells left out): both tools publish the **same numbers**, and no masked cell is a published total minus the visible ones.
 

@@ -41,11 +41,14 @@ ORDER BY partition_month, partner_type
 | Dimension | Column | Description |
 |-----------|--------|-------------|
 | Month | `partition_month` | Observation month |
-| Partner type | `partner_type` | Type or label name from `get_partner_types` |
+| Partner type | `partner_type` | Type or label group from `get_partner_types` (e.g. `cinemas`, `tag_librairies_lir`), not the venue type label |
 | Department | `partner_department_code`, `partner_department_name` | Department of the venue |
 | Region | `partner_region_code`, `partner_region_name` | Region of the venue |
+| QPV | `partner_is_in_qpv` | Venue in a priority neighbourhood (QPV); NULL when the venue is not geocoded |
+| Urban / rural | `partner_macro_density_label` | Density of the municipality of the venue (`urbain`, `rural`, `non localisé`) |
+| Density | `partner_micro_density_label` | INSEE municipal density grid of the municipality of the venue (7 levels, `non localisé`) |
 
 ### Notes and caveats
 
-- The partner type and the location are the **current** ones, applied to all past months.
+- The partner type and the location (with QPV and density) are the **current** ones, applied to all past months.
 - Same months, same `-1` region handling and same data protection status (not perturbed, no secrecy) as [active cultural partners](active_cultural_partners.md).

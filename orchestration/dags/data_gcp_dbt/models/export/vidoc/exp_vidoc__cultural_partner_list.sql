@@ -99,6 +99,8 @@ select
     gcp.partner_department_name,
     gcp.partner_department_code,
     gcp.cultural_partner_is_in_qpv as partner_is_in_qpv,
+    gcp.partner_macro_density_label,
+    gcp.partner_micro_density_label,
     {% for partner_type in partner_types %}
         ptl.is_{{ partner_type.name }}{% if not loop.last %},{% endif %}
     {% endfor %}

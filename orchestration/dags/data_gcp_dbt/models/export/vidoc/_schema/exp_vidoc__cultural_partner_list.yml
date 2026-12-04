@@ -66,6 +66,12 @@ models:
       - name: partner_is_in_qpv
         data_type: BOOLEAN
         description: "{{ doc('column__cultural_partner_is_in_qpv') }}"
+      - name: partner_macro_density_label
+        data_type: STRING
+        description: "{{ doc('column__partner_macro_density_label') }}"
+      - name: partner_micro_density_label
+        data_type: STRING
+        description: "{{ doc('column__partner_micro_density_label') }}"
       - name: is_cinemas
         data_type: BOOLEAN
         description: "{{ doc('column__is_partner_type') }}"

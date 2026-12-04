@@ -49,6 +49,9 @@ with
             gcp.partner_epci_code,
             gcp.partner_city_code,
             gcp.partner_municipality_code,
+            gcp.cultural_partner_is_in_qpv as partner_is_in_qpv,
+            gcp.partner_macro_density_label,
+            gcp.partner_micro_density_label,
             gcp.partner_type,
             gcp.offerer_id,
             gvt.venue_tag_name,
@@ -85,6 +88,9 @@ with
             partner_epci_code,
             partner_city_code,
             partner_municipality_code,
+            partner_is_in_qpv,
+            partner_macro_density_label,
+            partner_micro_density_label,
             partition_month,
             count(
                 distinct case
@@ -189,7 +195,10 @@ with
             partner_department_code,
             partner_epci_code,
             partner_city_code,
-            partner_municipality_code
+            partner_municipality_code,
+            partner_is_in_qpv,
+            partner_macro_density_label,
+            partner_micro_density_label
     )
 
 select
@@ -202,6 +211,9 @@ select
     partner_epci_code,
     partner_city_code,
     partner_municipality_code,
+    partner_is_in_qpv,
+    partner_macro_density_label,
+    partner_micro_density_label,
     total_active_partners_individual,
     total_active_partners_collective,
     total_active_partners_global,

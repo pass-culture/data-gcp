@@ -14,7 +14,9 @@ It is designed to be exported to the ministry for vidoc visualisation. It sums t
 
 Each row represents the cultural partner indicators for a month and a partner department (the venue's current location).
 
-**Grain**: `partition_month`, `partner_region_code`, `partner_department_code`.
+**Grain**: `partition_month`, `partner_region_code`, `partner_department_code`, `partner_is_in_qpv`, `partner_macro_density_label`, `partner_micro_density_label`.
+
+- QPV and density of the venue's current address (NULL QPV: venue not geocoded). Sum the rows over them for a department total.
 
 - Each partner is counted once per row, so this table can be summed over departments and regions. Use it for totals, never `exp_vidoc_cultural_partner_activity_by_type`.
 - Channel split: `individual = individual_only + dual_part`, `collective = collective_only + dual_part`, `global = individual_only + collective_only + dual_part` (also for the cumulative columns).

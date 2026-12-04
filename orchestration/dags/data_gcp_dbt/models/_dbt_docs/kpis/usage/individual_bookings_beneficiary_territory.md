@@ -7,7 +7,7 @@ description: How to calculate the number of used individual bookings and the amo
 
 ### Definition
 
-Number of used individual bookings made by beneficiaries (`total_used_bookings`) and amount they spent from their pass Culture credit (`total_used_amount`, in euros), by month of use, territory of **residence of the young person** (department, QPV, urban / rural) and offer category. Categories are as declared by the cultural partner when creating the offer.
+Number of used individual bookings made by beneficiaries (`total_used_bookings`) and amount they spent from their pass Culture credit (`total_used_amount`, in euros), by month of use, territory of **residence of the young person** (department, QPV, density) and offer category. Categories are as declared by the cultural partner when creating the offer.
 
 Unlike the [venue territory KPIs](../partners/individual_bookings_venue_territory.md), bookings are counted when used, whether or not they are already in a payment batch.
 
@@ -19,7 +19,7 @@ Unlike the [venue territory KPIs](../partners/individual_bookings_venue_territor
 
 ### Calculation
 
-Each row is a fine cell: department × QPV × urban / rural × category. There is no total row: sum the rows for a region, France, all categories or all QPV / density values. The sums equal the totals of external reporting, which reads the same rows. Masked rows are NULL and left out of the sums (about 0.006% of the bookings and amounts since 2022). Rows with `is_in_qpv` NULL merge the two QPV values of a small cell (about 0.01%): leave them out of a QPV / non-QPV comparison.
+Each row is a fine cell: department × QPV × density (7 levels) × category. There is no total row: sum the rows for a region, France, all categories or all QPV / density values. The sums equal the totals of external reporting, which reads the same rows. Masked rows are NULL and left out of the sums (about 0.006% of the bookings and amounts since 2022). Rows with `is_in_qpv` NULL merge the two QPV values of a small cell (about 0.01%): leave them out of a QPV / non-QPV comparison.
 
 ```sql
 WITH by_category AS (
@@ -53,6 +53,7 @@ ORDER BY partition_month, is_in_qpv, used_bookings DESC
 | Territory group | `territory_group` | METRO, DROM or COM |
 | QPV | `is_in_qpv` | Beneficiary living in a priority neighbourhood (QPV); NULL when both values are merged |
 | Urban / rural | `macro_density_label` | Density of the municipality of residence (`urbain`, `rural`, `non localisé`) |
+| Density | `micro_density_label` | INSEE municipal density grid of the municipality of residence (7 levels, `non localisé`) |
 | Category | `offer_category_id` | Offer category |
 
 ### Temporal tracking
@@ -61,7 +62,7 @@ ORDER BY partition_month, is_in_qpv, used_bookings DESC
 
 ### Data protection
 
-Low count rule, applied once in [exp_base__beneficiary_booking](../../models/export/export_base/description__exp_base__beneficiary_booking.md). Values are not perturbed. A cell where fewer than 5 distinct beneficiaries booked in the category since 2022 is merged with the other QPV value of its urban / rural area when external reporting gives the total of that area (no masked municipality), and NULL on every month (`is_low_count` TRUE) otherwise. External reporting sums these rows for France, the regions and the departments, so a masked cell cannot be recovered by subtraction.
+Low count rule, applied once in [exp_base__beneficiary_booking](../../models/export/export_base/description__exp_base__beneficiary_booking.md). Values are not perturbed. A cell where fewer than 5 distinct beneficiaries booked in the category since 2022 is merged with the other QPV value of its density area when external reporting gives the total of that area (no masked municipality), and NULL on every month (`is_low_count` TRUE) otherwise. External reporting sums these rows for France, the regions and the departments, so a masked cell cannot be recovered by subtraction.
 
 ### Notes and caveats
 

@@ -5,7 +5,7 @@
 -- Zero mean: for every count, the expected perturbation over the 256 cell keys is
 -- ~0, so sums of perturbed cells are unbiased. Counts 1-4 go to 5 with
 -- probability count/5 and to 0 otherwise.
-{% if target.name in ["local", "dev"] %}
+{% if is_local_target() or target.name in ["dev", "tst"] %}
     -- Dev-only override: data volumes are too low for the INSEE rules to yield
     -- non-zero outputs (zeros are preserved, small counts often drop to 0). Add a
     -- flat +5 on every cell so VIDOC can be exercised end-to-end.

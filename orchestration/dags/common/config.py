@@ -172,15 +172,11 @@ DE_BIGQUERY_DATA_EXPORT_BUCKET_NAME = os.environ.get(
 DS_DATA_ARCHIVE_BUCKET_NAME = os.environ.get(
     "DS_DATA_ARCHIVE_BUCKET_NAME", f"ds-data-archive-{ENV_SHORT_NAME}"
 )
-DE_TOOLS_BUCKET_NAME = os.environ.get(
-    "DE_TOOLS_BUCKET_NAME", f"de-tools-{ENV_SHORT_NAME}"
-)
 DE_BIGQUERY_TMP_BACKUP_BUCKET_NAME = os.environ.get(
     "DE_BIGQUERY_TMP_BACKUP_BUCKET_NAME",
     f"de-bigquery-data-tmp-backup-{ENV_SHORT_NAME}",
 )
 
-BASE32_JS_LIB_PATH = f"gs://{DE_TOOLS_BUCKET_NAME}/base32-encode/base32.js"
 
 if ENV_SHORT_NAME == "prod":
     ELEMENTARY_REPORT_URL = (

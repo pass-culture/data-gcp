@@ -37,7 +37,7 @@ models:
   data_gcp_dbt:
     +pre-hook:
       - "{{ create_schema_dev() }}"
-    +hours_to_expiration: "{{ var('hours_to_expiration','48') if target.name=='local' else none }}"
+    +hours_to_expiration: "{{ var('hours_to_expiration','48') if target.name in ['local', 'local_tst'] else none }}"
     +labels:
       schedule: "daily"
     +persist_docs:
@@ -176,7 +176,8 @@ vars:
   PASS_START_DATE: "2018-01-01"
   INSEE_DATA_LAST_VALID_YEAR: 2026
   CI_MATERIALIZATION: none
-  region_name: region-europe-west1
+  # BigQuery region of the project dbt writes to (new datacenter = Paris)
+  region_name: "{{ 'region-europe-west9' if target.project.startswith('pc-data-') else 'region-europe-west1' }}"
   mute_ensure_materialization_override: True
   snapshot_filter: "dbt_valid_to is null"
   full_refresh_lookback: "1 year"

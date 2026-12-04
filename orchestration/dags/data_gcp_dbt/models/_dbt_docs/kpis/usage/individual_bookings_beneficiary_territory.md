@@ -19,7 +19,7 @@ Unlike the [venue territory KPIs](../partners/individual_bookings_venue_territor
 
 ### Calculation
 
-Each row is a fine cell: department × QPV × density (7 levels) × category. There is no total row: sum the rows for a region, France, all categories or all QPV / density values. The sums equal the totals of external reporting, which reads the same rows. Masked rows are NULL and left out of the sums (about 0.006% of the bookings and amounts since 2022). Rows with `is_in_qpv` NULL merge the two QPV values of a small cell (about 0.01%): leave them out of a QPV / non-QPV comparison.
+Each row is a fine cell: department × QPV × density (7 levels) × category. There is no total row: sum the rows for a region, France, all categories or all QPV / density values. The sums equal the totals of external reporting, which reads the same rows. Masked rows are NULL and left out of the sums (about 0.01% of the bookings and 0.015% of the amounts since 2022). Rows with `is_in_qpv` NULL merge the two QPV values of a small cell (about 0.2% of the bookings): leave them out of a QPV / non-QPV comparison.
 
 ```sql
 WITH by_category AS (

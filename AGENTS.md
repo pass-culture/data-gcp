@@ -81,6 +81,7 @@ Shared skills live in `.agents/skills/`; read `.agents/skills/AGENTS.md` before 
 - `code-scanning-triage`: triage Semgrep/SonarCloud code scanning alerts (fix or inline suppression), one PR per team.
 - `test-dag-from-diff`: upload test copies of changed DAGs to dev/stg Airflow.
 - `yaml-doc-test`: write dbt schema YAML and docs for mart models.
+- `dbt-audit`: check dbt models against the modelling rules (naming, layers, marts as leaves, docs).
 - `sql-commenter`: comment BigQuery/dbt SQL without changing logic.
 - `code-logic-schema`: draw Mermaid diagrams of a diff.
 - `gce-to-gke-migration`: move DAGs from GCE VM operators to Kubernetes pods.

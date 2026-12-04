@@ -44,7 +44,14 @@
                     {{ geo.group_expr }}
                 order by
                     sum({{ ranking_metric }}) desc
-                    {% if tie_breaker_field %}, {{ tie_breaker_field }} asc {% endif %}
+                    {% if tie_breaker_field %}
+                        {% set tie_breakers = (
+                            [tie_breaker_field]
+                            if tie_breaker_field is string
+                            else tie_breaker_field
+                        ) %}
+                        {% for field in tie_breakers %}, {{ field }} asc{% endfor %}
+                    {% endif %}
             ) as {{ rank_column_name }}
         from {{ base_cte }}
         where {{ geo.value_expr }} is not null

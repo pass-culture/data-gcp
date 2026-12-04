@@ -1,3 +1,13 @@
+{{
+    config(
+        **custom_incremental_config(
+            incremental_strategy="insert_overwrite",
+            partition_by={"field": "partition_month", "data_type": "date"},
+            on_schema_change="append_new_columns",
+        )
+    )
+}}
+
 with
     source_bookings as (
         select
@@ -16,6 +26,10 @@ with
             {% if is_incremental() %}
                 and date_trunc(date(booking_used_date), month)
                 = date_trunc(date_sub(date("{{ ds() }}"), interval 1 month), month)
+            {% else %}
+                -- complete months only: incremental runs never revisit the current one
+                and date_trunc(date(booking_used_date), month)
+                < date_trunc(date('{{ ds() }}'), month)
             {% endif %}
     ),
 
@@ -46,7 +60,9 @@ with
                 order by
                     total_booking_quantity desc,
                     total_booking_amount desc,  -- tie-break sur le montant si égalité en volume
-                    offer_name asc
+                    offer_name asc,
+                    offer_category_id asc,
+                    offer_subcategory_id asc
                 limit 1
             )[offset(0)] as attributes
         from item_attribute_quantities

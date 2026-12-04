@@ -62,7 +62,7 @@ constraint-dependencies = [
     "keras >= 3.14.0", # PYSEC-2026-2324
     "click >= 8.3.3", # PYSEC-2026-2132
     "pyarrow >= 23.0.1", # GHSA-rgxp-2hwp-jwgg, PYSEC-2026-113
-    "mlflow >= 3.17.2", # CVE-2026-0545, CVE-2026-64849 (GHSA-7gwp-5pfp-969j), GHSA-wqmh-qccw-pqwf
+    "mlflow >= 3.18.0", # CVE-2026-0545, CVE-2026-64849 (GHSA-7gwp-5pfp-969j), GHSA-wqmh-qccw-pqwf, CVE-2026-53995
     # mlflow: GHSA-h7x2-h6g9-p789 (SSRF via api_base) has no fixed release yet; revisit when a fix lands.
     "graphql-core >= 3.2.12", # GHSA-r77w-qph3-7vf8, GHSA-vj8h-fx38-h3vc
     "multidict >= 6.9.1", # GHSA-54p9-h82j-f925

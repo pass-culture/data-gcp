@@ -109,6 +109,80 @@ class TestGetLinksToRemediateWithWikidataAliases:
         assert products_to_link_df[ARTIST_NAME_KEY].tolist() == ["Emily Brontë"]
 
 
+class TestGetLinksToRemediateWithNamesakes:
+    def test_link_to_wikidata_alias_is_not_redirected_to_a_namesake(self):
+        # The product names a Wikidata alias of artist-dostoievski which is also
+        # the name of another artist: the existing link is kept.
+        products_df = pd.DataFrame(
+            {
+                PRODUCT_ID_KEY: [1, 2],
+                ARTIST_NAME_KEY: ["Fedor Dostoïevski", "Fedor Dostoïevski"],
+                ARTIST_TYPE_KEY: ["author", "author"],
+                OFFER_CATEGORY_ID_KEY: ["LIVRE", "LIVRE"],
+            }
+        )
+        product_artist_link_df = pd.DataFrame(
+            {
+                PRODUCT_ID_KEY: [1, 2],
+                ARTIST_ID_KEY: ["artist-dostoievski", "artist-fedor"],
+                ARTIST_TYPE_KEY: ["author", "author"],
+            }
+        )
+        artist_df = pd.DataFrame(
+            {
+                ARTIST_ID_KEY: ["artist-dostoievski", "artist-fedor"],
+                ARTIST_NAME_KEY: ["Fiodor Dostoïevski", "Fedor Dostoïevski"],
+                WIKIDATA_ID_KEY: ["Q991", None],
+            }
+        )
+        wiki_df = pd.DataFrame(
+            {WIKIDATA_ID_KEY: ["Q991"], "raw_alias": ["Fedor Dostoïevski"]}
+        )
+
+        products_to_remove_df, products_to_link_df = get_links_to_remediate_df(
+            products_df, product_artist_link_df, artist_df, wiki_df=wiki_df
+        )
+
+        assert products_to_remove_df.empty
+        assert products_to_link_df.empty
+
+    def test_link_to_non_canonical_namesake_is_replayed(self):
+        products_df = pd.DataFrame(
+            {
+                PRODUCT_ID_KEY: [1, 2, 3],
+                ARTIST_NAME_KEY: ["Marie Dupont"] * 3,
+                ARTIST_TYPE_KEY: ["author", "translator", "translator"],
+                OFFER_CATEGORY_ID_KEY: ["LIVRE"] * 3,
+            }
+        )
+        product_artist_link_df = pd.DataFrame(
+            {
+                PRODUCT_ID_KEY: [1, 2, 3],
+                ARTIST_ID_KEY: [
+                    "artist-author",
+                    "artist-translator",
+                    "artist-translator",
+                ],
+                ARTIST_TYPE_KEY: ["author", "translator", "translator"],
+            }
+        )
+        artist_df = pd.DataFrame(
+            {
+                ARTIST_ID_KEY: ["artist-author", "artist-translator"],
+                ARTIST_NAME_KEY: ["Marie Dupont", "Marie Dupont"],
+            }
+        )
+
+        products_to_remove_df, products_to_link_df = get_links_to_remediate_df(
+            products_df, product_artist_link_df, artist_df
+        )
+
+        assert products_to_remove_df[ARTIST_ID_KEY].tolist() == ["artist-author"]
+        assert products_to_link_df[
+            [PRODUCT_ID_KEY, ARTIST_TYPE_KEY]
+        ].values.tolist() == [[1, "author"]]
+
+
 class TestExcludeUnchangedLinks:
     def test_drops_link_removed_then_re_added_to_same_artist(self):
         product_artist_link_df = pd.DataFrame(

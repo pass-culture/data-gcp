@@ -233,7 +233,7 @@ The job assumes:
 - `ENV_SHORT_NAME` set to `dev`, `stg`, or `prod` (selects the YAML).
 - `PROJECT_NAME` set to the GCP project (used for BQ and Secret Manager).
 - ADC credentials with access to the project.
-- Three secrets in Secret Manager: `metabase_host_<env>`, `metabase-<env>_oauth2_client_id`, `metabase-api-secret-<env>`.
+- Two secrets in Secret Manager: `metabase_host_<env>`, `metabase-api-secret-<env>`.
 
 ```bash
 ENV_SHORT_NAME=dev PROJECT_NAME=<project> uv run python main.py stats

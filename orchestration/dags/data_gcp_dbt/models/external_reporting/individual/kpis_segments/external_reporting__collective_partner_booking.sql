@@ -43,7 +43,7 @@ from
                     cast(sum({{ column }}) as float64) as {{ kpi_name }}
                     {% if not loop.last %},{% endif %}
                 {% endfor %}
-            from {{ ref("metrics_booking__collective") }}
+            from {{ ref("metrics_cultural_partner__booking_collective") }}
             where
                 1 = 1
                 {% if is_incremental() %}

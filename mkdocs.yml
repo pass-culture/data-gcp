@@ -117,8 +117,8 @@ nav:
           - diversity: dbt/models/export/vidoc/description__exp_vidoc_diversity.md
           - diversity_by_category: dbt/models/export/vidoc/description__exp_vidoc_diversity__by_category.md
           - beneficiary_booking: dbt/models/export/vidoc/description__exp_vidoc_beneficiary_booking.md
-          - cultural_partner: dbt/models/export/vidoc/description__exp_vidoc_cultural_partner.md
-          - cultural_partner_by_type: dbt/models/export/vidoc/description__exp_vidoc_cultural_partner__by_type.md
+          - cultural_partner_activity: dbt/models/export/vidoc/description__exp_vidoc_cultural_partner_activity.md
+          - cultural_partner_activity_by_type: dbt/models/export/vidoc/description__exp_vidoc_cultural_partner_activity_by_type.md
           - cultural_partner_list: dbt/models/export/vidoc/description__exp_vidoc_cultural_partner_list.md
           - cultural_partner_booking_individual: dbt/models/export/vidoc/description__exp_vidoc_cultural_partner_booking_individual.md
           - student_coverage: dbt/models/export/vidoc/description__exp_vidoc_student__coverage.md

@@ -1,0 +1,58 @@
+version: 2
+models:
+  - name: metrics_beneficiary__first_booking
+    description: '{{ doc("description__metrics_beneficiary__first_booking") }}'
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - partition_month
+              - region_name
+              - department_name
+              - epci_code
+              - municipality_code
+              - is_in_qpv
+              - macro_density_label
+              - micro_density_label
+              - offer_category_id
+    columns:
+      - name: partition_month
+        description: '{{ doc("column__partition_month") }}'
+        data_type: DATE
+
+      - name: region_name
+        description: '{{ doc("column__user_region_name") }}'
+        data_type: STRING
+
+      - name: department_name
+        description: '{{ doc("column__user_department_name") }}'
+        data_type: STRING
+
+      - name: epci_code
+        description: '{{ doc("column__user_epci_code") }}'
+        data_type: STRING
+
+      - name: municipality_code
+        description: '{{ doc("column__user_municipality_code") }}'
+        data_type: STRING
+      - name: is_in_qpv
+        data_type: BOOLEAN
+        description: "{{ doc('column__user_is_in_qpv') }}"
+      - name: macro_density_label
+        data_type: STRING
+        description: "{{ doc('column__user_macro_density_label') }}"
+      - name: micro_density_label
+        data_type: STRING
+        description: "{{ doc('column__user_density_label') }}"
+
+      - name: offer_category_id
+        description: '{{ doc("column__offer_category_id") }}'
+        data_type: STRING
+
+      - name: total_new_bookers
+        description: '{{ doc("column__booking_individual__total_new_bookers") }}'
+        data_type: INTEGER
+
+      - name: total_new_category_bookers
+        description: '{{ doc("column__booking_individual__total_new_category_bookers") }}'
+        data_type: INTEGER

@@ -11,7 +11,7 @@
 
 {#
     Collective bookings split by educational domain (school geography), rolled
-    up from metrics_booking__collective_by_domain. Monthly flows, only for the
+    up from metrics_institution__booking_collective_by_domain. Monthly flows, only for the
     months with at least one booking. An offer with several domains counts in
     each of them, so domains are not summable.
 #}
@@ -68,7 +68,7 @@ from
                     cast({{ exprs[1] }} as int64) as {{ kpi_name }}_denominator
                     {% if not loop.last %},{% endif %}
                 {% endfor %}
-            from {{ ref("metrics_booking__collective_by_domain") }}
+            from {{ ref("metrics_institution__booking_collective_by_domain") }}
             {% if is_incremental() %}
                 where
                     partition_month

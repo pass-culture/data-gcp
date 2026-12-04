@@ -57,11 +57,11 @@ with
     booker_months as (
         select distinct
             b.user_id,
-            date_trunc(date(b.booking_used_date), month) as booking_month,
             u.user_region_name as region_name,
             u.user_department_name as department_name,
             u.user_epci_code as epci_code,
-            u.user_municipality_code as municipality_code
+            u.user_municipality_code as municipality_code,
+            date_trunc(date(b.booking_used_date), month) as booking_month
         from {{ ref("mrt_global__booking") }} as b
         inner join
             {{ ref("mrt_global__user_beneficiary") }} as u on b.user_id = u.user_id
@@ -74,7 +74,7 @@ with
     ),
 
     window_bookers as (
-        select window_end, booker_months.*
+        select booker_months.*, window_end
         from
             unnest(
                 generate_date_array(
@@ -134,7 +134,7 @@ with
                             {{ expression }} as {{ kpi_name }}
                             {% if not loop.last %},{% endif %}
                         {% endfor %}
-                    from {{ ref("metrics_booking__individual_bookers") }}
+                    from {{ ref("metrics_beneficiary__first_booking") }}
                     where partition_month <= {{ last_month }}
                     group by dimension_name, dimension_value
                 {% endfor %}

@@ -12,7 +12,7 @@
 {#
     EAC credit usage by school geography, rolled up from
     metrics_institution__activity (credit of the scholar year) and
-    metrics_booking__collective_institution (amounts since the start of the
+    metrics_institution__booking_collective (amounts since the start of the
     scholar year).
     - taux_d_utilisation_du_credit: amount engaged / credit, every month of the
       scholar year up to the last complete month;
@@ -91,7 +91,7 @@ with
                         scholar_year
                         {% if dim.name != "NAT" %}, {{ dim.value_expr }}{% endif %}
                 ) as scholar_year_reimbursed_bookings
-            from {{ ref("metrics_booking__collective_institution") }}
+            from {{ ref("metrics_institution__booking_collective") }}
             group by partition_month, scholar_year, dimension_name, dimension_value
         {% endfor %}
     ),

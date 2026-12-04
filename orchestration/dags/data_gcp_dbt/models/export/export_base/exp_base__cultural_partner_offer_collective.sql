@@ -12,7 +12,7 @@ select
         total_prereserved_bookable_collective_offers
     ) as total_prereserved_bookable_collective_offers,
     sum(new_bookable_offer_partners) as new_bookable_offer_partners
-from {{ ref("metrics_offer__collective_bookable") }}
+from {{ ref("metrics_cultural_partner__offer_collective") }}
 where
     partition_month <= date_trunc(date_sub(date('{{ ds() }}'), interval 1 month), month)
     and partition_month >= date('2022-01-01')

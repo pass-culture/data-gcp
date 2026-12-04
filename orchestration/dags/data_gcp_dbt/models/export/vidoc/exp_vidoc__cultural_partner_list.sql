@@ -1,10 +1,10 @@
 {#
     List of the cultural partners (venues) active in the current month: a
     bookable individual or collective offer in the last 365 days. Same rule,
-    same filters and same partner types as int_kpi__cultural_partner_activation
+    same filters and same partner types as int_kpi__cultural_partner_activity
     (_by_type), so that counting this list gives the latest month of
-    exp_vidoc__cultural_partner and, per is_<type> flag, of
-    exp_vidoc__cultural_partner_by_type. Department level, as every vidoc
+    exp_vidoc__cultural_partner_activity and, per is_<type> flag, of
+    exp_vidoc__cultural_partner_activity_by_type. Department level, as every vidoc
     export: no EPCI, municipality or postal code. No amounts: partner lists are
     public, revenue is under the business secret.
 #}

@@ -272,3 +272,170 @@ def test_remediates_existing_book_links_without_recreating_artists(tmp_path):
         ].itertuples(index=False, name=None)
     )
     assert actual_links == expected_links
+
+
+def _run_book_linkage(tmp_path, command, artists, links, products):
+    """Write the inputs, run a linkage `command` and return (delta_artist, delta_links)."""
+    artist_file = tmp_path / "applicative_artist.parquet"
+    artist_music_platform_file = tmp_path / "artist_music_platform.parquet"
+    product_artist_link_file = tmp_path / "product_artist_link.parquet"
+    product_file = tmp_path / "product.parquet"
+    output_delta_artist = tmp_path / "delta_artist.parquet"
+    output_delta_product_link = tmp_path / "delta_product_link.parquet"
+
+    n_artists = len(artists[ARTIST_ID_KEY])
+    pd.DataFrame(
+        {
+            ARTIST_DESCRIPTION_KEY: [None] * n_artists,
+            "wikidata_image_file_url": [None] * n_artists,
+            WIKIPEDIA_URL_KEY: [None] * n_artists,
+            **artists,
+        }
+    ).to_parquet(artist_file, index=False)
+    pd.DataFrame(
+        {ARTIST_ID_KEY: [], **{k: [] for k in MUSIC_PLATFORM_IDS_KEYS}}
+    ).to_parquet(artist_music_platform_file, index=False)
+    pd.DataFrame(links).to_parquet(product_artist_link_file, index=False)
+    pd.DataFrame(products).to_parquet(product_file, index=False)
+    wiki_data = {
+        WIKIDATA_ID_KEY: ["Q1"],
+        "artist_name": ["Some Other Artist"],
+        "alias": ["Some Other Artist"],
+        "raw_alias": ["Some Other Artist"],
+        "matching_score": [1.0],
+        "gkg": [100],
+        "music": [False],
+        "book": [True],
+        "movie": [False],
+        ARTIST_DESCRIPTION_KEY: ["Desc"],
+        "img": [None],
+        WIKIPEDIA_URL_KEY: [None],
+        **{k: [None] for k in MUSIC_PLATFORM_IDS_KEYS},
+    }
+
+    os.environ["ENV_SHORT_NAME"] = "dev"
+    with patch("cli.linkage.load_wikidata") as mock_load:
+        mock_load.return_value = pd.DataFrame(wiki_data)
+        command(
+            artist_filepath=str(artist_file),
+            artist_music_platform_filepath=str(artist_music_platform_file),
+            product_artist_link_filepath=str(product_artist_link_file),
+            product_filepath=str(product_file),
+            wiki_base_path=str(tmp_path),
+            wiki_file_name="wiki.parquet",
+            output_delta_artist_file_path=str(output_delta_artist),
+            output_delta_product_artist_link_filepath=str(output_delta_product_link),
+        )
+    delta_link_df = pd.read_parquet(output_delta_product_link)
+    return pd.read_parquet(output_delta_artist), set(
+        delta_link_df[
+            ["offer_product_id", ARTIST_ID_KEY, "artist_type", "action"]
+        ].itertuples(index=False, name=None)
+    )
+
+
+def test_new_products_are_linked_to_one_artist_whatever_its_artist_type(tmp_path):
+    # id_dupont exists as a translator; she now also writes books, and a
+    # namesake musician appears in another category.
+    delta_artist_df, actual_links = _run_book_linkage(
+        tmp_path,
+        main,
+        artists={
+            ARTIST_ID_KEY: ["id_dupont"],
+            ARTIST_NAME_KEY: ["Marie Dupont"],
+            WIKIDATA_ID_KEY: [None],
+        },
+        links={
+            "offer_product_id": [1],
+            ARTIST_ID_KEY: ["id_dupont"],
+            "artist_type": ["translator"],
+        },
+        products={
+            "offer_product_id": [1, 2, 3, 3, 4],
+            ARTIST_NAME_KEY: [
+                "marie dupont",
+                "dupont marie",
+                "paul durand",
+                "paul durand",
+                "marie dupont",
+            ],
+            "artist_type": [
+                "translator",
+                "author",
+                "author",
+                "illustrator",
+                "performer",
+            ],
+            "offer_category_id": ["LIVRE", "LIVRE", "LIVRE", "LIVRE", "MUSIQUE_LIVE"],
+        },
+    )
+
+    # The book author is the existing translator profile.
+    assert (2, "id_dupont", "author", "add") in actual_links
+    # Paul Durand, author and illustrator of the same book, is a single new artist.
+    durand_links = {link for link in actual_links if link[0] == 3}
+    assert {link[2] for link in durand_links} == {"author", "illustrator"}
+    assert len({link[1] for link in durand_links}) == 1
+    # The musician namesake is a distinct artist (different category).
+    (music_link,) = (link for link in actual_links if link[0] == 4)
+    assert music_link[1] not in {"id_dupont", *(link[1] for link in durand_links)}
+    assert sorted(delta_artist_df[ARTIST_NAME_KEY]) == ["Marie Dupont", "Paul Durand"]
+
+
+def test_remediation_merges_namesakes_split_by_artist_type(tmp_path):
+    # id_author and id_translator are the same person split by artist_type;
+    # id_translator is canonical as it has a wikidata_id.
+    delta_artist_df, actual_links = _run_book_linkage(
+        tmp_path,
+        remediate_product_links,
+        artists={
+            ARTIST_ID_KEY: ["id_author", "id_translator"],
+            ARTIST_NAME_KEY: ["Marie Dupont", "Dupont Marie"],
+            WIKIDATA_ID_KEY: [None, "Q9"],
+        },
+        links={
+            "offer_product_id": [1, 2, 3],
+            ARTIST_ID_KEY: ["id_author", "id_author", "id_translator"],
+            "artist_type": ["author", "author", "translator"],
+        },
+        products={
+            "offer_product_id": [1, 2, 3],
+            ARTIST_NAME_KEY: ["marie dupont", "marie dupont", "marie dupont"],
+            "artist_type": ["author", "author", "translator"],
+            "offer_category_id": ["LIVRE", "LIVRE", "LIVRE"],
+        },
+    )
+
+    assert delta_artist_df.empty
+    assert actual_links == {
+        (1, "id_author", "author", "remove"),
+        (1, "id_translator", "author", "add"),
+        (2, "id_author", "author", "remove"),
+        (2, "id_translator", "author", "add"),
+    }
+
+
+def test_remediation_keeps_namesakes_of_different_categories(tmp_path):
+    delta_artist_df, actual_links = _run_book_linkage(
+        tmp_path,
+        remediate_product_links,
+        artists={
+            ARTIST_ID_KEY: ["id_jul_book", "id_jul_music"],
+            ARTIST_NAME_KEY: ["Jul", "Jul"],
+            WIKIDATA_ID_KEY: [None, "Q9"],
+        },
+        links={
+            "offer_product_id": [1, 2],
+            ARTIST_ID_KEY: ["id_jul_book", "id_jul_music"],
+            "artist_type": ["author", "performer"],
+        },
+        products={
+            "offer_product_id": [1, 2],
+            ARTIST_NAME_KEY: ["jul", "jul"],
+            "artist_type": ["author", "performer"],
+            "offer_category_id": ["LIVRE", "MUSIQUE_ENREGISTREE"],
+        },
+    )
+
+    assert delta_artist_df.empty
+    assert actual_links == set()

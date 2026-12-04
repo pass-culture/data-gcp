@@ -11,7 +11,7 @@
 
 {#
     Individual bookings used in the month (venue geography), rolled up from
-    metrics_booking__finance_individual: all categories, by category (kpi
+    metrics_cultural_partner__booking_individual: all categories, by category (kpi
     suffixed with the category) and EPN offerers only (suffix _epn).
 #}
 {% set categories = get_categories() %}
@@ -38,7 +38,7 @@ with
                 {% for column in kpis.values() %}
                     sum({{ column }}) as {{ column }}{% if not loop.last %},{% endif %}
                 {% endfor %}
-            from {{ ref("metrics_booking__finance_individual") }}
+            from {{ ref("metrics_cultural_partner__booking_individual") }}
             where
                 1 = 1
                 {% if is_incremental() %}

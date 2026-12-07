@@ -11700,6 +11700,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -12144,6 +12148,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../../mart/global/description__mrt_global__offer_artist_link/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Offer Artist Link
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../../mart/global/description__mrt_global__offer_criterion/" class="md-nav__link">
         
   
@@ -12320,6 +12352,34 @@
     
   
     Product
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../mart/global/description__mrt_global__product_artist_link/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Artist Link
   
 
     
@@ -19323,7 +19383,11 @@ It is designed to be exported to the ministry for vidoc visualisation. It sums t
 
 <h2 id="table-description">Table Description</h2>
 <p>Each row represents the cultural partner indicators for a month, a partner department (current venue location) and a partner type.</p>
-<p><strong>Grain</strong>: <code>partition_month</code>, <code>partner_region_code</code>, <code>partner_department_code</code>, <code>partner_type</code>.</p>
+<p><strong>Grain</strong>: <code>partition_month</code>, <code>partner_region_code</code>, <code>partner_department_code</code>, <code>partner_is_in_qpv</code>, <code>partner_macro_density_label</code>, <code>partner_micro_density_label</code>, <code>partner_type</code>.</p>
+<ul>
+<li><code>partner_type</code> is a group of <code>get_partner_types</code> (e.g. <code>cinemas</code>, <code>tag_librairies_lir</code>), not the <code>venue_type_label</code> of <code>exp_vidoc_cultural_partner_list</code>: the list links to it through its <code>is_&lt;partner_type&gt;</code> flags.</li>
+<li>QPV and density of the venue's current address. Summing over them for one type is correct.</li>
+</ul>
 <blockquote>
 <p><strong>Never sum this table over <code>partner_type</code>.</strong> A partner can belong to several types (a festival is in both <code>musique_live</code> and <code>festival</code>, a venue tagged "Cinéma d'art et d'essai" is in <code>cinemas</code> and in its own type), <code>tag_*</code> rows are labels that are subsets of a type, and partners whose type is not listed are in no type. Use <code>exp_vidoc_cultural_partner_activity</code> for totals. Summing over departments and regions for one type is correct.</p>
 </blockquote>
@@ -19366,9 +19430,24 @@ It is designed to be exported to the ministry for vidoc visualisation. It sums t
 <td style="text-align: left;">Code of the department where the cultural partner is located.</td>
 </tr>
 <tr>
+<td style="text-align: left;">partner_is_in_qpv</td>
+<td style="text-align: left;">BOOLEAN</td>
+<td style="text-align: left;">Boolean. Indicates whether the cultural partner's geocoded address is in a QPV (Quartier Prioritaire de la Ville); null if the address is not geocoded.</td>
+</tr>
+<tr>
+<td style="text-align: left;">partner_macro_density_label</td>
+<td style="text-align: left;">STRING</td>
+<td style="text-align: left;">Two-class density of the municipality of the cultural partner, from the INSEE municipal density grid: 'urbain' (levels 1 to 4), 'rural' (levels 5 to 7), or 'non localisé' when the venue cannot be attached to a municipality.</td>
+</tr>
+<tr>
+<td style="text-align: left;">partner_micro_density_label</td>
+<td style="text-align: left;">STRING</td>
+<td style="text-align: left;">Label of the INSEE municipal density grid (grille communale de densité, 7 levels) of the municipality of the cultural partner; 'non localisé' when not located.</td>
+</tr>
+<tr>
 <td style="text-align: left;">partner_type</td>
 <td style="text-align: left;">STRING</td>
-<td style="text-align: left;">Type of the cultural partner, derived from venue type or venue/offerer tags.</td>
+<td style="text-align: left;">Partner type of the <code>get_partner_types</code> macro (e.g. <code>cinemas</code>, <code>librairies</code>, <code>tag_librairies_lir</code>), not the venue type label: a group can gather several venue types, a venue can belong to several groups, and <code>tag_*</code> groups are labelled venues within a type.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_active_partners_individual</td>

@@ -46,6 +46,12 @@
 
 **partner_qpv_name**: Name of the QPV containing the cultural partner's geocoded address; `hors QPV` if geocoded outside any QPV; `non localisé` if not geocoded.
 
+**partner_macro_density_label**: Two-class density of the municipality of the cultural partner, from the INSEE municipal density grid: 'urbain' (levels 1 to 4), 'rural' (levels 5 to 7), or 'non localisé' when the venue cannot be attached to a municipality.
+
+**partner_micro_density_label**: Label of the INSEE municipal density grid (grille communale de densité, 7 levels) of the municipality of the cultural partner; 'non localisé' when not located.
+
+**partner_type_group**: Partner type of the `get_partner_types` macro (e.g. `cinemas`, `librairies`, `tag_librairies_lir`), not the venue type label: a group can gather several venue types, a venue can belong to several groups, and `tag_*` groups are labelled venues within a type.
+
 **partner_qpv_municipality**: Municipality (commune) label of the QPV containing the cultural partner, null if the partner is not in a QPV.
 
 **venue_labels**: Ministry of Culture labels of the venue (venue tags of category 1, e.g. LIR, Cinéma d'art et d'essai, CDN), comma-separated; null when the venue has no label.

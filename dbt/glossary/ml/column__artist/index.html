@@ -11623,6 +11623,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -12067,6 +12071,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../../models/mart/global/description__mrt_global__offer_artist_link/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Offer Artist Link
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../../models/mart/global/description__mrt_global__offer_criterion/" class="md-nav__link">
         
   
@@ -12243,6 +12275,34 @@
     
   
     Product
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/mart/global/description__mrt_global__product_artist_link/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Artist Link
   
 
     
@@ -19275,6 +19335,13 @@
 <p><strong>artist_total_offer_consultations_main_category_last_30d</strong>: Offer-page consultations (ConsultOffer) on the artist's offers over the last 30 days, in their main_search_group_name only. Used for the "trending" score.</p>
 <p><strong>artist_app_search_score</strong>: Score of the artist computed by the DS team for app search.</p>
 <p><strong>artist_pro_search_score</strong>: Score of the artist computed by the DS team for pro search.</p>
+<p><strong>offer_artist_link_id</strong>: Unique identifier of the link between an offer and an artist.</p>
+<p><strong>product_artist_link_id</strong>: Unique identifier of the link between a product and an artist.</p>
+<p><strong>offer_artist_link_artist_id</strong>: Identifier of the artist (<code>mrt_global__artist.artist_id</code>) linked to the offer. NULL when the partner only typed a name that is not linked to an artist (see <code>artist_name</code>).</p>
+<p><strong>offer_artist_link_artist_name</strong>: Artist name as typed by the partner on the offer, when the link does not point to an artist of <code>mrt_global__artist</code>; NULL when <code>artist_id</code> is filled.</p>
+<p><strong>artist_link_artist_type</strong>: Role of the artist on the offer or product: author, performer, stage director (offers), film actor or film director (products).</p>
+<p><strong>product_artist_link_creation_date</strong>: Date when the link between the product and the artist was created.</p>
+<p><strong>product_artist_link_modification_date</strong>: Date when the link between the product and the artist was last modified.</p>
 
 
 

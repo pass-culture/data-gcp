@@ -43,11 +43,14 @@ ORDER BY partition_month
 
 ### Available dimensions
 
-| Dimension  | Column                                               | Description                                     |
-| ---------- | ---------------------------------------------------- | ----------------------------------------------- |
-| Month      | `partition_month`                                    | Observation month (window ends on its last day) |
-| Department | `partner_department_code`, `partner_department_name` | Department of the venue                         |
-| Region     | `partner_region_code`, `partner_region_name`         | Region of the venue                             |
+| Dimension     | Column                                               | Description                                                                              |
+| ------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Month         | `partition_month`                                    | Observation month (window ends on its last day)                                          |
+| Department    | `partner_department_code`, `partner_department_name` | Department of the venue                                                                  |
+| Region        | `partner_region_code`, `partner_region_name`         | Region of the venue                                                                      |
+| QPV           | `partner_is_in_qpv`                                  | Venue in a priority neighbourhood (QPV); NULL when the venue is not geocoded             |
+| Urban / rural | `partner_macro_density_label`                        | Density of the municipality of the venue (`urbain`, `rural`, `non localisé`)             |
+| Density       | `partner_micro_density_label`                        | INSEE municipal density grid of the municipality of the venue (7 levels, `non localisé`) |
 
 ### Temporal tracking
 

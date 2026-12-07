@@ -65,3 +65,17 @@
 **artist_app_search_score**: Score of the artist computed by the DS team for app search.
 
 **artist_pro_search_score**: Score of the artist computed by the DS team for pro search.
+
+**offer_artist_link_id**: Unique identifier of the link between an offer and an artist.
+
+**product_artist_link_id**: Unique identifier of the link between a product and an artist.
+
+**offer_artist_link_artist_id**: Identifier of the artist (`mrt_global__artist.artist_id`) linked to the offer. NULL when the partner only typed a name that is not linked to an artist (see `artist_name`).
+
+**offer_artist_link_artist_name**: Artist name as typed by the partner on the offer, when the link does not point to an artist of `mrt_global__artist`; NULL when `artist_id` is filled.
+
+**artist_link_artist_type**: Role of the artist on the offer or product: author, performer, stage director (offers), film actor or film director (products).
+
+**product_artist_link_creation_date**: Date when the link between the product and the artist was created.
+
+**product_artist_link_modification_date**: Date when the link between the product and the artist was last modified.

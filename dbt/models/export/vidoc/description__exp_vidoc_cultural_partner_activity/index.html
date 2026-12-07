@@ -11700,6 +11700,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -12144,6 +12148,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../../mart/global/description__mrt_global__offer_artist_link/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Offer Artist Link
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../../mart/global/description__mrt_global__offer_criterion/" class="md-nav__link">
         
   
@@ -12320,6 +12352,34 @@
     
   
     Product
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../mart/global/description__mrt_global__product_artist_link/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Artist Link
   
 
     
@@ -19323,9 +19383,14 @@ It is designed to be exported to the ministry for vidoc visualisation. It sums t
 
 <h2 id="table-description">Table Description</h2>
 <p>Each row represents the cultural partner indicators for a month and a partner department (the venue's current location).</p>
-<p><strong>Grain</strong>: <code>partition_month</code>, <code>partner_region_code</code>, <code>partner_department_code</code>.</p>
+<p><strong>Grain</strong>: <code>partition_month</code>, <code>partner_region_code</code>, <code>partner_department_code</code>, <code>partner_is_in_qpv</code>, <code>partner_macro_density_label</code>, <code>partner_micro_density_label</code>.</p>
 <ul>
-<li>Each partner is counted once per row, so this table can be summed over departments and regions. Use it for totals, never <code>exp_vidoc_cultural_partner_activity_by_type</code>.</li>
+<li>
+<p>QPV and density of the venue's current address (NULL QPV: venue not geocoded). Sum the rows over them for a department total.</p>
+</li>
+<li>
+<p>Each partner is counted once per row, so this table can be summed over departments and regions. Use it for totals, never <code>exp_vidoc_cultural_partner_activity_by_type</code>.</p>
+</li>
 <li>Channel split: <code>individual = individual_only + dual_part</code>, <code>collective = collective_only + dual_part</code>, <code>global = individual_only + collective_only + dual_part</code> (also for the cumulative columns).</li>
 <li>All months from <code>2022-01</code> are present, as in external_reporting. The bookable offer history starts on 2022-06-10: months before 2022-06 are zero and the 365-day window is truncated until 2023-05. The current month is computed up to today and changes until the month is closed.</li>
 <li>Overseas collectivities outside any region (Saint-Pierre-et-Miquelon <code>975</code>, Saint-Martin <code>978</code>, Nouvelle-Calédonie <code>988</code>) and non-located partners (<code>980</code>) have <code>partner_region_code = '-1'</code>: they are counted in the national total but in no region.</li>
@@ -19364,6 +19429,21 @@ It is designed to be exported to the ministry for vidoc visualisation. It sums t
 <td style="text-align: left;">partner_department_code</td>
 <td style="text-align: left;">STRING</td>
 <td style="text-align: left;">Code of the department where the cultural partner is located.</td>
+</tr>
+<tr>
+<td style="text-align: left;">partner_is_in_qpv</td>
+<td style="text-align: left;">BOOLEAN</td>
+<td style="text-align: left;">Boolean. Indicates whether the cultural partner's geocoded address is in a QPV (Quartier Prioritaire de la Ville); null if the address is not geocoded.</td>
+</tr>
+<tr>
+<td style="text-align: left;">partner_macro_density_label</td>
+<td style="text-align: left;">STRING</td>
+<td style="text-align: left;">Two-class density of the municipality of the cultural partner, from the INSEE municipal density grid: 'urbain' (levels 1 to 4), 'rural' (levels 5 to 7), or 'non localisé' when the venue cannot be attached to a municipality.</td>
+</tr>
+<tr>
+<td style="text-align: left;">partner_micro_density_label</td>
+<td style="text-align: left;">STRING</td>
+<td style="text-align: left;">Label of the INSEE municipal density grid (grille communale de densité, 7 levels) of the municipality of the cultural partner; 'non localisé' when not located.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_active_partners_global</td>

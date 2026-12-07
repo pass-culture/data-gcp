@@ -11706,6 +11706,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -12150,6 +12154,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../../mart/global/description__mrt_global__offer_artist_link/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Offer Artist Link
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../../mart/global/description__mrt_global__offer_criterion/" class="md-nav__link">
         
   
@@ -12326,6 +12358,34 @@
     
   
     Product
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../mart/global/description__mrt_global__product_artist_link/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Artist Link
   
 
     
@@ -19323,18 +19383,18 @@
 
 
 <h1>Table: Individual bookings by beneficiary territory (export base)</h1>
-<p>The <code>exp_base__beneficiary_booking</code> table holds the used individual bookings and the amounts spent by young people, by month of use, offer category and <strong>cell of residence</strong>: department, QPV and urban / rural area. It is the single place where the low count rule of these figures is applied.</p>
+<p>The <code>exp_base__beneficiary_booking</code> table holds the used individual bookings and the amounts spent by young people, by month of use, offer category and <strong>cell of residence</strong>: department, QPV and density of the municipality. It is the single place where the low count rule of these figures is applied.</p>
 
 <p><strong>exp_base__beneficiary_booking__is_low_count</strong>: 
-True when the row is masked by the low count rule: 1 to 4 beneficiaries booked in the category in the cell since 2022, and external reporting does not give the total of its urban / rural area. <code>total_used_bookings</code> and <code>total_used_amount</code> are then NULL on every month.</p>
+True when the row is masked by the low count rule: 1 to 4 beneficiaries booked in the category in the cell since 2022, and external reporting does not give the total of its density area. <code>total_used_bookings</code> and <code>total_used_amount</code> are then NULL on every month.</p>
 
 <h2 id="table-description">Table description</h2>
-<p><strong>Grain</strong>: <code>partition_month</code>, <code>department_name</code>, <code>is_in_qpv</code>, <code>macro_density_label</code>, <code>offer_category_id</code>.</p>
-<p>Only the <strong>fine cells</strong> are published: department × QPV (<code>is_in_qpv</code>) × urban / rural (<code>macro_density_label</code>: <code>urbain</code>, <code>rural</code>, <code>non localisé</code>) × category. There is no total row (no all-categories row, no region or France): the tools sum the cells.</p>
+<p><strong>Grain</strong>: <code>partition_month</code>, <code>department_name</code>, <code>is_in_qpv</code>, <code>macro_density_label</code>, <code>micro_density_label</code>, <code>offer_category_id</code>.</p>
+<p>Only the <strong>fine cells</strong> are published: department × QPV (<code>is_in_qpv</code>) × density (<code>micro_density_label</code>: 7 levels of the INSEE grid, <code>non localisé</code>; <code>macro_density_label</code>, <code>urbain</code> / <code>rural</code>, implied by it) × category. There is no total row (no all-categories row, no region or France): the tools sum the cells.</p>
 <p>Bookings and amounts are not counts of people and cannot be perturbed. They follow the <strong>low count rule</strong> of external reporting, on the distinct beneficiaries who booked in the category since 2022 (sum of the new category bookers of <code>metrics_beneficiary__first_booking</code>, which add up across cells). A cell with 1 to 4 bookers is:</p>
 <ul>
-<li><strong>merged</strong> with the other cell of its QPV pair (<code>is_in_qpv</code> NULL) when external reporting gives the total of its department × urban / rural area, that is when none of the municipalities of the area is masked (density is a property of the municipality). Otherwise the area total minus the other cell would give it. The merged pair then has at least 5 bookers. About 0.01% of the bookings;</li>
-<li><strong>masked</strong> otherwise (<code>is_low_count</code>): NULL on every month, about 0.006% of the bookings and amounts since 2022, more for rare categories (CARTE_JEUNES 3.5%, MEDIA 0.5% nationally).</li>
+<li><strong>merged</strong> with the other cell of its QPV pair (<code>is_in_qpv</code> NULL) when external reporting gives the total of its department × density area, that is when none of the municipalities of the area is masked (density is a property of the municipality). Otherwise the area total minus the other cell would give it. The merged pair then has at least 5 bookers. About 0.2% of the bookings;</li>
+<li><strong>masked</strong> otherwise (<code>is_low_count</code>): NULL on every month, about 0.01% of the bookings and 0.015% of the amounts since 2022, more for rare categories (CARTE_JEUNES 7%, MEDIA 2% of the bookings nationally).</li>
 </ul>
 <p>External reporting reads its France, region and department totals from these rows (<code>external_reporting__beneficiary_booking</code>, masked cells left out): both tools publish the <strong>same numbers</strong>, and no masked cell is a published total minus the visible ones.</p>
 <p>Same sources as external reporting (<code>external_reporting__beneficiary_booking</code>): current address of the beneficiary (<code>mrt_global__user_beneficiary</code>, which also gives QPV and density), bookings of users missing from it (deleted, suspended, GRANT_FREE) left out, categories of <code>get_categories()</code>, months from January 2022 to the month before the run date, rows only for cells with at least one used booking. Departments missing from the <code>region_department</code> referential (overseas collectivities, beneficiaries without a located address) have no code nor territory group; their region is the one of the metrics (<code>Collectivités d'outre-mer</code>, <code>non localisé</code>).</p>
@@ -19389,6 +19449,11 @@ True when the row is masked by the low count rule: 1 to 4 beneficiaries booked i
 <td style="text-align: left;">Two-class density of the user's registered address, derived from the INSEE municipal density grid: 'urbain' (levels 1 to 4), 'rural' (levels 5 to 7), or 'non localisé' when the address cannot be attached to a municipality. It reflects the user's last known address (geocoded in a full pass in February–March 2025, then re-geocoded as users change address), not necessarily their current residence.</td>
 </tr>
 <tr>
+<td style="text-align: left;">micro_density_label</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">String column. Label of the INSEE municipal density grid (grille communale de densité, 7 levels) of the municipality of the user's registered address; 'non localisé' when not located. It reflects the user's last known address (geocoded in a full pass in February–March 2025, then re-geocoded as users change address), not necessarily their current residence.</td>
+</tr>
+<tr>
 <td style="text-align: left;">offer_category_id</td>
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Identifier of the offer category, which groups offer subcategories (offer_subcategory_id): the cultural partner picks the subcategory from a predefined list when creating the offer, and the category follows from it. Rows of retired subcategories can carry a retired category.</td>
@@ -19396,7 +19461,7 @@ True when the row is masked by the low count rule: 1 to 4 beneficiaries booked i
 <tr>
 <td style="text-align: left;">is_low_count</td>
 <td style="text-align: left;"></td>
-<td style="text-align: left;">True when the row is masked by the low count rule: 1 to 4 beneficiaries booked in the category in the cell since 2022, and external reporting does not give the total of its urban / rural area. <code>total_used_bookings</code> and <code>total_used_amount</code> are then NULL on every month.</td>
+<td style="text-align: left;">True when the row is masked by the low count rule: 1 to 4 beneficiaries booked in the category in the cell since 2022, and external reporting does not give the total of its density area. <code>total_used_bookings</code> and <code>total_used_amount</code> are then NULL on every month.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_used_bookings</td>

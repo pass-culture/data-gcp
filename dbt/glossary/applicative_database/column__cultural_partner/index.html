@@ -11623,6 +11623,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -12067,6 +12071,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../../models/mart/global/description__mrt_global__offer_artist_link/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Offer Artist Link
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../../models/mart/global/description__mrt_global__offer_criterion/" class="md-nav__link">
         
   
@@ -12243,6 +12275,34 @@
     
   
     Product
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/mart/global/description__mrt_global__product_artist_link/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Artist Link
   
 
     
@@ -19265,6 +19325,9 @@
 <p><strong>cultural_partner_is_in_qpv</strong>: Boolean. Indicates whether the cultural partner's geocoded address is in a QPV (Quartier Prioritaire de la Ville); null if the address is not geocoded.</p>
 <p><strong>partner_qpv_code</strong>: Code of the QPV containing the cultural partner's geocoded address, null otherwise.</p>
 <p><strong>partner_qpv_name</strong>: Name of the QPV containing the cultural partner's geocoded address; <code>hors QPV</code> if geocoded outside any QPV; <code>non localisé</code> if not geocoded.</p>
+<p><strong>partner_macro_density_label</strong>: Two-class density of the municipality of the cultural partner, from the INSEE municipal density grid: 'urbain' (levels 1 to 4), 'rural' (levels 5 to 7), or 'non localisé' when the venue cannot be attached to a municipality.</p>
+<p><strong>partner_micro_density_label</strong>: Label of the INSEE municipal density grid (grille communale de densité, 7 levels) of the municipality of the cultural partner; 'non localisé' when not located.</p>
+<p><strong>partner_type_group</strong>: Partner type of the <code>get_partner_types</code> macro (e.g. <code>cinemas</code>, <code>librairies</code>, <code>tag_librairies_lir</code>), not the venue type label: a group can gather several venue types, a venue can belong to several groups, and <code>tag_*</code> groups are labelled venues within a type.</p>
 <p><strong>partner_qpv_municipality</strong>: Municipality (commune) label of the QPV containing the cultural partner, null if the partner is not in a QPV.</p>
 <p><strong>venue_labels</strong>: Ministry of Culture labels of the venue (venue tags of category 1, e.g. LIR, Cinéma d'art et d'essai, CDN), comma-separated; null when the venue has no label.</p>
 <p><strong>is_active_individual</strong>: Boolean. True if the venue had a bookable individual offer in the last 365 days.</p>

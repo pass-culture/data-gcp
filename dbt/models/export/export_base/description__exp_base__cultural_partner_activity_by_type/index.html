@@ -11706,6 +11706,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -12150,6 +12154,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../../mart/global/description__mrt_global__offer_artist_link/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Offer Artist Link
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../../mart/global/description__mrt_global__offer_criterion/" class="md-nav__link">
         
   
@@ -12326,6 +12358,34 @@
     
   
     Product
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../mart/global/description__mrt_global__product_artist_link/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Artist Link
   
 
     
@@ -19323,7 +19383,7 @@
 
 
 <h1>Table: Cultural partners by venue type (export base)</h1>
-<p>The <code>exp_base__cultural_partner_activity_by_type</code> table holds the monthly active and cumulative activated cultural partners by venue type and venue geography, at the finest grain (municipality). Counts are out of scope of the statistical secret, which protects economic values of a business, not counts of establishments (see <a href="description__exp_base__cultural_partner_activity.md">exp_base__cultural_partner_activity</a>).</p>
+<p>The <code>exp_base__cultural_partner_activity_by_type</code> table holds the monthly active and cumulative activated cultural partners by venue type and venue geography, at the finest grain (municipality, QPV and density of the venue). Counts are out of scope of the statistical secret, which protects economic values of a business, not counts of establishments (see <a href="description__exp_base__cultural_partner_activity.md">exp_base__cultural_partner_activity</a>).</p>
 
 <h2 id="table-description">Table description</h2>
 <p>A partner can match several types, and <code>tag_*</code> rows are labels (subsets of a type): never sum over <code>partner_type</code>. Use <a href="../description__exp_base__cultural_partner_activity/">exp_base__cultural_partner_activity</a> for totals. Cells are additive over geography for a given type.</p>
@@ -19373,9 +19433,24 @@
 <td style="text-align: left;">INSEE code of the municipality (commune) where the cultural partner is located: the parent municipality for the arrondissements of Paris, Lyon and Marseille (<code>75056</code>, <code>69123</code>, <code>13055</code>), the same as <code>partner_city_code</code> everywhere else.</td>
 </tr>
 <tr>
+<td style="text-align: left;">partner_is_in_qpv</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">Boolean. Indicates whether the cultural partner's geocoded address is in a QPV (Quartier Prioritaire de la Ville); null if the address is not geocoded.</td>
+</tr>
+<tr>
+<td style="text-align: left;">partner_macro_density_label</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">Two-class density of the municipality of the cultural partner, from the INSEE municipal density grid: 'urbain' (levels 1 to 4), 'rural' (levels 5 to 7), or 'non localisé' when the venue cannot be attached to a municipality.</td>
+</tr>
+<tr>
+<td style="text-align: left;">partner_micro_density_label</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">Label of the INSEE municipal density grid (grille communale de densité, 7 levels) of the municipality of the cultural partner; 'non localisé' when not located.</td>
+</tr>
+<tr>
 <td style="text-align: left;">partner_type</td>
 <td style="text-align: left;"></td>
-<td style="text-align: left;">Type of the cultural partner, derived from venue type or venue/offerer tags.</td>
+<td style="text-align: left;">Partner type of the <code>get_partner_types</code> macro (e.g. <code>cinemas</code>, <code>librairies</code>, <code>tag_librairies_lir</code>), not the venue type label: a group can gather several venue types, a venue can belong to several groups, and <code>tag_*</code> groups are labelled venues within a type.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_active_partners_global</td>

@@ -10,6 +10,8 @@
 
 **offer_description**: Offer description (synopsis, further details on the show) as provided by thecultural partner and displayed in app.
 
+**offer_withdrawal_details**: Free text the partner adds in the « Informations complémentaires » field of the « Informations pratiques » step of the pro portal (withdrawal or access instructions shown to the beneficiary). NULL when left empty.
+
 **offer_name**: Name of the offer as it appears in the application.
 
 **offer_category_id**: Identifier of the offer category, which groups offer subcategories (offer_subcategory_id): the cultural partner picks the subcategory from a predefined list when creating the offer, and the category follows from it. Rows of retired subcategories can carry a retired category.

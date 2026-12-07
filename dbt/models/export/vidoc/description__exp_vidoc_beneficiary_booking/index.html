@@ -11700,6 +11700,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -12144,6 +12148,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../../mart/global/description__mrt_global__offer_artist_link/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Offer Artist Link
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../../mart/global/description__mrt_global__offer_criterion/" class="md-nav__link">
         
   
@@ -12320,6 +12352,34 @@
     
   
     Product
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../mart/global/description__mrt_global__product_artist_link/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Artist Link
   
 
     
@@ -19318,17 +19378,17 @@
 
   <h1>beneficiary_booking</h1>
 
-<p>The <code>exp_vidoc_beneficiary_booking</code> model provides the used individual bookings and the amounts spent by young people, by month of use, offer category and cell of residence of the beneficiary (department, QPV, urban / rural).
+<p>The <code>exp_vidoc_beneficiary_booking</code> model provides the used individual bookings and the amounts spent by young people, by month of use, offer category and cell of residence of the beneficiary (department, QPV, density).
 It is designed to be exported to the ministry for vidoc visualisation.
 It reads <a href="../export_base/description__exp_base__beneficiary_booking.md">exp_base__beneficiary_booking</a>, where the low count rule is applied.</p>
 
 <h2 id="table-description">Table Description</h2>
-<p><strong>Grain</strong>: <code>partition_month</code>, <code>department_name</code>, <code>is_in_qpv</code>, <code>macro_density_label</code>, <code>offer_category_id</code>.</p>
+<p><strong>Grain</strong>: <code>partition_month</code>, <code>department_name</code>, <code>is_in_qpv</code>, <code>macro_density_label</code>, <code>micro_density_label</code>, <code>offer_category_id</code>.</p>
 <ul>
-<li>One row per month, cell (department × QPV × urban / rural) and category. There is no total row: regions, France, all categories and all QPV / density values are <strong>sums of the rows</strong>, equal to the totals of external reporting.</li>
-<li><code>is_in_qpv</code> is NULL when the QPV pair of a small cell is merged (both QPV values together, about 0.01% of the bookings): count it in neither QPV nor non-QPV.</li>
+<li>One row per month, cell (department × QPV × density) and category. <code>micro_density_label</code> is the 7-level INSEE grid, <code>macro_density_label</code> (urban / rural) is implied by it. There is no total row: regions, France, all categories and all QPV / density values are <strong>sums of the rows</strong>, equal to the totals of external reporting.</li>
+<li><code>is_in_qpv</code> is NULL when the QPV pair of a small cell is merged (both QPV values together, about 0.2% of the bookings): count it in neither QPV nor non-QPV.</li>
 <li>The territory is the <strong>current</strong> address of the beneficiary. Beneficiaries without a located address have no department code: they count in France only.</li>
-<li>When <code>is_low_count</code> is TRUE, both figures are NULL on every month (rules in the base): sums leave them out (about 0.006% of the bookings and amounts since 2022).</li>
+<li>When <code>is_low_count</code> is TRUE, both figures are NULL on every month (rules in the base): sums leave them out (about 0.01% of the bookings and 0.015% of the amounts since 2022).</li>
 <li>Months from January 2022 to the month before the run date; rows only for cells with at least one used booking.</li>
 </ul>
 <table>
@@ -19381,6 +19441,11 @@ It reads <a href="../export_base/description__exp_base__beneficiary_booking.md">
 <td style="text-align: left;">Two-class density of the user's registered address, derived from the INSEE municipal density grid: 'urbain' (levels 1 to 4), 'rural' (levels 5 to 7), or 'non localisé' when the address cannot be attached to a municipality. It reflects the user's last known address (geocoded in a full pass in February–March 2025, then re-geocoded as users change address), not necessarily their current residence.</td>
 </tr>
 <tr>
+<td style="text-align: left;">micro_density_label</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">String column. Label of the INSEE municipal density grid (grille communale de densité, 7 levels) of the municipality of the user's registered address; 'non localisé' when not located. It reflects the user's last known address (geocoded in a full pass in February–March 2025, then re-geocoded as users change address), not necessarily their current residence.</td>
+</tr>
+<tr>
 <td style="text-align: left;">offer_category_id</td>
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Identifier of the offer category, which groups offer subcategories (offer_subcategory_id): the cultural partner picks the subcategory from a predefined list when creating the offer, and the category follows from it. Rows of retired subcategories can carry a retired category.</td>
@@ -19388,7 +19453,7 @@ It reads <a href="../export_base/description__exp_base__beneficiary_booking.md">
 <tr>
 <td style="text-align: left;">is_low_count</td>
 <td style="text-align: left;"></td>
-<td style="text-align: left;">True when the row is masked by the low count rule: 1 to 4 beneficiaries booked in the category in the cell since 2022, and external reporting does not give the total of its urban / rural area. <code>total_used_bookings</code> and <code>total_used_amount</code> are then NULL on every month.</td>
+<td style="text-align: left;">True when the row is masked by the low count rule: 1 to 4 beneficiaries booked in the category in the cell since 2022, and external reporting does not give the total of its density area. <code>total_used_bookings</code> and <code>total_used_amount</code> are then NULL on every month.</td>
 </tr>
 <tr>
 <td style="text-align: left;">total_used_bookings</td>

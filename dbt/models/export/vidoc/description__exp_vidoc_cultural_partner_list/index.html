@@ -11700,6 +11700,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -12144,6 +12148,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../../mart/global/description__mrt_global__offer_artist_link/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Offer Artist Link
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../../mart/global/description__mrt_global__offer_criterion/" class="md-nav__link">
         
   
@@ -12320,6 +12352,34 @@
     
   
     Product
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../mart/global/description__mrt_global__product_artist_link/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Artist Link
   
 
     
@@ -19327,7 +19387,7 @@ It is the detail behind the latest month of <a href="description__exp_vidoc_cult
 <ul>
 <li><strong>Channel</strong>: <code>is_active_individual</code>, <code>is_active_collective</code>, <code>is_active_dual_part</code>. Counting the rows where <code>is_active_individual</code> is true gives <code>total_active_partners_individual</code> of the current month in <code>exp_vidoc_cultural_partner_activity</code>, and the same for collective and dual part; the row count is <code>total_active_partners_global</code>.</li>
 <li><strong>Domain and labels</strong>: one <code>is_&lt;type&gt;</code> flag per partner type of the <code>get_partner_types</code> macro (<code>is_librairies</code>, <code>is_cinemas</code>, <code>is_spectacle_vivant</code>, ...). <code>is_tag_*</code> flags are labels (art et essai cinemas, LIR bookshops, labelled live shows, labelled museums), subsets of a type. A partner can have several flags (a festival is in <code>musique_live</code> and <code>festival</code>), or none. Counting the rows where <code>is_&lt;type&gt;</code> is true gives the current month of <code>exp_vidoc_cultural_partner_activity_by_type</code> for that type. <code>venue_labels</code> lists all the Ministry of Culture labels of the venue.</li>
-<li><strong>Location</strong>: current location of the venue; <code>partner_region_code = '-1'</code> for overseas collectivities outside any region and non-located partners, as in <code>exp_vidoc_cultural_partner_activity</code>.</li>
+<li><strong>Location</strong>: current location of the venue, with its QPV (<code>partner_is_in_qpv</code>) and the density of its municipality (<code>partner_macro_density_label</code>, <code>partner_micro_density_label</code>); <code>partner_region_code = '-1'</code> for overseas collectivities outside any region and non-located partners, as in <code>exp_vidoc_cultural_partner_activity</code>.</li>
 <li>No amounts: partner lists are public, out of scope of the statistical secret; revenue and reimbursements are under the business secret and are not in this table.</li>
 </ul>
 <table>
@@ -19423,6 +19483,16 @@ It is the detail behind the latest month of <a href="description__exp_vidoc_cult
 <td style="text-align: left;">partner_is_in_qpv</td>
 <td style="text-align: left;">BOOLEAN</td>
 <td style="text-align: left;">Boolean. Indicates whether the cultural partner's geocoded address is in a QPV (Quartier Prioritaire de la Ville); null if the address is not geocoded.</td>
+</tr>
+<tr>
+<td style="text-align: left;">partner_macro_density_label</td>
+<td style="text-align: left;">STRING</td>
+<td style="text-align: left;">Two-class density of the municipality of the cultural partner, from the INSEE municipal density grid: 'urbain' (levels 1 to 4), 'rural' (levels 5 to 7), or 'non localisé' when the venue cannot be attached to a municipality.</td>
+</tr>
+<tr>
+<td style="text-align: left;">partner_micro_density_label</td>
+<td style="text-align: left;">STRING</td>
+<td style="text-align: left;">Label of the INSEE municipal density grid (grille communale de densité, 7 levels) of the municipality of the cultural partner; 'non localisé' when not located.</td>
 </tr>
 <tr>
 <td style="text-align: left;">is_cinemas</td>

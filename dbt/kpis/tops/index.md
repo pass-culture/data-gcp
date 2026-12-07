@@ -2,6 +2,8 @@
 
 Monthly top 50 offers and cultural venues by used booking revenue, at national, regional and departmental levels.
 
+**Months**: complete months only. The `int_kpi__cultural_partner_top_*` models are incremental: each run rewrites the last complete month, earlier months are kept as computed (a full refresh recomputes them all).
+
 **Data protection**: Only the first 50 entities of each ranking are exported; amounts are published per offer and per venue, as in the external reporting tops. Not part of the vidoc lot 1 export to the ministry. See [Statistical confidentiality](https://pass-culture.github.io/data-gcp/dbt/references/statistical_confidentiality/index.md).
 
 | KPI                                                                                                                        | Definition                                                                      | VIDOC table(s)                                  | data.gouv.fr | Tracking |

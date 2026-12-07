@@ -11,6 +11,9 @@ models:
               - partner_department_code
               - partner_epci_code
               - partner_municipality_code
+              - partner_is_in_qpv
+              - partner_macro_density_label
+              - partner_micro_density_label
               - partner_region_name
               - partner_academy_name
     columns:
@@ -32,6 +35,12 @@ models:
         description: "{{ doc('column__partner_epci_code') }}"
       - name: partner_municipality_code
         description: "{{ doc('column__partner_municipality_code') }}"
+      - name: partner_is_in_qpv
+        description: "{{ doc('column__cultural_partner_is_in_qpv') }}"
+      - name: partner_macro_density_label
+        description: "{{ doc('column__partner_macro_density_label') }}"
+      - name: partner_micro_density_label
+        description: "{{ doc('column__partner_micro_density_label') }}"
       - name: total_active_partners_global
         description: "{{ doc('column__metrics__total_active_partners_global') }}"
       - name: total_active_partners_individual

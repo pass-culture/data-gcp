@@ -86,7 +86,7 @@ VIDOC_MODELS = {
         "milestone_age",
         "total_beneficiaries_last_12_months",
     ],
-    # lot 2.2: FI3.3, fine cells department x QPV x urban / rural x category
+    # lot 2.2: FI3.3, fine cells department x QPV x density x category
     # (masked rows < 5 young people, < 20 for the categories); VIDOC sums them
     "beneficiary_booking": [
         "partition_month",
@@ -97,6 +97,7 @@ VIDOC_MODELS = {
         "territory_group",
         "is_in_qpv",
         "macro_density_label",
+        "micro_density_label",
         "offer_category_id",
         "is_low_count",
         "total_used_bookings",
@@ -109,6 +110,9 @@ VIDOC_MODELS = {
         "partner_region_code",
         "partner_department_name",
         "partner_department_code",
+        "partner_is_in_qpv",
+        "partner_macro_density_label",
+        "partner_micro_density_label",
         *[
             f"total_active_partners_{channel}"
             for channel in (
@@ -128,6 +132,9 @@ VIDOC_MODELS = {
         "partner_region_code",
         "partner_department_name",
         "partner_department_code",
+        "partner_is_in_qpv",
+        "partner_macro_density_label",
+        "partner_micro_density_label",
         "partner_type",
         *[
             f"total_active_partners_{channel}"
@@ -155,6 +162,8 @@ VIDOC_MODELS = {
         "partner_department_name",
         "partner_department_code",
         "partner_is_in_qpv",
+        "partner_macro_density_label",
+        "partner_micro_density_label",
         *[
             f"is_{partner_type}"
             for partner_type in (

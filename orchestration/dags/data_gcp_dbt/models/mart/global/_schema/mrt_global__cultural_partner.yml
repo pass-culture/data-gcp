@@ -34,6 +34,10 @@ models:
         description: "{{ doc('column__partner_qpv_name') }}"
       - name: partner_qpv_municipality
         description: "{{ doc('column__partner_qpv_municipality') }}"
+      - name: partner_macro_density_label
+        description: "{{ doc('column__partner_macro_density_label') }}"
+      - name: partner_micro_density_label
+        description: "{{ doc('column__partner_micro_density_label') }}"
       - name: partner_type
         description: "{{ doc('column__partner_type') }}"
       - name: partner_type_origin

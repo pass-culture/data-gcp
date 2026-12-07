@@ -22,6 +22,9 @@
 {% docs column__cultural_partner_is_in_qpv %}Boolean. Indicates whether the cultural partner's geocoded address is in a QPV (Quartier Prioritaire de la Ville); null if the address is not geocoded.{% enddocs %}
 {% docs column__partner_qpv_code %}Code of the QPV containing the cultural partner's geocoded address, null otherwise.{% enddocs %}
 {% docs column__partner_qpv_name %}Name of the QPV containing the cultural partner's geocoded address; `hors QPV` if geocoded outside any QPV; `non localisé` if not geocoded.{% enddocs %}
+{% docs column__partner_macro_density_label %}Two-class density of the municipality of the cultural partner, from the INSEE municipal density grid: 'urbain' (levels 1 to 4), 'rural' (levels 5 to 7), or 'non localisé' when the venue cannot be attached to a municipality.{% enddocs %}
+{% docs column__partner_micro_density_label %}Label of the INSEE municipal density grid (grille communale de densité, 7 levels) of the municipality of the cultural partner; 'non localisé' when not located.{% enddocs %}
+{% docs column__partner_type_group %}Partner type of the `get_partner_types` macro (e.g. `cinemas`, `librairies`, `tag_librairies_lir`), not the venue type label: a group can gather several venue types, a venue can belong to several groups, and `tag_*` groups are labelled venues within a type.{% enddocs %}
 {% docs column__partner_qpv_municipality %}Municipality (commune) label of the QPV containing the cultural partner, null if the partner is not in a QPV.{% enddocs %}
 {% docs column__venue_labels %}Ministry of Culture labels of the venue (venue tags of category 1, e.g. LIR, Cinéma d'art et d'essai, CDN), comma-separated; null when the venue has no label.{% enddocs %}
 {% docs column__is_active_individual %}Boolean. True if the venue had a bookable individual offer in the last 365 days.{% enddocs %}

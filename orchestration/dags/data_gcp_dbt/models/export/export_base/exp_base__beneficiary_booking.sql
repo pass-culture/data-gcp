@@ -1,14 +1,15 @@
 {#
     Used individual bookings and amounts spent by the beneficiaries, by month of
     use, offer category and cell of residence (current address): department,
-    QPV and urban / rural area (is_in_qpv, macro_density_label).
+    QPV and density of the municipality (is_in_qpv, micro_density_label, 7 levels
+    of the INSEE grid, and macro_density_label, urban / rural, which it implies).
 
     Bookings and amounts are not counts of people and cannot be perturbed: the
     low count rule of external reporting applies to the distinct bookers of the
     category since 2022 (sum of the new category bookers, which add up across
     cells: a beneficiary has one cell). A cell with 1 to 4 bookers is:
         - merged with the other cell of its QPV pair (is_in_qpv null) when
-          external reporting gives the total of its urban / rural area
+          external reporting gives the total of its density area
           (known_areas), which would otherwise give the cell by subtraction.
           The pair is then at least 5 bookers, as every municipality of a
           known area;
@@ -38,6 +39,7 @@ with
             department_name,
             is_in_qpv,
             macro_density_label,
+            micro_density_label,
             offer_category_id,
             sum(total_used_bookings) as total_used_bookings,
             sum(total_used_amount) as total_used_amount
@@ -58,6 +60,7 @@ with
             department_name,
             is_in_qpv,
             macro_density_label,
+            micro_density_label,
             offer_category_id
     ),
 
@@ -67,16 +70,22 @@ with
             department_name,
             is_in_qpv,
             macro_density_label,
+            micro_density_label,
             offer_category_id,
             sum(total_new_category_bookers) as total_category_bookers
         from {{ ref("metrics_beneficiary__first_booking") }}
         where partition_month <= {{ last_month }} and department_name is not null
-        group by department_name, is_in_qpv, macro_density_label, offer_category_id
+        group by
+            department_name,
+            is_in_qpv,
+            macro_density_label,
+            micro_density_label,
+            offer_category_id
     ),
 
     {#
         External reporting publishes the municipalities by category, masked
-        under the rule: the total of an urban / rural area of the department
+        under the rule: the total of a density area of the department
         (density is a property of the municipality) is known when none of its
         municipalities is masked.
     #}
@@ -84,6 +93,7 @@ with
         select
             department_name,
             macro_density_label,
+            micro_density_label,
             offer_category_id,
             logical_and(
                 coalesce(total_category_bookers not {{ is_low }}, true)
@@ -93,6 +103,7 @@ with
                 select
                     department_name,
                     macro_density_label,
+                    micro_density_label,
                     municipality_code,
                     offer_category_id,
                     sum(total_new_category_bookers) as total_category_bookers
@@ -104,10 +115,12 @@ with
                 group by
                     department_name,
                     macro_density_label,
+                    micro_density_label,
                     municipality_code,
                     offer_category_id
             )
-        group by department_name, macro_density_label, offer_category_id
+        group by
+            department_name, macro_density_label, micro_density_label, offer_category_id
     ),
 
     cells as (
@@ -115,13 +128,18 @@ with
             keys.department_name,
             keys.is_in_qpv,
             keys.macro_density_label,
+            keys.micro_density_label,
             keys.offer_category_id,
             coalesce(cb.total_category_bookers, 0) as cell_bookers,
             coalesce(ka.is_area_known, true) as is_area_known
         from
             (
                 select distinct
-                    department_name, is_in_qpv, macro_density_label, offer_category_id
+                    department_name,
+                    is_in_qpv,
+                    macro_density_label,
+                    micro_density_label,
+                    offer_category_id
                 from bookings
             ) as keys
         left join
@@ -129,11 +147,13 @@ with
             on keys.department_name = cb.department_name
             and keys.is_in_qpv = cb.is_in_qpv
             and keys.macro_density_label = cb.macro_density_label
+            and keys.micro_density_label = cb.micro_density_label
             and keys.offer_category_id = cb.offer_category_id
         left join
             known_areas as ka
             on keys.department_name = ka.department_name
             and keys.macro_density_label = ka.macro_density_label
+            and keys.micro_density_label = ka.micro_density_label
             and keys.offer_category_id = ka.offer_category_id
     ),
 
@@ -142,7 +162,11 @@ with
             *,
             is_area_known
             and logical_or(cell_bookers {{ is_low }}) over (
-                partition by department_name, macro_density_label, offer_category_id
+                partition by
+                    department_name,
+                    macro_density_label,
+                    micro_density_label,
+                    offer_category_id
             ) as is_pair_merged,
             not is_area_known and cell_bookers {{ is_low }} as is_low_count
         from cells
@@ -154,6 +178,7 @@ with
             bookings.region_name,
             bookings.department_name,
             bookings.macro_density_label,
+            bookings.micro_density_label,
             bookings.offer_category_id,
             b.is_low_count,
             if(b.is_pair_merged, null, bookings.is_in_qpv) as is_in_qpv,
@@ -165,12 +190,14 @@ with
             on bookings.department_name = b.department_name
             and bookings.is_in_qpv = b.is_in_qpv
             and bookings.macro_density_label = b.macro_density_label
+            and bookings.micro_density_label = b.micro_density_label
             and bookings.offer_category_id = b.offer_category_id
         group by
             bookings.partition_month,
             bookings.region_name,
             bookings.department_name,
             bookings.macro_density_label,
+            bookings.micro_density_label,
             bookings.offer_category_id,
             b.is_low_count,
             if(b.is_pair_merged, null, bookings.is_in_qpv)
@@ -187,6 +214,7 @@ select
     ) as territory_group,
     merged.is_in_qpv,
     merged.macro_density_label,
+    merged.micro_density_label,
     merged.offer_category_id,
     merged.is_low_count,
     if(merged.is_low_count, null, merged.total_used_bookings) as total_used_bookings,

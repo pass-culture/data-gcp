@@ -32,6 +32,9 @@ data_gcp_dbt:
       project: passculture-data-ehp
       threads: 1
       type: bigquery
+    # "stg" exists in both datacenters: the project, location and impersonated SA
+    # are resolved from GCP_PROJECT_ID of the worker (old DC: passculture-data-ehp,
+    # new DC: pc-data-stg).
     stg:
       dataset: tmp_stg
       job_execution_timeout_seconds: 7200
@@ -40,6 +43,7 @@ data_gcp_dbt:
       method: oauth
       priority: interactive
       project: "{{ env_var('GCP_PROJECT_ID', 'passculture-data-ehp') }}"
+      impersonate_service_account: "{{ 'sa-airflow-dags-rcs-stg-dbt@pc-data-stg.iam.gserviceaccount.com' if env_var('GCP_PROJECT_ID', 'passculture-data-ehp').startswith('pc-data-') else '' }}"
       threads: 1
       type: bigquery
     prod:
@@ -61,6 +65,7 @@ data_gcp_dbt:
       method: oauth
       priority: interactive
       project: pc-data-tst
+      impersonate_service_account: sa-airflow-dags-rcs-tst-dbt@pc-data-tst.iam.gserviceaccount.com
       threads: 1
       type: bigquery
     prd:
@@ -71,6 +76,7 @@ data_gcp_dbt:
       method: oauth
       priority: interactive
       project: pc-data-prd
+      impersonate_service_account: sa-airflow-dags-rcs-prd-dbt@pc-data-prd.iam.gserviceaccount.com
       threads: 1
       type: bigquery
 sandbox:

@@ -7,6 +7,9 @@ select
     partner_region_code,
     partner_department_name,
     partner_department_code,
+    partner_is_in_qpv,
+    partner_macro_density_label,
+    partner_micro_density_label,
     partner_type,
     sum(total_active_partners_individual) as total_active_partners_individual,
     sum(total_active_partners_collective) as total_active_partners_collective,
@@ -37,4 +40,7 @@ group by
     partner_region_code,
     partner_department_name,
     partner_department_code,
+    partner_is_in_qpv,
+    partner_macro_density_label,
+    partner_micro_density_label,
     partner_type

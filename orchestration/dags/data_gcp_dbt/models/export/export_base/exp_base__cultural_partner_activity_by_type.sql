@@ -26,11 +26,14 @@ select
     partner_department_code,
     partner_epci_code,
     partner_municipality_code,
+    partner_is_in_qpv,
+    partner_macro_density_label,
+    partner_micro_density_label,
     partner_type,
     {% for column in count_columns %}
         sum({{ column }}) as {{ column }}{% if not loop.last %},{% endif %}
     {% endfor %}
-from {{ ref("metrics_cultural_partner__activity_by_type") }}
+from {{ ref("int_kpi__cultural_partner_activity_by_type") }}
 group by
     partition_month,
     partner_region_name,
@@ -39,4 +42,7 @@ group by
     partner_department_code,
     partner_epci_code,
     partner_municipality_code,
+    partner_is_in_qpv,
+    partner_macro_density_label,
+    partner_micro_density_label,
     partner_type

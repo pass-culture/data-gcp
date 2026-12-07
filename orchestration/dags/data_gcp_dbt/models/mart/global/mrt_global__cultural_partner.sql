@@ -27,6 +27,8 @@ select
     v.venue_qpv_code as partner_qpv_code,
     v.venue_qpv_name as partner_qpv_name,
     v.venue_qpv_municipality as partner_qpv_municipality,
+    v.venue_macro_density_label as partner_macro_density_label,
+    v.venue_density_label as partner_micro_density_label,
     v.venue_type_label as partner_type,
     "venue_type_label" as partner_type_origin,
     agg_partner_cultural_sector.cultural_sector,

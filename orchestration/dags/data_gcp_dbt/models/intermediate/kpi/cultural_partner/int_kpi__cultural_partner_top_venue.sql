@@ -1,3 +1,13 @@
+{{
+    config(
+        **custom_incremental_config(
+            incremental_strategy="insert_overwrite",
+            partition_by={"field": "partition_month", "data_type": "date"},
+            on_schema_change="append_new_columns",
+        )
+    )
+}}
+
 with
     source_bookings as (
         select
@@ -14,6 +24,10 @@ with
             {% if is_incremental() %}
                 and date_trunc(date(booking_used_date), month)
                 = date_trunc(date_sub(date("{{ ds() }}"), interval 1 month), month)
+            {% else %}
+                -- complete months only: incremental runs never revisit the current one
+                and date_trunc(date(booking_used_date), month)
+                < date_trunc(date('{{ ds() }}'), month)
             {% endif %}
     ),
 
@@ -45,6 +59,7 @@ with
             ],
             ranking_metric="total_booking_amount",
             rank_column_name="venue_rank",
+            tie_breaker_field="venue_id",
             top_n=50,
         )
     }}

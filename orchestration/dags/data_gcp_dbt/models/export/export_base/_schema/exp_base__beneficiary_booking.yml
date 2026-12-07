@@ -11,6 +11,7 @@ models:
               - department_name
               - is_in_qpv
               - macro_density_label
+              - micro_density_label
               - offer_category_id
       - dbt_utils.expression_is_true:
           arguments:
@@ -39,6 +40,8 @@ models:
         description: "{{ doc('column__user_macro_density_label') }}"
         data_tests:
           - not_null
+      - name: micro_density_label
+        description: "{{ doc('column__user_density_label') }}"
       - name: offer_category_id
         description: "{{ doc('column__offer_category_id') }}"
         data_tests:

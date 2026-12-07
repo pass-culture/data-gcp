@@ -6,13 +6,9 @@
     create or replace function {{ target_schema }}.humanize_id(id string)
     returns string
     language js
-    options
-        (
-            library
-            = "gs://de-tools-{{ 'dev' if target_name == 'local' else target_name }}/base32-encode/base32.js"
-        )
     as
         """
+{{ base32_js_lib() }}
 // turn int into bytes array
 var byteArray = [];
 var updated_id = id;

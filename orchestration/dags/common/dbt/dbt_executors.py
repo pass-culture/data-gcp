@@ -77,7 +77,7 @@ def get_record_key_salt() -> str:
     salt = access_secret_data(GCP_PROJECT_ID, RECORD_KEY_SALT_SECRET_ID)
     if salt:
         return salt
-    if ENV_SHORT_NAME == "prod":
+    if ENV_SHORT_NAME in ("prod", "prd"):
         raise ValueError(f"Missing secret {RECORD_KEY_SALT_SECRET_ID} in prod")
     logging.warning(f"Secret {RECORD_KEY_SALT_SECRET_ID} not found, using no salt")
     return ""

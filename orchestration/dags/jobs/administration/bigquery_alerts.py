@@ -64,7 +64,7 @@ with DAG(
         queue="k8s-watcher",
         runtime_mode="gitsynced",
         runtime_branch="{{ params.branch }}",
-        runtime_image="py310",
+        runtime_image="py313",
         runtime_image_tag="v1",
         microservice_path=MICROSERVICE_PATH,
         service_account_name=f"sa-airflow-dags-rcs-{ENV_SHORT_NAME}-admin",

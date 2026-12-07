@@ -9,6 +9,7 @@ import json
 from collections import OrderedDict
 
 import mlflow
+import numpy as np
 import pandas as pd
 import tensorflow as tf
 import typer
@@ -25,7 +26,10 @@ from commons.constants import (
 from commons.data_collect_queries import read_from_gcs
 from commons.mlflow_tools import connect_remote_mlflow, get_mlflow_experiment
 from two_towers_model.models.match_model import MatchModel
-from two_towers_model.models.two_towers_model import TwoTowersModel
+from two_towers_model.models.two_towers_model import (
+    TwoTowersModel,
+    get_input_columns,
+)
 from two_towers_model.utils.callbacks import MLFlowLogging
 from two_towers_model.utils.logging import get_git_current_branch
 
@@ -114,6 +118,32 @@ def compute_candidate_sampling_probabilities(data: pd.DataFrame):
             .astype("float32")
         }
     )
+
+
+def load_pretrained_vectors(
+    item_features_config: dict, item_ids: pd.Series
+) -> dict[str, dict[str, np.ndarray]]:
+    """Loads the vectors of each `pretrained_lookup` item feature, keyed by item_id."""
+    pretrained_vectors = {}
+    for name, layer in item_features_config.items():
+        if layer["type"] != "pretrained_lookup":
+            continue
+        vectors_df = read_from_gcs(
+            storage_path=STORAGE_PATH, table_name=layer["source_table"]
+        )
+        vectors_df = vectors_df[vectors_df["item_id"].isin(item_ids)]
+        pretrained_vectors[name] = dict(
+            zip(
+                vectors_df["item_id"],
+                np.stack(vectors_df[layer["vector_column"]].to_numpy()).astype(
+                    "float32"
+                ),
+            )
+        )
+        coverage = len(pretrained_vectors[name]) / item_ids.nunique()
+        logger.info(f"{name}: {coverage:.1%} of training items have a vector")
+        mlflow.log_metric(f"{name}_item_coverage", coverage)
+    return pretrained_vectors
 
 
 def build_tf_datasets(
@@ -320,8 +350,8 @@ def train(
         load_features(config_file_name)
     )
 
-    user_columns = list(user_features_config.keys())
-    item_columns = list(item_features_config.keys())
+    user_columns = get_input_columns(user_features_config)
+    item_columns = get_input_columns(item_features_config)
 
     train_data, validation_data, train_user_data, train_item_data = load_datasets(
         training_table_name,
@@ -347,6 +377,10 @@ def train(
         },
     )
 
+    pretrained_vectors = load_pretrained_vectors(
+        item_features_config, train_item_data["item_id"]
+    )
+
     logger.info("Create Model")
     two_tower_model = TwoTowersModel(
         data=train_data,
@@ -355,6 +389,7 @@ def train(
         user_columns=user_columns,
         item_columns=item_columns,
         embedding_size=embedding_size,
+        pretrained_vectors=pretrained_vectors,
     )
 
     logger.info("Training Model")

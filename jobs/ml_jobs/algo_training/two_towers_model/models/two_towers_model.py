@@ -8,11 +8,24 @@ from loguru import logger
 from two_towers_model.utils.layers import (
     NumericalFeatureProcessor,
     PretainedEmbeddingLayer,
+    PretrainedLookupLayer,
     StringEmbeddingLayer,
     TextEmbeddingLayer,
 )
 
 TEMPERATURE = 0.05
+
+
+def get_input_features(layers_config: dict) -> dict[str, str]:
+    """Maps each feature to the data column it reads, `input_feature` or its own name."""
+    return {
+        name: layer.get("input_feature", name) for name, layer in layers_config.items()
+    }
+
+
+def get_input_columns(layers_config: dict) -> list[str]:
+    """Data columns read by a tower, in config order and without duplicates."""
+    return list(dict.fromkeys(get_input_features(layers_config).values()))
 
 
 class TwoTowersModel(tfrs.models.Model):
@@ -24,8 +37,10 @@ class TwoTowersModel(tfrs.models.Model):
         user_columns: list,
         item_columns: list,
         embedding_size: int,
+        pretrained_vectors: dict[str, dict] | None = None,
     ):
         super().__init__()
+        pretrained_vectors = pretrained_vectors or {}
         self._user_feature_names = user_columns
         self._item_feature_names = item_columns
         self._item_idx = self._item_feature_names.index("item_id")
@@ -35,30 +50,29 @@ class TwoTowersModel(tfrs.models.Model):
         self.user_model = SingleTowerModel(
             data=data,
             input_embedding_layers={
-                name: self.load_embedding_layer(
-                    layer_type=layer["type"],
-                    embedding_size=layer["embedding_size"],
-                )
+                name: self.load_embedding_layer(layer=layer)
                 for name, layer in user_features_config.items()
             },
             embedding_size=embedding_size,
+            input_features=get_input_features(user_features_config),
         )
 
         self.item_model = SingleTowerModel(
             data=data,
             input_embedding_layers={
                 name: self.load_embedding_layer(
-                    layer_type=layer["type"],
-                    embedding_size=layer["embedding_size"],
+                    layer=layer,
                     embedding_initialisation_weights=data[name]
                     .drop_duplicates()
                     .tolist()
                     if layer["type"] == "pretrained"
                     else None,
+                    pretrained_vectors=pretrained_vectors.get(name),
                 )
                 for name, layer in item_features_config.items()
             },
             embedding_size=embedding_size,
+            input_features=get_input_features(item_features_config),
         )
 
     def set_task(self, item_dataset=None):
@@ -85,24 +99,31 @@ class TwoTowersModel(tfrs.models.Model):
 
     @staticmethod
     def load_embedding_layer(
-        layer_type: str,
-        embedding_size: int,
+        layer: dict,
         embedding_initialisation_weights: pd.DataFrame = None,
+        pretrained_vectors: dict | None = None,
     ):
-        embedding_layers = {
-            "string": StringEmbeddingLayer(embedding_size=embedding_size),
-            "int": NumericalFeatureProcessor(output_size=embedding_size),
-            "text": TextEmbeddingLayer(embedding_size=embedding_size),
-            "pretrained": PretainedEmbeddingLayer(
+        layer_type, embedding_size = layer["type"], layer["embedding_size"]
+        if layer_type == "string":
+            return StringEmbeddingLayer(embedding_size=embedding_size)
+        if layer_type == "int":
+            return NumericalFeatureProcessor(output_size=embedding_size)
+        if layer_type == "text":
+            return TextEmbeddingLayer(embedding_size=embedding_size)
+        if layer_type == "pretrained":
+            return PretainedEmbeddingLayer(
                 embedding_size=embedding_size,
                 embedding_initialisation_weights=embedding_initialisation_weights,
-            ),
-        }
-        if layer_type not in embedding_layers:
-            raise ValueError(
-                f"InvalidLayerType: The features config file contains an invalid layer type `{layer_type}`"
             )
-        return embedding_layers[layer_type]
+        if layer_type == "pretrained_lookup":
+            return PretrainedLookupLayer(
+                embedding_size=embedding_size,
+                projection_size=layer["projection_size"],
+                vectors=pretrained_vectors or {},
+            )
+        raise ValueError(
+            f"InvalidLayerType: The features config file contains an invalid layer type `{layer_type}`"
+        )
 
     def compute_loss(self, features, training=False):
         user_features = {name: features[name] for name in self._user_feature_names}
@@ -127,18 +148,23 @@ class SingleTowerModel(tf.keras.models.Model):
         data: pd.DataFrame,
         input_embedding_layers: dict,
         embedding_size: int,
+        input_features: dict[str, str] | None = None,
     ):
         super().__init__()
 
         self.data = data
         self.input_embedding_layers = input_embedding_layers
+        self.input_features = input_features or {
+            name: name for name in input_embedding_layers
+        }
 
         self._embedding_layers = {}
         for layer_name, layer_class in self.input_embedding_layers.items():
+            column = self.input_features[layer_name]
             if isinstance(layer_class, NumericalFeatureProcessor):
-                training_data = self.data[layer_name]
+                training_data = self.data[column]
             else:
-                training_data = self.data[layer_name].unique()
+                training_data = self.data[column].unique()
             self._embedding_layers[layer_name] = layer_class.build_sequential_layer(
                 input_data=training_data
             )
@@ -153,7 +179,7 @@ class SingleTowerModel(tf.keras.models.Model):
 
         feature_embeddings = []
         for feature_name, embedding_layer in self._embedding_layers.items():
-            processed = embedding_layer(features[feature_name])
+            processed = embedding_layer(features[self.input_features[feature_name]])
             logger.debug(f"Processed {feature_name} embedding shape: {processed.shape}")
             feature_embeddings.append(processed)
 

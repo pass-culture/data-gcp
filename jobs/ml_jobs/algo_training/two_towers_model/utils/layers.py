@@ -1,6 +1,7 @@
 import json
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from typing import Optional
 
 import numpy as np
 import tensorflow as tf
@@ -12,9 +13,17 @@ from tensorflow.keras.layers import (
 )
 
 
+def _layer_name(name: Optional[str], suffix: str) -> Optional[str]:
+    """Explicit Keras layer name `<name>_<suffix>`, or None (Keras auto-naming) when no
+    name is given. Explicit names make the exported weights readable (see utils/export.py)."""
+    return f"{name}_{suffix}" if name else None
+
+
 class CustomInputLayer(ABC):
     @abstractmethod
-    def build_sequential_layer(self, input_data: np.ndarray) -> tf.keras.Sequential:
+    def build_sequential_layer(
+        self, input_data: np.ndarray, name: Optional[str] = None
+    ) -> tf.keras.Sequential:
         return NotImplementedError
 
 
@@ -35,7 +44,9 @@ class StringEmbeddingLayer(CustomInputLayer):
 
     embedding_size: int
 
-    def build_sequential_layer(self, input_data: np.ndarray) -> tf.keras.Sequential:
+    def build_sequential_layer(
+        self, input_data: np.ndarray, name: Optional[str] = None
+    ) -> tf.keras.Sequential:
         """
         Creates a sequential layer with string lookup and embedding.
         This method builds a sequential model that first converts string inputs to indices
@@ -44,19 +55,22 @@ class StringEmbeddingLayer(CustomInputLayer):
         Args:
             input_data (np.ndarray): An array containing the vocabulary strings to be used
                                      for the StringLookup layer.
+            name (str, optional): Prefix of the layer names (e.g. `user_tower_user_id`).
         Returns:
             tf.keras.Sequential: A sequential model with StringLookup and Embedding layers.
         """
 
         return tf.keras.Sequential(
             [
-                StringLookup(vocabulary=input_data),
+                StringLookup(vocabulary=input_data, name=_layer_name(name, "lookup")),
                 # We add an additional embedding to account for unknown tokens.
                 Embedding(
                     input_dim=len(input_data) + 1,
                     output_dim=self.embedding_size,
+                    name=_layer_name(name, "embedding"),
                 ),
-            ]
+            ],
+            name=name,
         )
 
 
@@ -77,7 +91,9 @@ class NumericalFeatureProcessor(CustomInputLayer):
 
     output_size: int  # Number of units in the Dense layer
 
-    def build_sequential_layer(self, input_data: np.ndarray) -> tf.keras.Sequential:
+    def build_sequential_layer(
+        self, input_data: np.ndarray, name: Optional[str] = None
+    ) -> tf.keras.Sequential:
         """
         Builds a sequential layer with normalization and dense layers.
         This method creates a sequential model that applies normalization using
@@ -98,11 +114,20 @@ class NumericalFeatureProcessor(CustomInputLayer):
 
         # Create and adapt the normalization layer to the data
         normalization = tf.keras.layers.Normalization(
-            input_shape=(1,), mean=mean, variance=variance
+            input_shape=(1,),
+            mean=mean,
+            variance=variance,
+            name=_layer_name(name, "normalization"),
         )
 
         return tf.keras.Sequential(
-            [normalization, tf.keras.layers.Dense(self.output_size)]
+            [
+                normalization,
+                tf.keras.layers.Dense(
+                    self.output_size, name=_layer_name(name, "dense")
+                ),
+            ],
+            name=name,
         )
 
 
@@ -122,7 +147,9 @@ class TextEmbeddingLayer(CustomInputLayer):
     embedding_size: int
     max_tokens: int = 10000
 
-    def build_sequential_layer(self, input_data: np.ndarray) -> tf.keras.Sequential:
+    def build_sequential_layer(
+        self, input_data: np.ndarray, name: Optional[str] = None
+    ) -> tf.keras.Sequential:
         """
         Builds a sequential layer for text processing.
         This method creates a TensorFlow Sequential model that processes text data through
@@ -141,6 +168,7 @@ class TextEmbeddingLayer(CustomInputLayer):
         text_vectorization_layer = TextVectorization(
             max_tokens=self.max_tokens,
             output_mode="int",
+            name=_layer_name(name, "text_vectorization"),
         )
         text_vectorization_layer.adapt(text_dataset.batch(64))
         return tf.keras.Sequential(
@@ -149,9 +177,13 @@ class TextEmbeddingLayer(CustomInputLayer):
                 Embedding(
                     input_dim=self.max_tokens,
                     output_dim=self.embedding_size,
+                    name=_layer_name(name, "embedding"),
                 ),
-                tf.keras.layers.GlobalAveragePooling1D(),
-            ]
+                tf.keras.layers.GlobalAveragePooling1D(
+                    name=_layer_name(name, "pooling")
+                ),
+            ],
+            name=name,
         )
 
 
@@ -200,7 +232,9 @@ class PretainedEmbeddingLayer(CustomInputLayer):
         emb_matrix = np.matrix(float_emb)
         return emb_matrix
 
-    def build_sequential_layer(self, input_data: np.ndarray):
+    def build_sequential_layer(
+        self, input_data: np.ndarray, name: Optional[str] = None
+    ):
         """
         Builds a sequential layer with pretrained embeddings for text processing.
         This method creates a sequential layer that first performs string lookup using the provided vocabulary
@@ -225,14 +259,15 @@ class PretainedEmbeddingLayer(CustomInputLayer):
             output_dim=self.embedding_size,
             weights=[pretrained_emb],
             trainable=False,
-            name="embedding",
+            name=_layer_name(name, "embedding") or "embedding",
         )
         logger.info("Building sequential...")
         pretained_layer = tf.keras.Sequential(
             [
-                StringLookup(vocabulary=input_data),
+                StringLookup(vocabulary=input_data, name=_layer_name(name, "lookup")),
                 embedding,
-            ]
+            ],
+            name=name,
         )
         logger.info("Return pretrained_layer")
         return pretained_layer

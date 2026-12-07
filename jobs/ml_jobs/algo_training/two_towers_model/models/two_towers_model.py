@@ -42,6 +42,7 @@ class TwoTowersModel(tfrs.models.Model):
                 for name, layer in user_features_config.items()
             },
             embedding_size=embedding_size,
+            name="user_tower",
         )
 
         self.item_model = SingleTowerModel(
@@ -59,6 +60,7 @@ class TwoTowersModel(tfrs.models.Model):
                 for name, layer in item_features_config.items()
             },
             embedding_size=embedding_size,
+            name="item_tower",
         )
 
     def set_task(self, item_dataset=None):
@@ -127,24 +129,31 @@ class SingleTowerModel(tf.keras.models.Model):
         data: pd.DataFrame,
         input_embedding_layers: dict,
         embedding_size: int,
+        name: str = None,
     ):
-        super().__init__()
+        super().__init__(name=name)
 
         self.data = data
         self.input_embedding_layers = input_embedding_layers
 
+        def layer_name(suffix: str):
+            # Explicit names make the exported weights readable (utils/export.py)
+            return f"{name}_{suffix}" if name else None
+
         self._embedding_layers = {}
-        for layer_name, layer_class in self.input_embedding_layers.items():
+        for layer_name_, layer_class in self.input_embedding_layers.items():
             if isinstance(layer_class, NumericalFeatureProcessor):
-                training_data = self.data[layer_name]
+                training_data = self.data[layer_name_]
             else:
-                training_data = self.data[layer_name].unique()
-            self._embedding_layers[layer_name] = layer_class.build_sequential_layer(
-                input_data=training_data
+                training_data = self.data[layer_name_].unique()
+            self._embedding_layers[layer_name_] = layer_class.build_sequential_layer(
+                input_data=training_data, name=layer_name(layer_name_)
             )
 
-        self._dense1 = tf.keras.layers.Dense(embedding_size * 2, activation="relu")
-        self._dense2 = tf.keras.layers.Dense(embedding_size)
+        self._dense1 = tf.keras.layers.Dense(
+            embedding_size * 2, activation="relu", name=layer_name("dense_1")
+        )
+        self._dense2 = tf.keras.layers.Dense(embedding_size, name=layer_name("dense_2"))
 
         self._norm = tf.keras.layers.UnitNormalization(axis=-1, name="l2_normalize")
 

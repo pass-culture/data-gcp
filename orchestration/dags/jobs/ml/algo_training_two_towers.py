@@ -15,6 +15,7 @@ from common.callback import on_failure_vm_callback
 from common.config import (
     BIGQUERY_ML_PREPROCESSING_DATASET,
     BIGQUERY_ML_RECOMMENDATION_DATASET,
+    BIGQUERY_ML_SEMANTIC_EMBEDDING_DATASET,
     BIGQUERY_TMP_DATASET,
     DAG_FOLDER,
     DAG_TAGS,
@@ -281,6 +282,24 @@ with (
                     },
                     "compression": None,
                     "destinationUris": f"{dag_config['STORAGE_PATH']}/bookings/data-*.parquet",
+                    "destinationFormat": "PARQUET",
+                }
+            },
+            dag=dag,
+        )
+
+        import_tasks["item_semantic_embedding"] = BigQueryInsertJobOperator(
+            project_id=GCP_PROJECT_ID,
+            task_id="import_item_semantic_embedding_to_bucket",
+            configuration={
+                "extract": {
+                    "sourceTable": {
+                        "projectId": GCP_PROJECT_ID,
+                        "datasetId": BIGQUERY_ML_SEMANTIC_EMBEDDING_DATASET,
+                        "tableId": "all_items_metadata_128",
+                    },
+                    "compression": None,
+                    "destinationUris": f"{dag_config['STORAGE_PATH']}/item_semantic_embedding/data-*.parquet",
                     "destinationFormat": "PARQUET",
                 }
             },

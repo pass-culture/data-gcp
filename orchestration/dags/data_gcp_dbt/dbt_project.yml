@@ -169,7 +169,7 @@ data_tests:
       collective:
         +tags: "weekly"
     export:
-      +severity: "{{ 'error' if target.name in ['prod', 'stg'] else 'warn' }}"
+      +severity: "{{ 'error' if target.name in ['prod', 'stg', 'prd'] else 'warn' }}"
 vars:
   disable_dbt_artifacts_autoupload: true
   ENV_SHORT_NAME: dev

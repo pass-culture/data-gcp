@@ -47,7 +47,10 @@ def _default_airflow_uri() -> str:
 AIRFLOW_URI = os.environ.get("AIRFLOW_URI", _default_airflow_uri())
 
 GCS_AIRFLOW_BUCKET = os.environ.get(
-    "GCS_BUCKET", f"airflow-data-bucket-{ENV_SHORT_NAME}"
+    "GCS_BUCKET",
+    f"airflow-data-bucket-eu-{ENV_SHORT_NAME}"
+    if GCP_PROJECT_ID.startswith("pc-data-")
+    else f"airflow-data-bucket-{ENV_SHORT_NAME}",
 )
 
 
@@ -93,6 +96,17 @@ ETL_IMPERSONATION_SA = (
     os.environ.get("ETL_IMPERSONATION_SA") or _default_etl_impersonation_sa()
 )
 
+
+def _default_dbt_impersonation_sa() -> str | None:
+    if GCP_PROJECT_ID.startswith("pc-data-"):
+        return f"sa-airflow-dags-rcs-{ENV_SHORT_NAME}-dbt@{GCP_PROJECT_ID}.iam.gserviceaccount.com"
+    return None
+
+
+DBT_IMPERSONATION_SA = (
+    os.environ.get("DBT_IMPERSONATION_SA") or _default_dbt_impersonation_sa()
+)
+
 DEPLOYMENT_TAG = os.environ.get(
     "DEPLOYMENT_TAG", os.environ.get("LOCAL_TAG", "airflow-local")
 )
@@ -104,7 +118,7 @@ MLFLOW_BUCKET_NAME = os.environ.get("MLFLOW_BUCKET_NAME", "mlflow-bucket-ehp")
 ML_BUCKET_TEMP = os.environ.get(
     "ML_BUCKET_TEMP", f"data-bucket-ml-temp-{ENV_SHORT_NAME}"
 )
-if ENV_SHORT_NAME != "prod":
+if ENV_SHORT_NAME not in ("prod", "prd"):
     MLFLOW_URL = "https://mlflow.staging.passculture.team/"
 else:
     MLFLOW_URL = "https://mlflow.passculture.team/"
@@ -167,7 +181,10 @@ DE_BIGQUERY_DATA_IMPORT_BUCKET_NAME = os.environ.get(
     else f"de-bigquery-data-import-{ENV_SHORT_NAME}",
 )
 DE_BIGQUERY_DATA_EXPORT_BUCKET_NAME = os.environ.get(
-    "DE_BIGQUERY_DATA_EXPORT_BUCKET_NAME", f"de-bigquery-data-export-{ENV_SHORT_NAME}"
+    "DE_BIGQUERY_DATA_EXPORT_BUCKET_NAME",
+    f"de-bigquery-data-export-eu-{ENV_SHORT_NAME}"
+    if GCP_PROJECT_ID.startswith("pc-data-")
+    else f"de-bigquery-data-export-{ENV_SHORT_NAME}",
 )
 DS_DATA_ARCHIVE_BUCKET_NAME = os.environ.get(
     "DS_DATA_ARCHIVE_BUCKET_NAME", f"ds-data-archive-{ENV_SHORT_NAME}"
@@ -178,7 +195,7 @@ DE_BIGQUERY_TMP_BACKUP_BUCKET_NAME = os.environ.get(
 )
 
 
-if ENV_SHORT_NAME == "prod":
+if ENV_SHORT_NAME in ("prod", "prd"):
     ELEMENTARY_REPORT_URL = (
         "https://dataquality.prd.data.passculture.team/#/report/dashboard"
     )

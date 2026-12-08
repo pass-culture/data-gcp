@@ -233,6 +233,14 @@ jobs:
           # Root-level modules under dags/jobs/ (e.g. crons.py) are shared helpers
           gsutil -m cp dags/jobs/*.py "gs://${bucket}/dags/jobs/"
 
+          # dbt DAGs (dbt_run_dag, dbt_manual_command) need the dbt project and
+          # its compiled manifest/packages to build their tasks and run dbt.
+          echo "Deploying dbt project to EU bucket..."
+          gsutil -m rsync -d -r dags/data_gcp_dbt "gs://${bucket}/dags/data_gcp_dbt"
+          gsutil -m rsync -d -r dags/data_gcp_dbt/target/dbt_packages "gs://${bucket}/data/target/dbt_packages"
+          gsutil cp dags/data_gcp_dbt/target/manifest.json "gs://${bucket}/data/target/manifest.json"
+          gsutil cp dags/data_gcp_dbt/target/catalog.json "gs://${bucket}/data/target/catalog.json"
+
           echo "Resolving migrated DAG files..."
           migrated_paths="$(uv run --frozen --no-build python ../.github/workflows/scripts/migrated_dags.py --jobs-dir dags/jobs)"
 

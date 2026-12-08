@@ -118,3 +118,30 @@ dags_in_paris:
   metabase_transition:
     source_dataset: int_metabase
     tables_to_copy: [migration_log] # append-only migration log
+  dbt_manual_command:
+    source_dataset: analytics
+    file: dags/jobs/dbt/dbt_manual.py # file name differs from the DAG id -> deploy it explicitly
+    tables_to_copy: [] # manual dbt wrapper, outputs rebuilt by dbt -> no tables to copy
+  dbt_run_dag:
+    source_dataset: raw_applicative
+    tables_to_copy: [applicative_database_allocine_movie, applicative_database_booking, applicative_database_collective_booking, applicative_database_collective_offer, applicative_database_deposit, applicative_database_event_series, applicative_database_event_series_offer_link, applicative_database_offer, applicative_database_offerer, applicative_database_stock, applicative_database_titelive_products, applicative_database_venue] # dbt snapshots (SCD2 change history) -> irreplaceable, copy
+    # Other irreplaceable dbt outputs (table names = orchestrated dbt aliases). Incremental
+    # models rebuildable with --full-refresh from already-copied sources are not listed.
+    additional_datasets:
+      snapshot: [bookable_offer, bookable_collective_offer] # dbt snapshots (SCD2 history)
+      int_pcapi: [adage_log, backoffice_log, bonus_log, collective_log, feature_log, native_log, native_user_feedback] # built from raw.stdout logs, which expire
+      int_pcreco: [past_offer_context_sink, displayed_offer_event, displayed_offer_conversion, reco_module_conversion, reco_offer_conversion] # past_offer_context_sink built from expiring stderr logs; the others rebuild only 60 days on --full-refresh
+      int_gcp: [bigquery_cost] # INFORMATION_SCHEMA.JOBS keeps 180 days only
+      external_reporting: [beneficiary, beneficiary_booking, booking, collective_partner_booking, coverage, cultural_partner, deposit_usage, diversity, eac_coverage, eac_credit_usage, eac_cultural_partner, eac_domain, eac_format, eac_institution, eac_offer_booking, finance, top_ac, top_format, top_labeled_venue, top_offer, top_offer_category, top_offer_label, top_venue] # monthly values frozen from the 15th
+      ml_semantic_embedding: [all_items_metadata, all_items_offer_names, books_metadata, movies_metadata] # merge of daily embedding batches, --full-refresh forbidden
+      int_history: [bookable_offer, bookable_collective_offer, bookable_venue] # daily partition computed at run date (bookable_offer: no full-refresh branch, collective: 3 months only, venue: rebuilt from current offer/venue state)
+      int_applicative: [user_information_history] # --full-refresh limited to full_refresh_lookback (1 year)
+      int_metric: [discovery_daily_consultation] # --full-refresh limited to full_refresh_lookback (1 year)
+      int_firebase: [native_consultation, institutional_event_flattened, pro_experiment, native_daily_user_home_module] # --full-refresh limited to 1 year / 24 months / 6 months; native_daily_user_home_module only computes the run date
+      analytics: [bookable_partner_history, native_consultation, native_daily_offer_consultation, native_daily_home_module_conversion, native_daily_home_recommendation_offer, firebase_aggregated_daily_campaign_events, pro_log] # --full-refresh limited (3 months / 1 year / 60 days / 48 months) or one partition per run; pro_log is built from expiring raw.stdout logs
+      backend: [favorites_not_booked, marketing_pro_email_churned_40_days_ago, marketing_pro_email_last_booking_40_days_ago, marketing_pro_live_show_email_churned_40_days_ago, marketing_pro_live_show_email_last_booking_40_days_ago, stats_display_top_3_most_consulted_offers_last_30_days] # one partition per run, no full-refresh branch
+  dbt_artifacts:
+    source_dataset: dbt_artifacts
+    # Elementary history (append-only, read for reports over days_back and for the
+    # airflow-invocation dedup in common/hooks/monitoring.py)
+    tables_to_copy: [dbt_invocations, dbt_run_results, model_run_results, snapshot_run_results, elementary_test_results, test_result_rows, data_monitoring_metrics, schema_columns_snapshot, anomaly_threshold_sensitivity]

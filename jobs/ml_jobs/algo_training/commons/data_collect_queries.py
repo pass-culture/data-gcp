@@ -1,6 +1,8 @@
 import json
 import subprocess
-from multiprocessing import Pool, cpu_count
+from functools import partial
+from multiprocessing import cpu_count
+from multiprocessing.pool import ThreadPool
 
 import pandas as pd
 from loguru import logger
@@ -36,27 +38,36 @@ def get_data_from_bigquery(
     return data
 
 
-def read_parquet(file):
+def read_parquet(file, columns=None):
     logger.info(f"Read.. {file}")
-    return pd.read_parquet(file)
+    return pd.read_parquet(file, columns=columns)
 
 
-def read_from_gcs(storage_path, table_name, parallel=True, max_process=cpu_count() - 1):
+def list_parquet_files(storage_path, table_name):
+    """Parquet files of a table exported to storage (`<storage_path>/<table_name>/`)."""
     bucket_name = f"{storage_path}/{table_name}/*.parquet"
     result = subprocess.run(["gsutil", "ls", bucket_name], stdout=subprocess.PIPE)
-    files = [file.strip().decode("utf-8") for file in result.stdout.splitlines()]
+    return [file.strip().decode("utf-8") for file in result.stdout.splitlines()]
+
+
+def read_from_gcs(
+    storage_path,
+    table_name,
+    parallel=True,
+    max_process=cpu_count() - 1,
+    columns=None,
+):
+    """Reads every parquet file of a table, shuffled. `columns`: only these columns.
+
+    Files are read in parallel threads, not processes: a process would copy its whole
+    DataFrame back to the parent (pickling), doubling the memory while reading.
+    """
+    files = list_parquet_files(storage_path, table_name)
 
     if parallel and len(files) > max_process // 2:
-        logger.info(f"Will load {len(files)} with {max_process} processes...")
-        with Pool(processes=max_process) as pool:
-            return (
-                pd.concat(pool.map(read_parquet, files), ignore_index=True)
-                .sample(frac=1)
-                .reset_index(drop=True)
-            )
+        logger.info(f"Will load {len(files)} with {max_process} threads...")
+        with ThreadPool(processes=max_process) as pool:
+            frames = pool.map(partial(read_parquet, columns=columns), files)
     else:
-        return (
-            pd.concat([pd.read_parquet(file) for file in files], ignore_index=True)
-            .sample(frac=1)
-            .reset_index(drop=True)
-        )
+        frames = [pd.read_parquet(file, columns=columns) for file in files]
+    return pd.concat(frames, ignore_index=True).sample(frac=1).reset_index(drop=True)

@@ -1,12 +1,15 @@
 import json
-from multiprocessing import cpu_count
+from multiprocessing.pool import ThreadPool
 
+import fsspec
 import numpy as np
 import pandas as pd
+import pyarrow.parquet as pq
 import typer
+from loguru import logger
 
 from commons.constants import CONFIGS_PATH, MODEL_DIR, STORAGE_PATH
-from commons.data_collect_queries import read_from_gcs
+from commons.data_collect_queries import list_parquet_files, read_parquet
 
 
 def get_features_by_type(feature_layers: dict, layer_types: list):
@@ -28,6 +31,26 @@ def fill_missing_vectors(column: pd.Series, size: int) -> pd.Series:
         if vector is None or len(vector) == 0
         else np.asarray(vector, dtype=np.float32)
     )
+
+
+def parquet_columns(file: str) -> list:
+    """Column names of a parquet file (local or gs://), from its schema only."""
+    with fsspec.open(file, "rb") as handle:
+        return pq.ParquetFile(handle).schema_arrow.names
+
+
+def needed_columns(feature_layers: list, available: list) -> list:
+    """Columns to read: the features of the given towers, plus user_id and event_date
+    when present (evaluation, most recent features), in the file's order.
+
+    >>> needed_columns([{"price": {"type": "int"}}], ["item_id", "price", "user_id", "x"])
+    ['price', 'user_id']
+    """
+    wanted = {col for layers in feature_layers for col in layers} | {
+        "user_id",
+        "event_date",
+    }
+    return [col for col in available if col in wanted]
 
 
 def clean_features(raw_data: pd.DataFrame, feature_layers: list) -> pd.DataFrame:
@@ -94,6 +117,10 @@ def preprocess(
         ...,
         help="Name of the cleaned dataframe",
     ),
+    max_workers: int = typer.Option(
+        4,
+        help="Files preprocessed at the same time (memory: about this many files)",
+    ),
     tower: str = typer.Option(
         "both",
         help="Features to keep: both towers (training data), or only the user or item "
@@ -108,12 +135,6 @@ def preprocess(
         - Fill missing vector features (precomputed embeddings) with zeros
         - Keep event_date when present (features at the date of each event)
     """
-    raw_data = read_from_gcs(
-        storage_path=STORAGE_PATH,
-        table_name=input_dataframe_file_name,
-        max_process=max(cpu_count() // 2, 1),
-    )
-
     with open(
         f"{MODEL_DIR}/{CONFIGS_PATH}/{config_file_name}.json",
         mode="r",
@@ -126,9 +147,21 @@ def preprocess(
         "user": ["user_embedding_layers"],
         "item": ["item_embedding_layers"],
     }[tower]
-    clean_features(raw_data, [features[name] for name in towers]).to_parquet(
-        f"{STORAGE_PATH}/{output_dataframe_file_name}/data.parquet"
-    )
+    feature_layers = [features[name] for name in towers]
+
+    # File by file: memory bounded by a few exported files, not the whole table.
+    files = list_parquet_files(STORAGE_PATH, input_dataframe_file_name)
+    columns = needed_columns(feature_layers, parquet_columns(files[0])) if files else []
+    logger.info(f"Preprocessing {len(files)} files, columns {columns}")
+
+    def preprocess_file(index_and_file):
+        index, file = index_and_file
+        clean_features(read_parquet(file, columns=columns), feature_layers).to_parquet(
+            f"{STORAGE_PATH}/{output_dataframe_file_name}/data-{index:05d}.parquet"
+        )
+
+    with ThreadPool(processes=max(1, min(max_workers, len(files)))) as pool:
+        pool.map(preprocess_file, enumerate(files))
 
 
 if __name__ == "__main__":

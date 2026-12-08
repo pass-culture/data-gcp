@@ -49,16 +49,21 @@ def load_data_for_evaluation(
     list_columns_to_keep = ["user_id", "item_id"]
 
     logger.info("Load train")
-    train_data = read_from_gcs(storage_path, train_dataset_name, parallel=False)[
-        list_columns_to_keep
-    ].drop_duplicates()
+    train_data = read_from_gcs(
+        storage_path, train_dataset_name, parallel=False, columns=list_columns_to_keep
+    ).drop_duplicates()
     logger.info(
         f"Number of unique (user, item) interactions in train data: {train_data.shape[0]}"
     )
 
     logger.info("Load test data")
     test_data = (
-        read_from_gcs(storage_path, test_dataset_name, parallel=False)
+        read_from_gcs(
+            storage_path,
+            test_dataset_name,
+            parallel=False,
+            columns=list_columns_to_keep,
+        )
         .astype({"user_id": str, "item_id": str})[list_columns_to_keep]
         .drop_duplicates()
     )

@@ -27,7 +27,7 @@ Each tower is also saved as a standalone SavedModel (`export_tower`, MLflow `use
 import json
 import os
 import re
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import tensorflow as tf
@@ -153,12 +153,14 @@ def input_layout(features_config: Dict[str, Dict]) -> List[Dict]:
 # ----------------------------------------------------------------------------------------
 
 
-def _layer_kinds(sequential: tf.keras.Sequential) -> Dict[str, tf.keras.layers.Layer]:
+def _layer_kinds(sequential: tf.keras.Sequential) -> Dict[str, Any]:
     """The encoder's layers by role (lookup, text, embedding, pooling, log, normalization,
-    dense), found by class so the manifest follows the code, not the layer names."""
+    dense...), found by class so the manifest follows the code, not the layer names.
+    Every role holds one layer, except "l2": the list of L2 normalisations, in order."""
     from two_towers_model.utils.layers import IdDropout, ShiftedLog, SliceFirst
 
-    roles = {}
+    roles: Dict[str, Any] = {}
+    l2_layers: List[tf.keras.layers.Layer] = []
     for layer in sequential.layers:
         if isinstance(layer, tf.keras.layers.StringLookup):
             roles["lookup"] = layer
@@ -175,7 +177,7 @@ def _layer_kinds(sequential: tf.keras.Sequential) -> Dict[str, tf.keras.layers.L
         elif isinstance(layer, SliceFirst):
             roles["slice"] = layer
         elif isinstance(layer, tf.keras.layers.UnitNormalization):
-            roles.setdefault("l2", []).append(layer)
+            l2_layers.append(layer)
         elif isinstance(layer, tf.keras.layers.LayerNormalization):
             roles["layernorm"] = layer
         elif isinstance(layer, tf.keras.layers.Normalization):
@@ -184,6 +186,8 @@ def _layer_kinds(sequential: tf.keras.Sequential) -> Dict[str, tf.keras.layers.L
             roles["dense"] = layer
         else:
             roles.setdefault("unknown", layer)
+    if l2_layers:
+        roles["l2"] = l2_layers
     return roles
 
 

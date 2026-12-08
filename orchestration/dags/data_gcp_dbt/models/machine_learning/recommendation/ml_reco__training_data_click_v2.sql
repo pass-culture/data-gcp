@@ -8,8 +8,10 @@
 
 -- Two-tower training clicks with user and item features valued at the date of
 -- each click (computed only from data before it), instead of the training day.
--- Same clicks as ml_reco__training_data_click; its item content features
--- (category, names, rayons, author, performer) are kept, being stable.
+-- Clicks of ml_reco__two_tower_click_event over two_tower_click_history_months
+-- (default 25; ml_reco__training_data_click, v1, keeps 6); item content
+-- features (category, names, rayons, author, performer) from
+-- ml_reco__training_data_item_feature, being stable.
 -- Item semantic embeddings (embedding-gemma-300m, offer names and metadata) are
 -- cut to their first 128 dimensions (Matryoshka); the training job keeps the
 -- same 128, L2-normalises them and projects them. Empty when an item has none.
@@ -26,10 +28,16 @@ select
     {{ two_tower_v2_user_columns("user_at_date") }},
     {{
         two_tower_v2_item_columns(
-            "item_at_date", "clicks", "offer_names_embedding", "metadata_embedding"
+            "item_at_date",
+            "item_content",
+            "offer_names_embedding",
+            "metadata_embedding",
         )
     }}
-from {{ ref("ml_reco__training_data_click") }} as clicks
+from {{ ref("ml_reco__two_tower_click_event") }} as clicks
+inner join
+    {{ ref("ml_reco__training_data_item_feature") }} as item_content
+    on clicks.item_id = item_content.item_id
 inner join
     {{ ref("ml_reco__training_data_user_feature_at_date") }} as user_at_date
     on clicks.user_id = user_at_date.user_id
@@ -45,3 +53,4 @@ left join
 left join
     {{ ref("ml_semantic_embedding__all_items_metadata") }} as metadata_embedding
     on clicks.item_id = metadata_embedding.item_id
+where clicks.event_date >= {{ two_tower_click_window_start() }}

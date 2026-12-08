@@ -1,0 +1,30 @@
+version: 2
+
+models:
+  - name: ml_reco__two_tower_click_event
+    description: >
+      Clicks (Firebase ConsultOffer) of the two-tower v2 pipeline, one row per user, item and
+      click time slot, over two_tower_click_history_months (default 25: two years of training
+      before the evaluation cutoff, plus the test month). Same clicks as
+      ml_reco__training_data_click (6 months, v1), without its filter on current user features.
+      Incremental: each run rewrites the last 3 days; readers keep the window with
+      event_date >= two_tower_click_window_start().
+    columns:
+      - name: event_date
+        description: Date of the click.
+        data_tests:
+          - not_null
+      - name: user_id
+        description: Identifier of the user.
+        data_tests:
+          - not_null
+      - name: item_id
+        description: Identifier of the clicked item.
+        data_tests:
+          - not_null
+      - name: event_hour
+        description: Hour of the click.
+      - name: event_day
+        description: Day of week of the click.
+      - name: event_month
+        description: Month of the click.

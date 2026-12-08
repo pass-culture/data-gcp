@@ -13,6 +13,6 @@ where
     user_at_date.event_date = {{ two_tower_eval_cutoff_date() }}
     and user_at_date.user_id in (
         select clicks.user_id
-        from {{ ref("ml_reco__training_data_click") }} as clicks
+        from {{ ref("ml_reco__two_tower_click_event") }} as clicks
         where clicks.event_date >= {{ two_tower_eval_cutoff_date() }}
     )

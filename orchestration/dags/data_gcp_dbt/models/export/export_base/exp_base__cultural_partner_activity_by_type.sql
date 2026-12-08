@@ -10,6 +10,8 @@
     "total_active_partners_individual",
     "total_active_partners_collective",
     "total_active_partners_dual_part",
+    "total_active_partners_individual_only",
+    "total_active_partners_collective_only",
     "total_cumulative_activated_partners_global",
     "total_cumulative_activated_partners_individual",
     "total_cumulative_activated_partners_collective",

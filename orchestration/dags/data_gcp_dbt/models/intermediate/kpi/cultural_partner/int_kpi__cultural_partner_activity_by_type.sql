@@ -147,6 +147,24 @@ with
             ) as total_active_partners_dual_part,
             count(
                 distinct case
+                    when
+                        days_since_last_indiv_bookable_date <= 365
+                        and coalesce(
+                            days_since_last_collective_bookable_date > 365, true
+                        )
+                    then venue_id
+                end
+            ) as total_active_partners_individual_only,
+            count(
+                distinct case
+                    when
+                        days_since_last_collective_bookable_date <= 365
+                        and coalesce(days_since_last_indiv_bookable_date > 365, true)
+                    then venue_id
+                end
+            ) as total_active_partners_collective_only,
+            count(
+                distinct case
                     when days_since_last_indiv_bookable_date >= 0 then venue_id
                 end
             ) as total_cumulative_activated_partners_individual,
@@ -220,6 +238,8 @@ select
     total_active_partners_collective,
     total_active_partners_global,
     total_active_partners_dual_part,
+    total_active_partners_individual_only,
+    total_active_partners_collective_only,
     total_cumulative_activated_partners_individual,
     total_cumulative_activated_partners_collective,
     total_cumulative_activated_partners_global,

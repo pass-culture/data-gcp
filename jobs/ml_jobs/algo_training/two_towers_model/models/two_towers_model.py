@@ -38,6 +38,9 @@ class TwoTowersModel(tfrs.models.Model):
                 name: self.load_embedding_layer(
                     layer_type=layer["type"],
                     embedding_size=layer["embedding_size"],
+                    transform=layer.get("transform"),
+                    log1p_shift=layer.get("log1p_shift", 1.0),
+                    log1p_scale=layer.get("log1p_scale", 1.0),
                 )
                 for name, layer in user_features_config.items()
             },
@@ -56,6 +59,9 @@ class TwoTowersModel(tfrs.models.Model):
                     .tolist()
                     if layer["type"] == "pretrained"
                     else None,
+                    transform=layer.get("transform"),
+                    log1p_shift=layer.get("log1p_shift", 1.0),
+                    log1p_scale=layer.get("log1p_scale", 1.0),
                 )
                 for name, layer in item_features_config.items()
             },
@@ -90,10 +96,21 @@ class TwoTowersModel(tfrs.models.Model):
         layer_type: str,
         embedding_size: int,
         embedding_initialisation_weights: pd.DataFrame = None,
+        transform: str = None,
+        log1p_shift: float = 1.0,
+        log1p_scale: float = 1.0,
     ):
+        """transform: optional numeric transform of an "int" feature (see
+        NumericalFeatureProcessor): None or "log1p", t(x) = ln((x + log1p_shift) / log1p_scale),
+        fixed (config keys "log1p_shift", "log1p_scale", default 1 and 1 = log1p)."""
         embedding_layers = {
             "string": StringEmbeddingLayer(embedding_size=embedding_size),
-            "int": NumericalFeatureProcessor(output_size=embedding_size),
+            "int": NumericalFeatureProcessor(
+                output_size=embedding_size,
+                transform=transform,
+                log1p_shift=log1p_shift,
+                log1p_scale=log1p_scale,
+            ),
             "text": TextEmbeddingLayer(embedding_size=embedding_size),
             "pretrained": PretainedEmbeddingLayer(
                 embedding_size=embedding_size,

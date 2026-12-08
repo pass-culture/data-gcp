@@ -74,6 +74,37 @@ class StringEmbeddingLayer(CustomInputLayer):
         )
 
 
+NUMERIC_TRANSFORMS = (None, "log1p")
+
+
+class ShiftedLog(tf.keras.layers.Layer):
+    """y = ln((max(x, 0) + shift) / scale), with fixed shift > 0 and scale > 0 (no weights).
+
+    shift = scale = 1 is log1p. The shift sets where the curve bends: nearly linear below it,
+    logarithmic above. The scale only subtracts ln(scale), a constant that the following
+    standardization removes. Nothing is learned: a learned shift or scale would move the input
+    while its standardization statistics stay frozen.
+    """
+
+    def __init__(self, shift: float = 1.0, scale: float = 1.0, **kwargs):
+        super().__init__(trainable=False, **kwargs)
+        if shift <= 0 or scale <= 0:
+            raise ValueError(
+                "log1p_shift and log1p_scale must be > 0 (ln(0) for zero counts)"
+            )
+        self.shift = float(shift)
+        self.scale = float(scale)
+
+    def call(self, inputs):
+        x = tf.maximum(tf.cast(inputs, self.compute_dtype), 0.0)
+        return tf.math.log((x + self.shift) / self.scale)
+
+    def get_config(self):
+        config = super().get_config()
+        config.pop("trainable", None)
+        return {**config, "shift": self.shift, "scale": self.scale}
+
+
 @dataclass
 class NumericalFeatureProcessor(CustomInputLayer):
     """A custom layer for processing numerical features. This layer normalizes the input data
@@ -90,6 +121,15 @@ class NumericalFeatureProcessor(CustomInputLayer):
     """
 
     output_size: int  # Number of units in the Dense layer
+    # None (raw value) or "log1p": t(x) = ln((max(x, 0) + log1p_shift) / log1p_scale), fixed,
+    # then standardized on the transformed values. Defaults (1, 1) give log1p(x). Config:
+    # {"type": "int", "embedding_size": 1, "transform": "log1p", "log1p_shift": 1, "log1p_scale": 1}
+    transform: Optional[str] = None
+    # Where the curve bends (> 0). 1 suits counters (on run 52603451 it bounds every counter to
+    # |x̂| ≈ 4–5); a large value (≈ the median) suits a bounded value such as the credit.
+    log1p_shift: float = 1.0
+    # Divisor (> 0); only shifts t(x) by −ln(scale), which the standardization removes.
+    log1p_scale: float = 1.0
 
     def build_sequential_layer(
         self, input_data: np.ndarray, name: Optional[str] = None
@@ -108,9 +148,25 @@ class NumericalFeatureProcessor(CustomInputLayer):
             `output_size`.
         """
 
-        # Precompute mean/variance offline
-        mean = np.mean(input_data.astype("float32"))
-        variance = np.var(input_data.astype("float32"))
+        if self.transform not in NUMERIC_TRANSFORMS:
+            raise ValueError(
+                f"Unknown numeric transform {self.transform!r}: use one of {NUMERIC_TRANSFORMS}"
+            )
+        layers = []
+        values = np.asarray(input_data, dtype="float64")
+        if self.transform is not None:
+            log = ShiftedLog(
+                shift=self.log1p_shift,
+                scale=self.log1p_scale,
+                input_shape=(1,),
+                name=_layer_name(name, "log1p"),
+            )
+            layers.append(log)
+            values = np.log((np.clip(values, 0, None) + log.shift) / log.scale)
+
+        # Precompute mean/variance offline (on the transformed values)
+        mean = np.mean(values.astype("float32"))
+        variance = np.var(values.astype("float32"))
 
         # Create and adapt the normalization layer to the data
         normalization = tf.keras.layers.Normalization(
@@ -121,7 +177,8 @@ class NumericalFeatureProcessor(CustomInputLayer):
         )
 
         return tf.keras.Sequential(
-            [
+            layers
+            + [
                 normalization,
                 tf.keras.layers.Dense(
                     self.output_size, name=_layer_name(name, "dense")

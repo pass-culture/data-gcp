@@ -28,7 +28,10 @@ from two_towers_model.models.match_model import MatchModel
 from two_towers_model.models.two_towers_model import TwoTowersModel
 from two_towers_model.utils.callbacks import MLFlowLogging
 from two_towers_model.utils.export import export_tower, export_weights
-from two_towers_model.utils.logging import get_git_current_branch
+from two_towers_model.utils.logging import (
+    get_git_current_branch,
+    get_git_current_commit,
+)
 
 N_EPOCHS = 100
 EPOCH_COUNT_PER_SHUFFLE = 5
@@ -301,14 +304,17 @@ def save_weights(
     user_features_config,
     item_features_config,
     run_id,
+    run_metadata=None,
 ):
-    """Saves every weight of both towers (the MatchModel only keeps the final vectors)."""
+    """Saves every weight of both towers (the MatchModel only keeps the final vectors), and
+    model_manifest.json describing the model and the run (`run_metadata`)."""
     weights_path = f"{TRAIN_DIR}/{ENV_SHORT_NAME}/{run_id}/weights"
     export_weights(
         two_tower_model,
         user_features_config=user_features_config,
         item_features_config=item_features_config,
         output_dir=weights_path,
+        run_metadata=run_metadata,
     )
     mlflow.log_artifacts(weights_path, "weights")
     logger.info(f"Weights, vocabularies and input layout saved at {weights_path}")
@@ -432,7 +438,29 @@ def train(
     if export_weights_to_mlflow:
         logger.info("Save weights")
         save_weights(
-            two_tower_model, user_features_config, item_features_config, run_id
+            two_tower_model,
+            user_features_config,
+            item_features_config,
+            run_id,
+            run_metadata={
+                "training": {
+                    "batch_size": batch_size,
+                    "embedding_size": embedding_size,
+                    "optimizer": "adam",
+                    "learning_rate": LEARNING_RATE,
+                    "epochs": N_EPOCHS,
+                    "epoch_count_per_shuffle": EPOCH_COUNT_PER_SHUFFLE,
+                },
+                "provenance": {
+                    "run_id": run_id,
+                    "env": ENV_SHORT_NAME,
+                    "experiment_name": experiment_name,
+                    "config_file": config_file_name,
+                    "git_branch": get_git_current_branch(),
+                    "git_commit": get_git_current_commit(),
+                    "training_data_uri": f"{STORAGE_PATH}/{training_table_name}",
+                },
+            },
         )
     if export_towers_to_mlflow:
         logger.info("Save towers")

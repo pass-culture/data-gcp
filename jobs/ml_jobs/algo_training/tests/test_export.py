@@ -11,6 +11,7 @@ import tensorflow as tf  # noqa: E402
 
 from two_towers_model.models.two_towers_model import TwoTowersModel  # noqa: E402
 from two_towers_model.utils.export import (  # noqa: E402
+    MANIFEST_SCHEMA_VERSION,
     export_tower,
     export_weights,
     input_layout,
@@ -173,3 +174,132 @@ def test_exported_tower_encodes_unknown_id(model_and_data, tmp_path):
     inter = loaded.signatures["intermediates"](**inputs)
     assert inter["user_id__indices"].numpy().tolist() == [0]  # unknown id -> row 0
     assert inter["output"].shape == (1, 3)
+
+
+def _manifest(model, tmp_path, **kwargs):
+    export_weights(model, USER_CONFIG, ITEM_CONFIG, str(tmp_path), **kwargs)
+    return json.loads((tmp_path / "model_manifest.json").read_text())
+
+
+def test_manifest_describes_blocks_layers_and_weight_keys(model_and_data, tmp_path):
+    model, _ = model_and_data
+    manifest = _manifest(model, tmp_path)
+    weights = np.load(tmp_path / "weights.npz")
+    layout = json.loads((tmp_path / "input_layout.json").read_text())
+
+    assert manifest["schema_version"] == MANIFEST_SCHEMA_VERSION
+    user = manifest["towers"]["user_tower"]
+    assert user["id_feature"] == "user_id"
+    # blocks follow the input layout, with an encoder kind for each type
+    assert [b["feature"] for b in user["blocks"]] == [
+        b["feature"] for b in layout["user_tower"]
+    ]
+    kinds = {
+        b["feature"]: b["encoder"]["kind"]
+        for t in manifest["towers"].values()
+        for b in t["blocks"]
+    }
+    assert kinds == {
+        "user_id": "lookup",
+        "booking_cnt": "numeric_affine",
+        "item_id": "lookup",
+        "item_names": "text_mean",
+    }
+    text = manifest["towers"]["item_tower"]["blocks"][1]["encoder"]
+    assert text["padding_included"] is True
+    # every weight key of the manifest exists in weights.npz
+    for tower in manifest["towers"].values():
+        for block in tower["blocks"]:
+            for key in block["weights"].values():
+                assert key in weights.files
+        for layer in tower["layers"]:
+            assert layer["weights"]["kernel"] in weights.files
+            assert layer["weights"]["bias"] in weights.files
+    # today's network: Dense (ReLU) -> Dense (linear) -> L2
+    assert [(lay["kind"], lay["activation"]) for lay in user["layers"]] == [
+        ("dense", "relu"),
+        ("dense", "linear"),
+    ]
+    assert user["output"] == "l2"
+
+
+def test_manifest_task_and_run_metadata(model_and_data, tmp_path):
+    model, _ = model_and_data
+    model.set_task()
+    meta = {
+        "training": {"batch_size": 2048},
+        "provenance": {
+            "training_data_uri": "gs://bucket/run/recommendation_training_data"
+        },
+    }
+    manifest = _manifest(model, tmp_path, run_metadata=meta)
+    assert manifest["task"]["temperature"] == pytest.approx(0.05)
+    assert manifest["task"]["remove_accidental_hits"] is False
+    assert manifest["training"]["batch_size"] == 2048
+    assert manifest["provenance"]["training_data_uri"].endswith(
+        "recommendation_training_data"
+    )
+
+
+def test_manifest_records_the_log_transform(tmp_path):
+    user_config = OrderedDict(
+        [
+            ("user_id", {"type": "string", "embedding_size": 4}),
+            (
+                "booking_cnt",
+                {
+                    "type": "int",
+                    "embedding_size": 1,
+                    "transform": "log1p",
+                    "log1p_shift": 20,
+                },
+            ),
+        ]
+    )
+    data = pd.DataFrame(
+        {
+            "user_id": ["u1", "u2"],
+            "booking_cnt": [1, 5],
+            "item_id": ["a", "b"],
+            "item_names": ["x", "y"],
+        }
+    )
+    model = TwoTowersModel(
+        data=data,
+        user_features_config=user_config,
+        item_features_config=ITEM_CONFIG,
+        user_columns=list(user_config),
+        item_columns=list(ITEM_CONFIG),
+        embedding_size=3,
+    )
+    model.user_model({c: tf.constant(data[c].values) for c in user_config})
+    model.item_model({c: tf.constant(data[c].values) for c in ITEM_CONFIG})
+    export_weights(model, user_config, ITEM_CONFIG, str(tmp_path))
+    manifest = json.loads((tmp_path / "model_manifest.json").read_text())
+    block = manifest["towers"]["user_tower"]["blocks"][1]
+    assert block["encoder"]["transform"] == "log1p"
+    assert block["encoder"]["log1p_shift"] == 20.0
+    assert block["encoder"]["log1p_scale"] == 1.0
+    # fixed transform: nothing learned, only the normalization and Dense(1) weights
+    assert set(block["weights"]) == {
+        "normalization_mean",
+        "normalization_variance",
+        "slope",
+        "intercept",
+    }
+
+
+def test_manifest_failure_never_breaks_the_export(
+    model_and_data, tmp_path, monkeypatch
+):
+    import two_towers_model.utils.export as export_module
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("manifest bug")
+
+    model, _ = model_and_data
+    monkeypatch.setattr(export_module, "build_manifest", boom)
+    export_weights(model, USER_CONFIG, ITEM_CONFIG, str(tmp_path))
+    assert (tmp_path / "weights.npz").exists()
+    assert (tmp_path / "input_layout.json").exists()
+    assert not (tmp_path / "model_manifest.json").exists()

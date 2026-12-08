@@ -138,7 +138,14 @@ VIDOC_MODELS = {
         "partner_type",
         *[
             f"total_active_partners_{channel}"
-            for channel in ("global", "individual", "collective", "dual_part")
+            for channel in (
+                "global",
+                "individual",
+                "collective",
+                "dual_part",
+                "individual_only",
+                "collective_only",
+            )
         ],
         *CUMULATIVE_ACTIVATED_PARTNERS,
     ],

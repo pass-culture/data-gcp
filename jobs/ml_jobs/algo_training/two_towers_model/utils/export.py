@@ -176,6 +176,8 @@ def _layer_kinds(sequential: tf.keras.Sequential) -> Dict[str, tf.keras.layers.L
             roles["slice"] = layer
         elif isinstance(layer, tf.keras.layers.UnitNormalization):
             roles.setdefault("l2", []).append(layer)
+        elif isinstance(layer, tf.keras.layers.LayerNormalization):
+            roles["layernorm"] = layer
         elif isinstance(layer, tf.keras.layers.Normalization):
             roles["normalization"] = layer
         elif isinstance(layer, tf.keras.layers.Dense):
@@ -216,12 +218,17 @@ def _block_manifest(
             "kind": "vector_projection",
             "input_dim": roles["slice"].size,
             "input_l2": len(roles.get("l2", [])) >= 1,
-            "output_l2": len(roles.get("l2", [])) >= 2,
+            "output_norm": "layernorm"
+            if "layernorm" in roles
+            else ("l2" if len(roles.get("l2", [])) >= 2 else None),
             "units": int(dense.get_config()["units"]) if dense is not None else None,
         }
         if dense is not None:
             out["weights"]["kernel"] = keys.get(dense.kernel.ref())
             out["weights"]["bias"] = keys.get(dense.bias.ref())
+        if "layernorm" in roles:
+            out["weights"]["layernorm_gamma"] = keys.get(roles["layernorm"].gamma.ref())
+            out["weights"]["layernorm_beta"] = keys.get(roles["layernorm"].beta.ref())
     elif "lookup" in roles and embedding is not None:
         out["encoder"] = {
             "kind": "lookup" if embedding.trainable else "pretrained_lookup",

@@ -283,6 +283,9 @@ class TextEmbeddingLayer(CustomInputLayer):
         )
 
 
+VECTOR_OUTPUT_NORMS = ("layernorm", "l2", None)
+
+
 class SliceFirst(tf.keras.layers.Layer):
     """Keeps the first `size` dimensions of a vector (Matryoshka truncation of a
     precomputed embedding). Fixed: no weights, never trained."""
@@ -317,19 +320,48 @@ class VectorEmbeddingLayer(CustomInputLayer):
     """Encoder of a precomputed embedding (e.g. embedding-gemma item vectors).
 
     Keeps the first `input_dim` dimensions (Matryoshka truncation), L2-normalises
-    them, projects them with a Dense layer of `embedding_size` units and
-    L2-normalises the result. A missing vector (zeros) gives the normalised bias.
+    them (their norm changes with the truncation), projects them with a linear Dense
+    layer of `embedding_size` units, then normalises the result (`output_norm`):
+    - "layernorm" (default): centres and scales each row to unit variance, with a
+      learned gain and offset per coordinate; coordinates around 1 like the
+      standardised numeric features, so the block learns at the same pace;
+    - "l2": unit norm (coordinates around 1 / sqrt(embedding_size));
+    - None: no normalisation (the projection is then linear, merged in effect with
+      the tower's first Dense layer).
+    The normalisation is the block's only nonlinearity; no activation, which would
+    zero half of the coordinates before the tower's own ReLU.
     Attributes:
         embedding_size: Output dimension of the projection.
         input_dim: Number of leading dimensions kept from the input vector.
+        output_norm: "layernorm", "l2" or None.
     """
 
     embedding_size: int
     input_dim: int = 128
+    output_norm: Optional[str] = "layernorm"
 
     def build_sequential_layer(
         self, input_data: Optional[np.ndarray] = None, name: Optional[str] = None
     ) -> tf.keras.Sequential:
+        if self.output_norm not in VECTOR_OUTPUT_NORMS:
+            raise ValueError(
+                f"output_norm must be one of {VECTOR_OUTPUT_NORMS}, got {self.output_norm!r}"
+            )
+        output_norm = {
+            "layernorm": [
+                # Small epsilon: the projection of a unit vector has a variance
+                # around 1 / input_dim, which Keras' default 1e-3 would shrink.
+                tf.keras.layers.LayerNormalization(
+                    axis=-1, epsilon=1e-6, name=_layer_name(name, "output_layernorm")
+                )
+            ],
+            "l2": [
+                tf.keras.layers.UnitNormalization(
+                    axis=-1, name=_layer_name(name, "output_l2")
+                )
+            ],
+            None: [],
+        }[self.output_norm]
         return tf.keras.Sequential(
             [
                 SliceFirst(self.input_dim, name=_layer_name(name, "slice")),
@@ -339,9 +371,7 @@ class VectorEmbeddingLayer(CustomInputLayer):
                 tf.keras.layers.Dense(
                     self.embedding_size, name=_layer_name(name, "projection")
                 ),
-                tf.keras.layers.UnitNormalization(
-                    axis=-1, name=_layer_name(name, "output_l2")
-                ),
+                *output_norm,
             ],
             name=name,
         )

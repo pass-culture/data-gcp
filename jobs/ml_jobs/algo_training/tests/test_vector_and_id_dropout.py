@@ -67,14 +67,17 @@ def test_slice_first_keeps_leading_dims_and_rejects_short_vectors():
         SliceFirst(4)(x)
 
 
+def vector_block(output_norm="layernorm", embedding_size=3):
+    return VectorEmbeddingLayer(
+        embedding_size=embedding_size, input_dim=2, output_norm=output_norm
+    ).build_sequential_layer(name="v")
+
+
 def test_vector_block_slices_normalises_and_projects():
-    block = VectorEmbeddingLayer(embedding_size=3, input_dim=2).build_sequential_layer(
-        name="v"
-    )
+    block = vector_block()  # default output: LayerNorm
     x = tf.constant([[3.0, 4.0, 100.0], [6.0, 8.0, -5.0], [0.0, 0.0, 1.0]])
     out = block(x).numpy()
     assert out.shape == (3, 3)
-    np.testing.assert_allclose(np.linalg.norm(out[:2], axis=1), 1.0, rtol=1e-5)
     # same first 2 dims up to scale -> same output: slice then input L2
     np.testing.assert_allclose(out[0], out[1], rtol=1e-5)
     # Dense input is the sliced dimension
@@ -82,6 +85,26 @@ def test_vector_block_slices_normalises_and_projects():
         layer for layer in block.layers if isinstance(layer, tf.keras.layers.Dense)
     ]
     assert dense[0].kernel.shape == (2, 3)
+    assert any(
+        isinstance(layer, tf.keras.layers.LayerNormalization) for layer in block.layers
+    )
+
+
+def test_vector_block_output_norms():
+    x = tf.constant(np.random.default_rng(0).normal(size=(16, 5)), dtype=tf.float32)
+    # LayerNorm: each row centred, unit variance (gain 1, offset 0 at init):
+    # coordinates around 1 whatever the embedding size
+    out = vector_block("layernorm", embedding_size=64)(x).numpy()
+    np.testing.assert_allclose(out.mean(axis=1), 0.0, atol=1e-5)
+    np.testing.assert_allclose(out.std(axis=1), 1.0, rtol=1e-2)
+    # L2: unit norm, coordinates around 1 / sqrt(64)
+    out = vector_block("l2", embedding_size=64)(x).numpy()
+    np.testing.assert_allclose(np.linalg.norm(out, axis=1), 1.0, rtol=1e-5)
+    # None: linear projection only
+    block = vector_block(None)
+    assert [type(layer).__name__ for layer in block.layers][-1] == "Dense"
+    with pytest.raises(ValueError):
+        vector_block("relu")
 
 
 def test_id_dropout_only_in_training():
@@ -119,7 +142,9 @@ def test_tower_with_vector_and_id_dropout_trains_and_is_described():
     vector = blocks["item_vector"]["encoder"]
     assert vector["kind"] == "vector_projection"
     assert vector["input_dim"] == 2
-    assert vector["input_l2"] and vector["output_l2"]
+    assert vector["input_l2"]
+    assert vector["output_norm"] == "layernorm"
+    assert blocks["item_vector"]["weights"]["layernorm_gamma"] is not None
     assert blocks["item_vector"]["weights"]["kernel"] is not None
     assert manifest["task"]["remove_accidental_hits"] is True
 

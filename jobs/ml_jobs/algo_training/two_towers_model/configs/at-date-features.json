@@ -121,12 +121,14 @@
     "item_offer_names_embedding": {
       "type": "vector",
       "embedding_size": 64,
-      "input_dim": 128
+      "input_dim": 128,
+      "output_norm": "layernorm"
     },
     "item_metadata_embedding": {
       "type": "vector",
       "embedding_size": 64,
-      "input_dim": 128
+      "input_dim": 128,
+      "output_norm": "layernorm"
     },
     "min_price": {
       "type": "int",

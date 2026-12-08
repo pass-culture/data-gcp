@@ -94,6 +94,7 @@ class TwoTowersModel(tfrs.models.Model):
                     log1p_scale=layer.get("log1p_scale", 1.0),
                     input_dim=layer.get("input_dim", 128),
                     id_dropout=layer.get("id_dropout", 0.0),
+                    output_norm=layer.get("output_norm", "layernorm"),
                 )
                 for name, layer in user_features_config.items()
             },
@@ -117,6 +118,7 @@ class TwoTowersModel(tfrs.models.Model):
                     log1p_scale=layer.get("log1p_scale", 1.0),
                     input_dim=layer.get("input_dim", 128),
                     id_dropout=layer.get("id_dropout", 0.0),
+                    output_norm=layer.get("output_norm", "layernorm"),
                 )
                 for name, layer in item_features_config.items()
             },
@@ -157,9 +159,12 @@ class TwoTowersModel(tfrs.models.Model):
         log1p_scale: float = 1.0,
         input_dim: int = 128,
         id_dropout: float = 0.0,
+        output_norm: str = "layernorm",
     ):
         """id_dropout: share of a "string" feature's values sent to the unknown index
         during training (IdDropout), e.g. for user_id and item_id.
+        output_norm: normalisation after the projection of a "vector" feature:
+        "layernorm" (default), "l2" or None (see VectorEmbeddingLayer).
         input_dim: leading dimensions kept by a "vector" feature (precomputed
         embedding, see VectorEmbeddingLayer).
         transform: optional numeric transform of an "int" feature (see
@@ -177,7 +182,9 @@ class TwoTowersModel(tfrs.models.Model):
             ),
             "text": TextEmbeddingLayer(embedding_size=embedding_size),
             "vector": VectorEmbeddingLayer(
-                embedding_size=embedding_size, input_dim=input_dim
+                embedding_size=embedding_size,
+                input_dim=input_dim,
+                output_norm=output_norm,
             ),
             "pretrained": PretainedEmbeddingLayer(
                 embedding_size=embedding_size,

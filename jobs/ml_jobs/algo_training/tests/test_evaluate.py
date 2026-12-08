@@ -8,7 +8,11 @@ os.environ["TF_USE_LEGACY_KERAS"] = "1"
 import pandas as pd
 import pytest
 
-from two_towers_model.utils.evaluate import compute_metrics
+from two_towers_model.utils.evaluate import (
+    compute_metrics,
+    compute_segment_metrics,
+    get_item_popularity_segments,
+)
 
 
 @pytest.fixture
@@ -125,3 +129,36 @@ def test_compute_metrics_basic(
 
     assert metrics[f"precision_at_{k}"] == pytest.approx(expected_precision)
     assert metrics[f"recall_at_{k}"] == pytest.approx(expected_recall)
+
+
+def test_get_item_popularity_segments():
+    train_data = pd.DataFrame(
+        {
+            "user_id": [f"user{i}" for i in range(10)],
+            "item_id": ["a"] * 5 + ["b"] * 3 + ["c", "d"],
+        }
+    )
+
+    segments = get_item_popularity_segments(train_data)
+
+    assert segments.to_dict() == {"a": "head", "b": "mid", "c": "tail", "d": "tail"}
+
+
+def test_compute_segment_metrics():
+    test_data = pd.DataFrame(
+        {"user_id": ["user1", "user1", "user2"], "item_id": ["a", "c", "c"]}
+    )
+    df_predictions = pd.DataFrame(
+        {
+            "user_id": ["user1", "user1", "user2", "user2"],
+            "item_id": ["a", "b", "b", "c"],
+            "score": [0.9, 0.8, 0.9, 0.1],
+        }
+    )
+    item_segments = pd.Series({"a": "head", "b": "mid", "c": "tail"})
+
+    metrics = compute_segment_metrics(
+        test_data, df_predictions, item_segments, k=1, prefix="svd_"
+    )
+
+    assert metrics == {"svd_head_recall_at_1": 1.0, "svd_tail_recall_at_1": 0.0}

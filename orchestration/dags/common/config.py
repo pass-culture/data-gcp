@@ -46,9 +46,14 @@ def _default_airflow_uri() -> str:
 
 AIRFLOW_URI = os.environ.get("AIRFLOW_URI", _default_airflow_uri())
 
-GCS_AIRFLOW_BUCKET = os.environ.get(
-    "GCS_BUCKET", f"airflow-data-bucket-{ENV_SHORT_NAME}"
-)
+
+def _default_gcs_airflow_bucket() -> str:
+    if GCP_PROJECT_ID.startswith("pc-data-"):
+        return f"airflow-data-bucket-eu-{ENV_SHORT_NAME}"
+    return f"airflow-data-bucket-{ENV_SHORT_NAME}"
+
+
+GCS_AIRFLOW_BUCKET = os.environ.get("GCS_BUCKET", _default_gcs_airflow_bucket())
 
 
 def _default_airflow_namespace() -> str:

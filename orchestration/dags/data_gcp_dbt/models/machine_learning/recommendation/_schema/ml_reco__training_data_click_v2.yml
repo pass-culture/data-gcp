@@ -1,0 +1,111 @@
+version: 2
+
+models:
+  - name: ml_reco__training_data_click_v2
+    description: >
+      Two-tower training clicks (same rows as ml_reco__training_data_click) with user and item
+      features valued at the date of each click, from ml_reco__training_data_user_feature_at_date
+      and ml_reco__training_data_item_feature_at_date (data strictly before the click date). Item
+      content features are the stable ones of ml_reco__training_data_click. Read by the
+      algo_training_two_towers DAG with input_type = click_v2. Booleans are cast to int64.
+    columns:
+      - name: event_date
+        description: Date of the click; every at-date feature uses data strictly before it.
+        data_tests:
+          - not_null
+      - name: user_id
+        description: Identifier of the user.
+        data_tests:
+          - not_null
+      - name: item_id
+        description: Identifier of the item.
+        data_tests:
+          - not_null
+      - name: event_hour
+        description: Hour of the click.
+      - name: event_day
+        description: Day of week of the click.
+      - name: event_month
+        description: Month of the click.
+      - name: user_age
+        description: Age of the user at the click date.
+      - name: user_account_days
+        description: Days since the account was created.
+      - name: user_active_days
+        description: Days with an app session before the click date.
+      - name: user_civility
+        description: Civility known before the click date.
+      - name: user_activity
+        description: Declared activity before the click date.
+      - name: user_department_code
+        description: Department code before the click date.
+      - name: user_density_label
+        description: Density (rural / urban) of the user's IRIS before the click date.
+      - name: booking_cnt
+        description: Non-cancelled bookings of the user before the click date.
+      - name: favorite_cnt
+        description: Favourites added by the user before the click date.
+      - name: consult_cnt
+        description: Offer consultations by the user before the click date.
+      - name: user_remaining_credit
+        description: Remaining credit before the click date.
+      - name: user_active_deposit_amount
+        description: Amount of the deposits still valid before the click date.
+      - name: offer_category_id
+        description: Category of the item.
+      - name: offer_subcategory_id
+        description: Subcategory of the item.
+      - name: item_names
+        description: Names of the item's offers.
+      - name: item_descriptions
+        description: Descriptions of the item's offers.
+      - name: item_rayons
+        description: Rayons of the item's offers.
+      - name: item_author
+        description: Author of the item.
+      - name: item_performer
+        description: Performer of the item.
+      - name: item_offer_names_embedding
+        description: >
+          First 128 dimensions of the item's offer-names embedding (embedding-gemma-300m,
+          Matryoshka truncation); empty when the item has none.
+      - name: item_metadata_embedding
+        description: >
+          First 128 dimensions of the item's metadata embedding (embedding-gemma-300m,
+          Matryoshka truncation); empty when the item has none.
+      - name: item_booking_cnt
+        description: Non-cancelled bookings of the item before the click date.
+      - name: item_booking_7d
+        description: Net bookings of the item over the 7 days before the click date.
+      - name: item_booking_28d
+        description: Net bookings of the item over the 28 days before the click date.
+      - name: item_consult_28d
+        description: Consultations of the item over the 28 days before the click date.
+      - name: item_favorite_28d
+        description: Favourites added on the item over the 28 days before the click date.
+      - name: item_age_days
+        description: Days since the item's first offer.
+      - name: work_age_days
+        description: Days since the work's release.
+      - name: n_bookable_offers
+        description: Offers of the item bookable just before the click date.
+      - name: min_price
+        description: Lowest price of the item's bookable stocks just before the click date.
+      - name: user_remaining_credit_pct
+        description: Remaining credit as a percentage of the valid deposits' amount.
+      - name: user_is_in_qpv
+        description: 1 if the user's address is in a QPV before the click date.
+      - name: has_active_deposit
+        description: 1 if the user has a valid deposit before the click date.
+      - name: has_had_deposit
+        description: 1 if the user had a deposit at any time before the click date.
+      - name: has_profile_address
+        description: 1 if the department comes from the address history (else the current user table).
+      - name: has_release_date
+        description: 1 if the item has a release date.
+      - name: has_bookable_offer
+        description: 1 if an offer of the item was bookable just before the click date.
+      - name: is_free
+        description: 1 if the lowest price is 0.
+      - name: has_availability_history
+        description: 1 if the click date is covered by the bookable-offer and stock snapshots.

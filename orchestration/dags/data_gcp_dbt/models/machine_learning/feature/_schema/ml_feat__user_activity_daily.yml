@@ -1,0 +1,37 @@
+version: 2
+
+models:
+  - name: ml_feat__user_activity_daily
+    description: >
+      Daily activity per user, one row per user and active day (sparse): bookings created and
+      cancelled (from the bookings), app sessions, favourites added and offer consultations
+      (from firebase_visits, counted on the session's first day). Basis of every counter
+      computed before a date, without leakage. Firebase counts are limited to the Firebase
+      history kept.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - user_id
+              - activity_date
+    columns:
+      - name: user_id
+        description: Identifier of the user.
+        data_tests:
+          - not_null
+      - name: activity_date
+        description: Day of the activity.
+        data_tests:
+          - not_null
+      - name: n_bookings_created
+        description: Individual bookings created that day.
+      - name: n_bookings_cancelled
+        description: Individual bookings cancelled that day (whatever their creation date).
+      - name: n_sessions
+        description: App sessions started that day.
+      - name: n_favorites
+        description: Offers added to favourites during the sessions started that day.
+      - name: n_consult_offer
+        description: Offer consultations during the sessions started that day.
+      - name: has_app_session
+        description: Whether the user had at least one app session that day.

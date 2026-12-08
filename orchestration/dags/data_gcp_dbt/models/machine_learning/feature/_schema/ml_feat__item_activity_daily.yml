@@ -1,0 +1,33 @@
+version: 2
+
+models:
+  - name: ml_feat__item_activity_daily
+    description: >
+      Daily activity per item, one row per item and active day (sparse): bookings created and
+      cancelled (from the bookings), offer consultations (Firebase ConsultOffer) and favourites
+      added (HasAddedOfferToFavorites events, removed favourites included). Basis of every
+      popularity counter computed before a date, without leakage. Firebase counts are limited to
+      the Firebase history kept.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - item_id
+              - activity_date
+    columns:
+      - name: item_id
+        description: Identifier of the item.
+        data_tests:
+          - not_null
+      - name: activity_date
+        description: Day of the activity.
+        data_tests:
+          - not_null
+      - name: n_bookings_created
+        description: Individual bookings of the item created that day.
+      - name: n_bookings_cancelled
+        description: Individual bookings of the item cancelled that day (whatever their creation date).
+      - name: n_consult_offer
+        description: Consultations of the item's offers that day.
+      - name: n_favorites
+        description: Times the item's offers were added to favourites that day.

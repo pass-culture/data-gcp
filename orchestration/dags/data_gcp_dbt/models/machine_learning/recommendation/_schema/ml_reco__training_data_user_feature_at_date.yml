@@ -1,0 +1,69 @@
+version: 2
+
+models:
+  - name: ml_reco__training_data_user_feature_at_date
+    description: >
+      User features at the date of each training event: one row per (user, event date) of
+      ml_reco__training_data_click, every value computed only from data before the event date
+      (profile version valid just before it, counters of the last active day before it).
+      Values that cannot be known at the date are null, with a flag.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - user_id
+              - event_date
+    columns:
+      - name: user_id
+        description: Identifier of the user.
+        data_tests:
+          - not_null
+      - name: event_date
+        description: Date of the training event; every feature uses data strictly before it.
+        data_tests:
+          - not_null
+      - name: user_age
+        description: Age in years at the event date (birth date known before it).
+      - name: user_account_days
+        description: Days between account creation and the event date.
+      - name: user_active_days
+        description: Days with at least one app session before the event date.
+      - name: user_civility
+        description: Civility known before the event date (null before the identity check).
+      - name: user_activity
+        description: Declared activity known before the event date.
+      - name: user_department_code
+        description: Department code known before the event date.
+      - name: department_source
+        description: "Where the department comes from: address_history or user_table (current value)."
+      - name: user_density_label
+        description: Density label of the address known before the event date.
+      - name: user_density_macro_level
+        description: Macro density level of the address known before the event date.
+      - name: user_is_in_qpv
+        description: Whether the address known before the event date is in a QPV.
+      - name: booking_cnt
+        description: Non-cancelled individual bookings before the event date.
+      - name: favorite_cnt
+        description: Favourites added before the event date.
+      - name: consult_cnt
+        description: Offer consultations before the event date.
+      - name: user_remaining_credit
+        description: >
+          Credit left before the event date on the deposits still valid then (granted and
+          recredited amounts minus non-cancelled bookings); null if the user never had a deposit
+          before the date, 0 once every deposit has expired.
+      - name: user_active_deposit_amount
+        description: Total amount (granted plus recredits) of the deposits still valid before the event date.
+      - name: user_remaining_credit_ratio
+        description: user_remaining_credit / user_active_deposit_amount; null without a valid deposit.
+      - name: has_active_deposit
+        description: Whether the user has a deposit still valid before the event date (can book).
+      - name: has_had_deposit
+        description: Whether the user had a deposit at any time before the event date (beneficiary or ex-beneficiary).
+      - name: has_profile
+        description: Whether a profile version exists before the event date.
+      - name: has_civility
+        description: Whether the civility is known before the event date.
+      - name: has_profile_address
+        description: Whether the department comes from an address of the profile history (not the current user table).

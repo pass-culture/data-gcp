@@ -1,0 +1,32 @@
+version: 2
+
+models:
+  - name: ml_feat__item_activity_cumulative
+    description: >
+      Running totals of ml_feat__item_activity_daily, one row per item and active day: the
+      totals at the end of activity_date. A count before date D is the last row with
+      activity_date < D; a count over [D - n, D - 1] is the difference of the totals before D
+      and before D - n.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - item_id
+              - activity_date
+    columns:
+      - name: item_id
+        description: Identifier of the item.
+        data_tests:
+          - not_null
+      - name: activity_date
+        description: Day the totals are computed at (end of day).
+        data_tests:
+          - not_null
+      - name: booking_cnt
+        description: Non-cancelled individual bookings at the end of the day (created minus cancelled).
+      - name: booking_created_cnt
+        description: Individual bookings created up to the end of the day, cancelled ones included.
+      - name: consult_cnt
+        description: Consultations up to the end of the day.
+      - name: favorite_cnt
+        description: Favourites added up to the end of the day.

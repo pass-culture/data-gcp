@@ -1,0 +1,63 @@
+version: 2
+
+models:
+  - name: ml_feat__user_profile_history
+    description: >
+      Slowly changing dimension (SCD2) of the user profile, to read a user's profile as it was
+      at any date: one row per user and period [valid_from, valid_to), valid_to null for the
+      current version. The past is reconstructed from profile completions and modifications
+      (address, declared activity, geolocated), the first deposit (civility known from the
+      identity check) and the user table (birth and creation dates); later changes of civility or
+      birth date are not recorded. Read the profile before date D with
+      valid_from < D and (valid_to is null or valid_to >= D).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - user_id
+              - valid_from
+      - dbt_utils.mutually_exclusive_ranges:
+          arguments:
+            lower_bound_column: valid_from
+            upper_bound_column: valid_to
+            partition_by: user_id
+            gaps: not_allowed
+    columns:
+      - name: user_id
+        description: Identifier of the user.
+        data_tests:
+          - not_null
+      - name: valid_from
+        description: Start of the period (inclusive) during which this version of the profile holds.
+        data_tests:
+          - not_null
+      - name: valid_to
+        description: End of the period (exclusive); null for the current version.
+      - name: user_creation_date
+        description: Account creation date (fixed).
+      - name: user_birth_date
+        description: Birth date known during the period.
+      - name: user_civility
+        description: >
+          Civility (M. / Mme.) known during the period; null before the identity check (first
+          deposit), or before account creation for users without deposit.
+      - name: user_activity
+        description: Declared activity (lycéen, étudiant, apprenti…) of the last profile completion or modification.
+      - name: user_postal_code
+        description: Postal code of the address valid during the period.
+      - name: user_department_code
+        description: >
+          Department code: from the IRIS of the address valid during the period, else (before
+          any address version) the current department of the user table.
+      - name: department_source
+        description: "Where the department comes from: address_history, or user_table (current value, used before any address version)."
+      - name: user_iris_internal_id
+        description: IRIS of the address valid during the period.
+      - name: user_density_label
+        description: Density label (urban / rural levels) of the IRIS of the address.
+      - name: user_density_macro_level
+        description: Macro density level of the IRIS of the address.
+      - name: user_qpv_code
+        description: Code of the QPV (priority neighbourhood) of the address, null when not in a QPV.
+      - name: user_is_in_qpv
+        description: Whether the address valid during the period is in a QPV.

@@ -1,0 +1,62 @@
+version: 2
+
+models:
+  - name: ml_reco__training_data_item_feature_at_date
+    description: >
+      Item features at the date of each training event: one row per (item, event date) of
+      ml_reco__training_data_click, every value computed only from data before the event date:
+      popularity in total and over 7 and 28 days, availability and price (known only after the
+      bookable-offer and stock snapshots started), item and work age.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - item_id
+              - event_date
+    columns:
+      - name: item_id
+        description: Identifier of the item.
+        data_tests:
+          - not_null
+      - name: event_date
+        description: Date of the training event; every feature uses data strictly before it.
+        data_tests:
+          - not_null
+      - name: item_booking_cnt
+        description: Non-cancelled bookings of the item before the event date.
+      - name: item_booking_7d
+        description: Net bookings (created minus cancelled) over the 7 days before the event date.
+      - name: item_booking_28d
+        description: Net bookings (created minus cancelled) over the 28 days before the event date.
+      - name: item_consult_cnt
+        description: Consultations of the item before the event date.
+      - name: item_consult_7d
+        description: Consultations over the 7 days before the event date.
+      - name: item_consult_28d
+        description: Consultations over the 28 days before the event date.
+      - name: item_favorite_cnt
+        description: Favourites added before the event date.
+      - name: item_favorite_7d
+        description: Favourites added over the 7 days before the event date.
+      - name: item_favorite_28d
+        description: Favourites added over the 28 days before the event date.
+      - name: item_age_days
+        description: Days since the item's first offer was created; null if it did not exist yet.
+      - name: work_age_days
+        description: Days since the work's release date (negative before the release); null without a release date.
+      - name: has_release_date
+        description: Whether the item has a release date.
+      - name: n_bookable_offers
+        description: Offers of the item bookable just before the event date.
+      - name: has_bookable_offer
+        description: Whether at least one offer of the item was bookable just before the event date.
+      - name: min_price
+        description: Lowest price of the bookable stocks of the item just before the event date.
+      - name: is_free
+        description: Whether the lowest price is 0 (bookable without credit).
+      - name: days_to_next_event
+        description: Days from the event date to the next beginning date of a bookable stock (events only).
+      - name: has_availability_history
+        description: >
+          Whether the event date is after the start of the bookable-offer and stock snapshots;
+          before it, availability and price are unknown (not zero).

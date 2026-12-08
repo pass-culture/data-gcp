@@ -1,0 +1,38 @@
+version: 2
+
+models:
+  - name: ml_feat__user_credit_history
+    description: >
+      Remaining credit of each user at any date, one row per user and period [valid_from,
+      valid_to), rebuilt by replaying the dated events that change it: deposits granted (initial
+      amount), recredits (birthdays, bonus, credit carried over), bookings made, bookings
+      cancelled while their deposit is valid, deposit expirations (what was left is lost).
+      Bookings count as spent from their creation (theoretical credit). Read the credit before
+      date D with valid_from < D and (valid_to is null or valid_to >= D).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - user_id
+              - valid_from
+      - dbt_utils.mutually_exclusive_ranges:
+          arguments:
+            lower_bound_column: valid_from
+            upper_bound_column: valid_to
+            partition_by: user_id
+            gaps: not_allowed
+    columns:
+      - name: user_id
+        description: Identifier of the user.
+        data_tests:
+          - not_null
+      - name: valid_from
+        description: Instant of the change (start of the period, inclusive).
+        data_tests:
+          - not_null
+      - name: valid_to
+        description: Next change (end of the period, exclusive); null after the last change.
+      - name: remaining_credit
+        description: Credit left on the deposits valid during the period (euros).
+      - name: active_deposit_amount
+        description: Total amount (granted plus recredits) of the deposits valid during the period (euros).

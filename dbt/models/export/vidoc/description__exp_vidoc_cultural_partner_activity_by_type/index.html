@@ -19470,6 +19470,16 @@ It is designed to be exported to the ministry for vidoc visualisation. It sums t
 <td style="text-align: left;">Number of distinct partners (venues) with at least one bookable individual offer and at least one bookable collective offer during the 365 days up to the end of the month (today for the current month). Both need not be bookable on the same day.</td>
 </tr>
 <tr>
+<td style="text-align: left;">total_active_partners_individual_only</td>
+<td style="text-align: left;">INT64</td>
+<td style="text-align: left;">Number of distinct partners (venues) with at least one bookable individual offer and no bookable collective offer during the 365 days up to the end of the month (today for the current month). Equals <code>total_active_partners_individual - total_active_partners_dual_part</code>.</td>
+</tr>
+<tr>
+<td style="text-align: left;">total_active_partners_collective_only</td>
+<td style="text-align: left;">INT64</td>
+<td style="text-align: left;">Number of distinct partners (venues) with at least one bookable collective offer and no bookable individual offer during the 365 days up to the end of the month (today for the current month). Equals <code>total_active_partners_collective - total_active_partners_dual_part</code>.</td>
+</tr>
+<tr>
 <td style="text-align: left;">total_cumulative_activated_partners_individual</td>
 <td style="text-align: left;">INT64</td>
 <td style="text-align: left;">Number of distinct partners (venues) that have had at least one bookable individual offer for at least one day, from the start of the bookable offer history (2022-06-10) up to the end of the month (today for the current month). Having created an offer is not enough: it must have been bookable.</td>

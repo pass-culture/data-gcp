@@ -11,7 +11,7 @@ import tensorflow as tf  # noqa: E402
 from two_towers_model.models.two_towers_model import TwoTowersModel  # noqa: E402
 from two_towers_model.preprocess import fill_missing_vectors  # noqa: E402
 from two_towers_model.train import convert_df_to_tensor_dict  # noqa: E402
-from two_towers_model.utils.export import build_manifest  # noqa: E402
+from two_towers_model.utils.export import build_manifest, export_tower  # noqa: E402
 from two_towers_model.utils.layers import (  # noqa: E402
     IdDropout,
     SliceFirst,
@@ -165,3 +165,19 @@ def test_accidental_hits_change_the_loss():
 def test_fill_missing_vectors():
     filled = fill_missing_vectors(pd.Series([np.array([1.0, 2.0]), None, []]), 2)
     np.testing.assert_allclose(np.stack(filled.to_numpy()), [[1, 2], [0, 0], [0, 0]])
+
+
+def test_exported_item_tower_takes_float_vectors(tmp_path):
+    data = make_data()
+    model = make_model(data)
+    features = convert_df_to_tensor_dict(data[list(ITEM_CONFIG)])
+    expected = model.item_model(features).numpy()
+    path = str(tmp_path / "item_tower")
+    export_tower(model.item_model, ITEM_CONFIG, path)
+
+    reloaded = tf.saved_model.load(path)
+    inputs = {name: tf.constant(value) for name, value in features.items()}
+    out = reloaded.signatures["serving_default"](**inputs)
+    np.testing.assert_allclose(list(out.values())[0].numpy(), expected, rtol=1e-5)
+    intermediates = reloaded.signatures["intermediates"](**inputs)
+    assert intermediates["item_vector__encoding"].shape == (4, 3)

@@ -393,16 +393,21 @@ STRING_FEATURE_TYPES = ("string", "text", "pretrained")
 
 
 def tower_input_signature(features_config: Dict[str, Dict]) -> Dict[str, tf.TensorSpec]:
-    """One 1-D tensor per feature, with the dtype it has after preprocess.py:
-    strings for ids, categories and texts; int64 for numerics (`astype("int")`)."""
+    """One tensor per feature, with the dtype it has after preprocess.py: 1-D strings
+    for ids, categories and texts; 1-D int64 for numerics (`astype("int")`); 2-D float32
+    for vectors (precomputed embeddings, one row per example, any length >= input_dim).
+    """
     return {
-        feature: tf.TensorSpec(
-            shape=(None,),
-            dtype=tf.string if layer["type"] in STRING_FEATURE_TYPES else tf.int64,
-            name=feature,
-        )
+        feature: _feature_spec(feature, layer)
         for feature, layer in features_config.items()
     }
+
+
+def _feature_spec(feature: str, layer: Dict) -> tf.TensorSpec:
+    if layer["type"] == "vector":
+        return tf.TensorSpec(shape=(None, None), dtype=tf.float32, name=feature)
+    dtype = tf.string if layer["type"] in STRING_FEATURE_TYPES else tf.int64
+    return tf.TensorSpec(shape=(None,), dtype=dtype, name=feature)
 
 
 def tower_intermediates(tower: tf.keras.Model, features: Dict[str, tf.Tensor]) -> Dict:

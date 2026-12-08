@@ -307,7 +307,11 @@ class SliceFirst(tf.keras.layers.Layer):
         super().build(input_shape)
 
     def call(self, inputs):
-        return inputs[..., : self.size]
+        sliced = inputs[..., : self.size]
+        # Static width `size` even when the input width is unknown (exported tower
+        # signature): the projection that follows needs it.
+        sliced.set_shape(sliced.shape[:-1].concatenate([self.size]))
+        return sliced
 
     def get_config(self):
         config = super().get_config()

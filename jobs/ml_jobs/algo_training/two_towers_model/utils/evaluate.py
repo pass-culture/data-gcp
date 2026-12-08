@@ -367,3 +367,223 @@ def evaluate(
             )
 
     return metrics
+
+
+# ----------------------------------------------------------------------------------------
+# Evaluation at a cutoff T (evaluate.py --cutoff-eval)
+# ----------------------------------------------------------------------------------------
+
+# Storage names of the embeddings written by train.py (--eval-*-table-name): test users
+# and candidate items (bookable at T), embedded with their features at T.
+EVAL_EMBEDDINGS = {"user": "eval_user_embeddings", "item": "eval_item_embeddings"}
+
+
+def top_k_predictions(
+    user_embeddings: pd.DataFrame,
+    item_embeddings: pd.DataFrame,
+    users: np.ndarray,
+    k: int,
+    batch_size: int = USER_BATCH_SIZE,
+) -> pd.DataFrame:
+    """Top-k candidate items of each user by dot product (brute force).
+
+    Embeddings: DataFrames with `user_id` / `item_id` and `embedding` (arrays).
+    Returns the columns user_id, item_id, score, k rows per user (fewer if there are
+    fewer candidates).
+    """
+    item_ids = item_embeddings["item_id"].astype(str).to_numpy()
+    index = tfrs.layers.factorized_top_k.BruteForce(k=min(k, len(item_ids)))
+    index.index(
+        candidates=tf.constant(np.stack(item_embeddings["embedding"].to_numpy())),
+        identifiers=tf.constant(item_ids),
+    )
+    vectors = user_embeddings.set_index("user_id")["embedding"]
+    batches = []
+    for start in range(0, len(users), batch_size):
+        batch_users = users[start : start + batch_size]
+        scores, candidates = index(
+            tf.constant(np.stack(vectors.loc[batch_users].to_numpy()))
+        )
+        batches.append(
+            pd.DataFrame(
+                {
+                    "user_id": np.repeat(batch_users, candidates.shape[1]),
+                    "item_id": candidates.numpy().astype(str).ravel(),
+                    "score": scores.numpy().ravel(),
+                }
+            )
+        )
+    return pd.concat(batches, ignore_index=True)
+
+
+def popularity_before_cutoff(
+    train_data: pd.DataFrame, candidates: np.ndarray, users: np.ndarray, k: int
+) -> pd.DataFrame:
+    """Baseline: the same top-k candidates for every user, ranked by their number of
+    training clicks (before T). Candidates never clicked come last.
+
+    >>> train = pd.DataFrame({"user_id": ["u", "v", "v"], "item_id": ["b", "b", "c"]})
+    >>> candidates, users = np.array(["a", "b", "c"]), np.array(["w"])
+    >>> popularity_before_cutoff(train, candidates, users, 2).item_id.tolist()
+    ['b', 'c']
+    """
+    counts = (
+        train_data["item_id"].value_counts().reindex(candidates, fill_value=0)
+    ).sort_values(ascending=False, kind="stable")
+    top = counts.head(k)
+    return pd.DataFrame(
+        {
+            "user_id": np.repeat(users, len(top)),
+            "item_id": np.tile(top.index.to_numpy(), len(users)),
+            "score": np.tile(top.to_numpy().astype(float), len(users)),
+        }
+    )
+
+
+def random_candidates(
+    candidates: np.ndarray, users: np.ndarray, k: int, seed: int = 0
+) -> pd.DataFrame:
+    """Baseline: k random candidates per user."""
+    rng = np.random.default_rng(seed)
+    k = min(k, len(candidates))
+    picks = np.concatenate(
+        [rng.choice(candidates, size=k, replace=False) for _ in users]
+    )
+    return pd.DataFrame(
+        {
+            "user_id": np.repeat(users, k),
+            "item_id": picks,
+            "score": np.tile(np.arange(k, 0, -1, dtype=float), len(users)),
+        }
+    )
+
+
+def cutoff_segments(
+    train_data: pd.DataFrame, test_data: pd.DataFrame
+) -> Dict[str, Tuple[pd.DataFrame, Optional[np.ndarray]]]:
+    """Test subsets reported separately: (test pairs, users to keep in predictions).
+
+    - "": every test pair;
+    - warm_user_ / cold_user_: users seen / unseen in the training data (before T);
+    - warm_item_ / cold_item_: test pairs whose item was seen / unseen before T
+      (recall of the items the model never saw clicked).
+
+    >>> train = pd.DataFrame({"user_id": ["u1"], "item_id": ["a"]})
+    >>> test = pd.DataFrame({"user_id": ["u1", "u2", "u2"], "item_id": ["b", "a", "c"]})
+    >>> {name: len(pairs) for name, (pairs, _) in cutoff_segments(train, test).items()}
+    {'': 3, 'warm_user_': 1, 'cold_user_': 2, 'warm_item_': 1, 'cold_item_': 2}
+    """
+    seen_users = set(train_data["user_id"])
+    seen_items = set(train_data["item_id"])
+    warm_user = test_data["user_id"].isin(seen_users)
+    warm_item = test_data["item_id"].isin(seen_items)
+    return {
+        "": (test_data, None),
+        "warm_user_": (
+            test_data[warm_user],
+            test_data.loc[warm_user, "user_id"].unique(),
+        ),
+        "cold_user_": (
+            test_data[~warm_user],
+            test_data.loc[~warm_user, "user_id"].unique(),
+        ),
+        "warm_item_": (test_data[warm_item], None),
+        "cold_item_": (test_data[~warm_item], None),
+    }
+
+
+def cutoff_metrics(
+    train_data: pd.DataFrame,
+    test_data: pd.DataFrame,
+    predictions: Dict[str, pd.DataFrame],
+    list_k: list,
+) -> Dict[str, float]:
+    """Precision, recall, coverage and novelty at each k, for every prediction set
+    (prefix: "" for the model, e.g. "popular_" for a baseline) and every test segment
+    (see cutoff_segments). Items already clicked before T are removed first."""
+    metrics = {}
+    segments = cutoff_segments(train_data, test_data)
+    for model_prefix, df_predictions in predictions.items():
+        df_predictions = filter_predictions(df_predictions, train_data)
+        for segment_prefix, (segment_test, segment_users) in segments.items():
+            if segment_test.empty:
+                continue
+            segment_predictions = (
+                df_predictions
+                if segment_users is None
+                else df_predictions[df_predictions["user_id"].isin(segment_users)]
+            )
+            for k in list_k:
+                metrics.update(
+                    compute_metrics(
+                        test_data=segment_test,
+                        df_predictions=segment_predictions,
+                        train_data=train_data,
+                        k=k,
+                        prefix=f"{model_prefix}{segment_prefix}",
+                    )
+                )
+    return metrics
+
+
+def evaluate_at_cutoff(
+    storage_path: str,
+    train_dataset_name: str,
+    test_dataset_name: str,
+    dummy: bool,
+) -> Dict[str, float]:
+    """Evaluation at a cutoff T: the model was trained on the clicks before T; the test
+    clicks (from T on) are ranked among the items bookable at T, with users and items
+    embedded from their features at T (train.py --eval-*-table-name). Reports metrics
+    overall, for warm / cold users and items, and, with `dummy`, for a popularity
+    (clicks before T) and a random baseline over the same candidates."""
+    data = load_data_for_evaluation(storage_path, train_dataset_name, test_dataset_name)
+    train_data, test_data = data["train"], data["test"]
+    user_embeddings = read_from_gcs(
+        storage_path, EVAL_EMBEDDINGS["user"], parallel=False
+    )
+    item_embeddings = read_from_gcs(
+        storage_path, EVAL_EMBEDDINGS["item"], parallel=False
+    )
+    candidates = item_embeddings["item_id"].astype(str).unique()
+
+    stats = {
+        "test_click_share_in_candidates": float(
+            test_data["item_id"].isin(candidates).mean()
+        ),
+        "test_user_count": float(test_data["user_id"].nunique()),
+        "candidate_count": float(len(candidates)),
+        "cold_user_share": float(
+            1
+            - test_data["user_id"]
+            .drop_duplicates()
+            .isin(set(train_data["user_id"]))
+            .mean()
+        ),
+        "cold_item_click_share": float(
+            1 - test_data["item_id"].isin(set(train_data["item_id"])).mean()
+        ),
+    }
+    logger.info(f"Cutoff evaluation: {stats}")
+
+    users = test_data["user_id"].unique()
+    users = users[np.isin(users, user_embeddings["user_id"].astype(str).to_numpy())]
+    if not ALL_USERS and len(users) > EVALUATION_USER_NUMBER:
+        users = np.random.default_rng(0).choice(
+            users, size=EVALUATION_USER_NUMBER, replace=False
+        )
+    test_data = test_data[test_data["user_id"].isin(users)]
+    logger.info(f"Computing metrics for {len(users)} users")
+
+    # hedge against the filter of items already clicked before T
+    k = max(LIST_K) + 100
+    predictions = {
+        "": top_k_predictions(user_embeddings, item_embeddings, users, k),
+    }
+    if dummy:
+        predictions["popular_"] = popularity_before_cutoff(
+            train_data, candidates, users, k
+        )
+        predictions["random_"] = random_candidates(candidates, users, k)
+
+    return {**stats, **cutoff_metrics(train_data, test_data, predictions, LIST_K)}

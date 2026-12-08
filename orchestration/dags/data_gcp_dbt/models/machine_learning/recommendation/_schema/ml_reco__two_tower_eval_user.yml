@@ -1,0 +1,53 @@
+version: 2
+
+models:
+  - name: ml_reco__two_tower_eval_user
+    description: >
+      Two-tower offline evaluation users: the users who click from the cutoff T on (test period),
+      with their features valued at T (data strictly before T), in the same columns as
+      ml_reco__training_data_click_v2 (macro two_tower_v2_user_columns). T = run date -
+      two_tower_eval_cutoff_days (default 30).
+    columns:
+      - name: user_id
+        description: Identifier of the user.
+        data_tests:
+          - not_null
+          - unique
+      - name: cutoff_date
+        description: Evaluation cutoff T (run date - two_tower_eval_cutoff_days); features use data strictly before it.
+        data_tests:
+          - not_null
+      - name: user_age
+        description: Age of the user at the cutoff date.
+      - name: user_account_days
+        description: Days since the account was created.
+      - name: user_active_days
+        description: Days with an app session before the cutoff date.
+      - name: user_civility
+        description: Civility known before the cutoff date.
+      - name: user_activity
+        description: Declared activity before the cutoff date.
+      - name: user_department_code
+        description: Department code before the cutoff date.
+      - name: user_density_label
+        description: Density (rural / urban) of the user's IRIS before the cutoff date.
+      - name: booking_cnt
+        description: Non-cancelled bookings of the user before the cutoff date.
+      - name: favorite_cnt
+        description: Favourites added by the user before the cutoff date.
+      - name: consult_cnt
+        description: Offer consultations by the user before the cutoff date.
+      - name: user_remaining_credit
+        description: Remaining credit before the cutoff date.
+      - name: user_active_deposit_amount
+        description: Amount of the deposits still valid before the cutoff date.
+      - name: user_remaining_credit_pct
+        description: Remaining credit as a percentage of the valid deposits' amount.
+      - name: user_is_in_qpv
+        description: 1 if the user's address is in a QPV before the cutoff date.
+      - name: has_active_deposit
+        description: 1 if the user has a valid deposit before the cutoff date.
+      - name: has_had_deposit
+        description: 1 if the user had a deposit at any time before the cutoff date.
+      - name: has_profile_address
+        description: 1 if the department comes from the address history (else the current user table).

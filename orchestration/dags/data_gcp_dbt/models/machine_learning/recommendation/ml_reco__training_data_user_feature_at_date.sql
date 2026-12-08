@@ -16,10 +16,16 @@
 -- before it.
 -- A value that cannot be known at the date stays null, with a flag.
 with
+    -- Click dates, plus the evaluation cutoff T for every user who clicks from T
+    -- on (features of the test users at T, see ml_reco__two_tower_eval_user).
     events as (
         select distinct user_id, event_date
         from {{ ref("ml_reco__training_data_click") }}
         where user_id is not null and event_date is not null
+        union distinct
+        select distinct user_id, {{ two_tower_eval_cutoff_date() }} as event_date
+        from {{ ref("ml_reco__training_data_click") }}
+        where user_id is not null and event_date >= {{ two_tower_eval_cutoff_date() }}
     ),
 
     profile_at_date as (

@@ -27,6 +27,7 @@ from commons.data_collect_queries import read_from_gcs
 from commons.mlflow_tools import connect_remote_mlflow
 from two_towers_model.utils.evaluate import (
     evaluate,
+    evaluate_at_cutoff,
 )
 from two_towers_model.utils.plotting import (
     plot_metrics_evolution,
@@ -46,6 +47,14 @@ def main(
     ),
     dummy: str = typer.Option(
         "False", help="Whether to evaluate metrics on dummy models or not"
+    ),
+    cutoff_eval: bool = typer.Option(
+        False,
+        "--cutoff-eval/--no-cutoff-eval",
+        help="Evaluate at a cutoff T: test clicks from T on, ranked among the items "
+        "bookable at T, users and items embedded from their features at T (see "
+        "train.py --eval-*-table-name); metrics overall and for warm / cold users and "
+        "items",
     ),
 ):
     dummy = dummy.lower() == "true"  # Boolean conversion from Airflow DAG
@@ -78,13 +87,21 @@ def main(
         if_exists="append",
     )
 
-    metrics = evaluate(
-        model=loaded_model,
-        storage_path=STORAGE_PATH,
-        train_dataset_name=train_dataset_name,
-        test_dataset_name=test_dataset_name,
-        dummy=dummy,
-    )
+    if cutoff_eval:
+        metrics = evaluate_at_cutoff(
+            storage_path=STORAGE_PATH,
+            train_dataset_name=train_dataset_name,
+            test_dataset_name=test_dataset_name,
+            dummy=dummy,
+        )
+    else:
+        metrics = evaluate(
+            model=loaded_model,
+            storage_path=STORAGE_PATH,
+            train_dataset_name=train_dataset_name,
+            test_dataset_name=test_dataset_name,
+            dummy=dummy,
+        )
 
     # Export the PCA representations of the item embeddings
     pca_plots_path = f"{MODEL_DIR}/pca_plots/"
@@ -108,8 +125,10 @@ def main(
     if dummy:
         plot_metrics_evolution(metrics, LIST_K, metrics_plots_path, prefix="popular_")
         plot_metrics_evolution(metrics, LIST_K, metrics_plots_path, prefix="random_")
-        plot_metrics_evolution(metrics, LIST_K, metrics_plots_path, prefix="svd_")
-        plot_recall_comparison(metrics, LIST_K, metrics_plots_path)
+        # No SVD baseline at a cutoff (it cannot rank for users unseen before T)
+        if not cutoff_eval:
+            plot_metrics_evolution(metrics, LIST_K, metrics_plots_path, prefix="svd_")
+            plot_recall_comparison(metrics, LIST_K, metrics_plots_path)
 
     connect_remote_mlflow()
     with mlflow.start_run(

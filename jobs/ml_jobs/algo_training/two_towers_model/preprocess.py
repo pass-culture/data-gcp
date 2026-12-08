@@ -30,6 +30,57 @@ def fill_missing_vectors(column: pd.Series, size: int) -> pd.Series:
     )
 
 
+def clean_features(raw_data: pd.DataFrame, feature_layers: list) -> pd.DataFrame:
+    """Keeps and cleans the features of the given towers' configs.
+
+    Integers: nulls to 0, cast to int; strings and texts: nulls to "none"; vectors:
+    missing ones to zeros. Also keeps user_id (evaluation) when there are user
+    features, and event_date when present (features at the date of each event).
+
+    >>> raw = pd.DataFrame({"item_id": ["a", None], "price": [1.5, None], "x": [1, 2]})
+    >>> layers = [{"item_id": {"type": "string"}, "price": {"type": "int"}}]
+    >>> clean_features(raw, layers).to_dict("list")
+    {'price': [1, 0], 'item_id': ['a', 'none']}
+    """
+    integer_features = [
+        col
+        for layers in feature_layers
+        for col in get_features_by_type(layers, ["int"])
+    ]
+    string_features = [
+        col
+        for layers in feature_layers
+        for col in get_features_by_type(layers, ["string", "text", "pretrained"])
+    ]
+    vector_sizes = {
+        col: layer.get("input_dim", 128)
+        for layers in feature_layers
+        for col, layer in layers.items()
+        if layer["type"] == "vector"
+    }
+    # user_id is needed for evaluation even when it is not a feature of the model
+    if (
+        "user_id" in raw_data.columns
+        and "user_id" not in integer_features + string_features
+    ):
+        string_features.append("user_id")
+    # Training data with features at the date of each event: keep the date so that
+    # train.py takes each user's and item's most recent features for the embeddings.
+    date_columns = ["event_date"] if "event_date" in raw_data.columns else []
+    return (
+        raw_data[integer_features + string_features + list(vector_sizes) + date_columns]
+        .fillna({col: "none" for col in string_features})
+        .fillna({col: 0 for col in integer_features})
+        .astype({col: "int" for col in integer_features})
+        .assign(
+            **{
+                col: lambda df, col=col, size=size: fill_missing_vectors(df[col], size)
+                for col, size in vector_sizes.items()
+            }
+        )
+    )
+
+
 def preprocess(
     config_file_name: str = typer.Option(
         ...,
@@ -42,6 +93,11 @@ def preprocess(
     output_dataframe_file_name: str = typer.Option(
         ...,
         help="Name of the cleaned dataframe",
+    ),
+    tower: str = typer.Option(
+        "both",
+        help="Features to keep: both towers (training data), or only the user or item "
+        "tower (evaluation tables of users or candidate items at the cutoff)",
     ),
 ):
     """
@@ -65,47 +121,14 @@ def preprocess(
     ) as config_file:
         features = json.load(config_file)
 
-    integer_features = get_features_by_type(
-        feature_layers=features["user_embedding_layers"], layer_types=["int"]
-    ) + get_features_by_type(
-        feature_layers=features["item_embedding_layers"], layer_types=["int"]
+    towers = {
+        "both": ["user_embedding_layers", "item_embedding_layers"],
+        "user": ["user_embedding_layers"],
+        "item": ["item_embedding_layers"],
+    }[tower]
+    clean_features(raw_data, [features[name] for name in towers]).to_parquet(
+        f"{STORAGE_PATH}/{output_dataframe_file_name}/data.parquet"
     )
-    string_features = get_features_by_type(
-        feature_layers=features["user_embedding_layers"],
-        layer_types=["string", "text", "pretrained"],
-    ) + get_features_by_type(
-        feature_layers=features["item_embedding_layers"],
-        layer_types=["string", "text", "pretrained"],
-    )
-
-    vector_sizes = {
-        col: layer.get("input_dim", 128)
-        for layers in (
-            features["user_embedding_layers"],
-            features["item_embedding_layers"],
-        )
-        for col, layer in layers.items()
-        if layer["type"] == "vector"
-    }
-    # This cover the case were 'user_id' is not a features of the model
-    # Since we need user_id for evaluation purposes
-    if "user_id" not in integer_features + string_features:
-        string_features.append("user_id")
-    # Training data with features at the date of each event: keep the date so that
-    # train.py takes each user's and item's most recent features for the embeddings.
-    date_columns = ["event_date"] if "event_date" in raw_data.columns else []
-    (
-        raw_data[integer_features + string_features + list(vector_sizes) + date_columns]
-        .fillna({col: "none" for col in string_features})
-        .fillna({col: 0 for col in integer_features})
-        .astype({col: "int" for col in integer_features})
-        .assign(
-            **{
-                col: lambda df, col=col, size=size: fill_missing_vectors(df[col], size)
-                for col, size in vector_sizes.items()
-            }
-        )
-    ).to_parquet(f"{STORAGE_PATH}/{output_dataframe_file_name}/data.parquet")
 
 
 if __name__ == "__main__":

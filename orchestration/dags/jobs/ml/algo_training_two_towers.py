@@ -38,6 +38,10 @@ from jobs.crons import SCHEDULE_DICT
 from jobs.ml.constants import IMPORT_TRAINING_SQL_PATH
 
 DATE = "{{ ts_nodash }}"
+# Split tables; eval_* (users and candidate items at the cutoff, one tower's features
+# each) are only used with params.cutoff_evaluation
+SPLITS = ["training", "validation", "test", "eval_user", "eval_item"]
+EVAL_SPLIT_TOWERS = {"eval_user": "user", "eval_item": "item"}
 DAG_NAME = "algo_training_two_towers"
 
 # Environment variables to export before running commands
@@ -195,6 +199,15 @@ with (
                 description="Log every weight, the vocabularies, the input layout and "
                 "model_manifest.json to MLflow (weights/), for the two-tower diagnostic",
             ),
+            "cutoff_evaluation": Param(
+                default=False,
+                type="boolean",
+                description="Evaluate at a cutoff T (dbt two_tower_eval_cutoff_date, run "
+                "date - 30 days): train before T, test on the clicks from T on, ranked "
+                "among the items bookable at T, with features at T; metrics also for "
+                "cold users and items. Needs an at-date config (e.g. at-date-features) "
+                "and input_type click_v2",
+            ),
             "export_towers": Param(
                 default=True,
                 type="boolean",
@@ -233,9 +246,10 @@ with (
     )
 
     # TODO: Refacto this part to do that in Python (or at least the train/val/test split)
+    # params.cutoff_evaluation switches the split SQL files to an evaluation at a cutoff
     with TaskGroup(group_id="split_train_val_test") as split_train_val_test:
         split_tasks = {}
-        for dataset in ["training", "validation", "test"]:
+        for dataset in SPLITS:
             # The params.input_type tells the .sql files which table to take as input
             split_tasks[dataset] = BigQueryInsertJobOperator(
                 project_id=GCP_PROJECT_ID,
@@ -262,7 +276,7 @@ with (
 
     with TaskGroup(group_id="import_tables_to_bucket") as import_tables:
         import_tasks = {}
-        for split in ["training", "validation", "test"]:
+        for split in SPLITS:
             import_tasks[split] = BigQueryInsertJobOperator(
                 project_id=GCP_PROJECT_ID,
                 task_id=f"store_{split}_data",
@@ -301,22 +315,34 @@ with (
 
     with TaskGroup(group_id="preprocess_data") as preprocess_data:
         preprocess_data_tasks = {}
-        for split in ["training", "validation", "test"]:
+        for split in SPLITS:
+            command = (
+                f"PYTHONPATH=. python {dag_config['MODEL_DIR']}/preprocess.py "
+                "--config-file-name {{ params.config_file_name }} "
+                f"--input-dataframe-file-name raw_recommendation_{split}_data "
+                f"--output-dataframe-file-name recommendation_{split}_data"
+            )
+            if split in EVAL_SPLIT_TOWERS:
+                command = (
+                    "{% if params.cutoff_evaluation %}"
+                    f"{command} --tower {EVAL_SPLIT_TOWERS[split]}"
+                    f"{{% else %}}echo 'cutoff_evaluation off: {split} not used'"
+                    "{% endif %}"
+                )
             preprocess_data_tasks[split] = SSHGCEOperator(
                 task_id=f"preprocess_{split}",
                 instance_name="{{ params.instance_name }}",
                 base_dir=dag_config["BASE_DIR"],
                 environment=dag_config,
-                command=f"PYTHONPATH=. python {dag_config['MODEL_DIR']}/preprocess.py "
-                "--config-file-name {{ params.config_file_name }} "
-                f"--input-dataframe-file-name raw_recommendation_{split}_data "
-                f"--output-dataframe-file-name recommendation_{split}_data",
+                command=command,
                 dag=dag,
             )
         (
             preprocess_data_tasks["training"]
             >> preprocess_data_tasks["validation"]
             >> preprocess_data_tasks["test"]
+            >> preprocess_data_tasks["eval_user"]
+            >> preprocess_data_tasks["eval_item"]
         )
 
     train = SSHGCEOperator(
@@ -332,7 +358,10 @@ with (
         "--seed {{ ds_nodash }} "
         "--run-name {{ params.run_name }} "
         "{{ '--export-weights' if params.export_weights else '--no-export-weights' }} "
-        "{{ '--export-towers' if params.export_towers else '--no-export-towers' }}",
+        "{{ '--export-towers' if params.export_towers else '--no-export-towers' }} "
+        "{{ '--eval-user-table-name recommendation_eval_user_data "
+        "--eval-item-table-name recommendation_eval_item_data' "
+        "if params.cutoff_evaluation else '' }}",
         dag=dag,
         deferrable=True,
     )
@@ -344,7 +373,8 @@ with (
         environment=dag_config,
         command=f"PYTHONPATH=. python {dag_config['MODEL_DIR']}/evaluate.py "
         "--experiment-name {{ params.experiment_name }} "
-        "--dummy {{ params.evaluate_on_dummy }} ",
+        "--dummy {{ params.evaluate_on_dummy }} "
+        "{{ '--cutoff-eval' if params.cutoff_evaluation else '' }}",
         dag=dag,
     )
 

@@ -28,6 +28,7 @@ from commons.mlflow_tools import connect_remote_mlflow, get_mlflow_experiment
 from two_towers_model.models.match_model import MatchModel
 from two_towers_model.models.two_towers_model import TwoTowersModel
 from two_towers_model.utils.callbacks import MLFlowLogging
+from two_towers_model.utils.evaluate import EVAL_EMBEDDINGS
 from two_towers_model.utils.export import export_tower, export_weights
 from two_towers_model.utils.logging import (
     get_git_current_branch,
@@ -338,6 +339,62 @@ def train_two_tower_model(
     )
 
 
+def embed_rows(
+    tower: tf.keras.Model,
+    data: pd.DataFrame,
+    columns: list[str],
+    id_column: str,
+    batch_size: int,
+) -> pd.DataFrame:
+    """Embedding of each row of `data` by `tower`, from the feature `columns`.
+
+    Returns the columns `id_column` (string) and `embedding` (float32 array).
+    """
+    dataset = tf.data.Dataset.from_tensor_slices(
+        convert_df_to_tensor_dict(data[columns])
+    ).batch(batch_size)
+    embeddings = tower.predict(dataset, verbose=VERBOSE).astype(np.float32)
+    return pd.DataFrame(
+        {
+            id_column: data[id_column].astype(str).to_numpy(),
+            "embedding": list(embeddings),
+        }
+    )
+
+
+def save_eval_embeddings(
+    two_tower_model: TwoTowersModel,
+    user_columns: list[str],
+    item_columns: list[str],
+    eval_user_table_name: str,
+    eval_item_table_name: str,
+    batch_size: int,
+) -> None:
+    """Embeds the evaluation users and candidate items, with their features at the
+    cutoff, and stores them for evaluate.py --cutoff-eval."""
+    for name, tower, table_name, columns, id_column in [
+        (
+            "user",
+            two_tower_model.user_model,
+            eval_user_table_name,
+            user_columns,
+            "user_id",
+        ),
+        (
+            "item",
+            two_tower_model.item_model,
+            eval_item_table_name,
+            item_columns,
+            "item_id",
+        ),
+    ]:
+        data = read_from_gcs(storage_path=STORAGE_PATH, table_name=table_name)
+        logger.info(f"Embedding {len(data)} evaluation rows of the {name} tower")
+        embed_rows(tower, data, columns, id_column, batch_size).to_parquet(
+            f"{STORAGE_PATH}/{EVAL_EMBEDDINGS[name]}/data.parquet"
+        )
+
+
 def save_model_and_embeddings(
     user_dataset,
     item_dataset,
@@ -437,6 +494,17 @@ def train(
         "--export-towers/--no-export-towers",
         help="Also log each tower as a standalone SavedModel to MLflow (user_tower/, "
         "item_tower/), with an `intermediates` signature exposing every layer's output",
+    ),
+    eval_user_table_name: str = typer.Option(
+        None,
+        help="Evaluation users with their features at the cutoff (preprocessed, user "
+        "tower only); with --eval-item-table-name, their embeddings are stored for "
+        "evaluate.py --cutoff-eval",
+    ),
+    eval_item_table_name: str = typer.Option(
+        None,
+        help="Candidate items with their features at the cutoff (preprocessed, item "
+        "tower only)",
     ),
 ):
     setup_gpu_environment()
@@ -545,6 +613,16 @@ def train(
     if export_towers_to_mlflow:
         logger.info("Save towers")
         save_towers(two_tower_model, user_features_config, item_features_config, run_id)
+    if eval_user_table_name and eval_item_table_name:
+        logger.info("Embed the evaluation users and candidate items")
+        save_eval_embeddings(
+            two_tower_model,
+            user_columns,
+            item_columns,
+            eval_user_table_name,
+            eval_item_table_name,
+            batch_size,
+        )
 
 
 if __name__ == "__main__":

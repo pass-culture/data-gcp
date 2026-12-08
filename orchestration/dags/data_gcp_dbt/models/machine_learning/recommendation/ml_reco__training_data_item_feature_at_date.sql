@@ -16,10 +16,26 @@
 -- started (has_availability_history);
 -- - age: days since the item's first offer, and since the work's release.
 with
+    -- Click dates, plus the evaluation cutoff T for every item bookable just
+    -- before T (candidates at T, see ml_reco__two_tower_eval_item).
     events as (
         select distinct item_id, event_date
         from {{ ref("ml_reco__training_data_click") }}
         where item_id is not null and event_date is not null
+        union distinct
+        select distinct
+            offer_item.item_id, {{ two_tower_eval_cutoff_date() }} as event_date
+        from {{ ref("snapshot__bookable_offer") }} as bookable
+        inner join
+            {{ ref("int_applicative__offer_item_id") }} as offer_item
+            on bookable.offer_id = offer_item.offer_id
+        where
+            bookable.dbt_valid_from < timestamp({{ two_tower_eval_cutoff_date() }})
+            and (
+                bookable.dbt_valid_to is null
+                or bookable.dbt_valid_to
+                >= timestamp({{ two_tower_eval_cutoff_date() }})
+            )
     ),
 
     -- Popularity. Each (item, event date) needs the totals before D, D - 7 and

@@ -50,7 +50,9 @@ class TwoTowersModel(tfrs.models.Model):
         self.user_model = SingleTowerModel(
             data=data,
             input_embedding_layers={
-                name: self.load_embedding_layer(layer=layer)
+                name: self.load_embedding_layer(
+                    layer=layer, pretrained_vectors=pretrained_vectors.get(name)
+                )
                 for name, layer in user_features_config.items()
             },
             embedding_size=embedding_size,

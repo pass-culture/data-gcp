@@ -13,6 +13,17 @@ def get_features_by_type(feature_layers: dict, layer_types: list):
     ]
 
 
+def get_lookup_input_features(features: dict) -> list:
+    """Id columns read by `pretrained_lookup` layers, which must be kept even
+    when they have no layer of their own (e.g. item_id in gemma-no-item-id)."""
+    return [
+        layer["input_feature"]
+        for tower in ["user_embedding_layers", "item_embedding_layers"]
+        for layer in features[tower].values()
+        if layer["type"] == "pretrained_lookup"
+    ]
+
+
 def preprocess(
     config_file_name: str = typer.Option(
         ...,
@@ -57,6 +68,9 @@ def preprocess(
     ) + get_features_by_type(
         feature_layers=features["item_embedding_layers"],
         layer_types=["string", "text", "pretrained"],
+    )
+    string_features = list(
+        dict.fromkeys(string_features + get_lookup_input_features(features))
     )
 
     # This cover the case were 'user_id' is not a features of the model

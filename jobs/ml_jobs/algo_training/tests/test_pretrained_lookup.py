@@ -17,7 +17,10 @@ from two_towers_model.models.two_towers_model import (
     TwoTowersModel,
     get_input_columns,
 )
-from two_towers_model.preprocess import get_features_by_type
+from two_towers_model.preprocess import (
+    get_features_by_type,
+    get_lookup_input_features,
+)
 from two_towers_model.utils.layers import PretrainedLookupLayer
 
 CONFIG_PATH = Path(__file__).parents[1] / "two_towers_model/configs"
@@ -25,10 +28,14 @@ EMBEDDING_SIZE = 128
 PROJECTION_SIZE = 32
 
 
+def load_config(name: str) -> OrderedDict:
+    with open(CONFIG_PATH / f"{name}.json") as config_file:
+        return json.load(config_file, object_pairs_hook=OrderedDict)
+
+
 @pytest.fixture
 def gemma_config():
-    with open(CONFIG_PATH / "gemma-features.json") as config_file:
-        return json.load(config_file, object_pairs_hook=OrderedDict)
+    return load_config("gemma-features")
 
 
 @pytest.fixture
@@ -102,37 +109,74 @@ def test_preprocess_ignores_pretrained_lookup(gemma_config):
     assert "item_semantic_embedding" not in string_features
 
 
-def test_load_pretrained_vectors_keeps_training_items(gemma_config, vectors):
+def test_preprocess_keeps_lookup_ids_without_their_own_layer():
+    config = load_config("gemma-no-item-id")
+
+    assert "item_id" not in config["item_embedding_layers"]
+    assert get_lookup_input_features(config) == ["item_id"]
+
+
+@pytest.mark.parametrize(
+    "tower, feature_name, id_column",
+    [
+        ("item_embedding_layers", "item_semantic_embedding", "item_id"),
+        ("user_embedding_layers", "user_semantic_history", "user_id"),
+    ],
+)
+def test_load_pretrained_vectors_keeps_training_ids(
+    tower, feature_name, id_column, vectors
+):
+    config = load_config("gemma-user-history-features")[tower]
+    vector_column = config[feature_name]["vector_column"]
     vectors_df = pd.DataFrame(
         {
-            "item_id": [*vectors, "item_not_in_training"],
-            "all_items_metadata_embedding_128": [
-                *vectors.values(),
-                np.ones(EMBEDDING_SIZE),
-            ],
+            id_column: [*vectors, "id_not_in_training"],
+            vector_column: [*vectors.values(), np.ones(EMBEDDING_SIZE)],
         }
     )
+    training_data = pd.DataFrame({id_column: ["item0", "item1", "item2", "item3"]})
     with (
         patch.object(train, "read_from_gcs", return_value=vectors_df),
         patch.object(train.mlflow, "log_metric") as log_metric,
     ):
+        loaded = train.load_pretrained_vectors(config, training_data)
+
+    assert set(loaded[feature_name]) == {"item0", "item1", "item2"}
+    np.testing.assert_allclose(loaded[feature_name]["item0"], vectors["item0"])
+    log_metric.assert_called_once_with(f"{feature_name}_coverage", 0.75)
+
+
+def test_load_pretrained_vectors_handles_empty_table(gemma_config):
+    vectors_df = pd.DataFrame({"item_id": [], "all_items_metadata_embedding_128": []})
+    with (
+        patch.object(train, "read_from_gcs", return_value=vectors_df),
+        patch.object(train.mlflow, "log_metric"),
+    ):
         loaded = train.load_pretrained_vectors(
-            gemma_config["item_embedding_layers"],
-            pd.Series(["item0", "item1", "item2", "item3"]),
+            gemma_config["item_embedding_layers"], pd.DataFrame({"item_id": ["item0"]})
         )
 
-    assert set(loaded["item_semantic_embedding"]) == {"item0", "item1", "item2"}
-    np.testing.assert_allclose(
-        loaded["item_semantic_embedding"]["item0"], vectors["item0"]
-    )
-    log_metric.assert_called_once_with("item_semantic_embedding_item_coverage", 0.75)
+    assert loaded == {"item_semantic_embedding": {}}
 
 
-def test_two_towers_model_with_pretrained_lookup(gemma_config, vectors, training_data):
-    user_config = gemma_config["user_embedding_layers"]
-    item_config = gemma_config["item_embedding_layers"]
+@pytest.mark.parametrize(
+    "config_name",
+    [
+        "gemma-features",
+        "gemma-item-id-16",
+        "gemma-no-item-id",
+        "gemma-user-history-features",
+    ],
+)
+def test_two_towers_model_with_pretrained_lookup(config_name, vectors, training_data):
+    config = load_config(config_name)
+    user_config = config["user_embedding_layers"]
+    item_config = config["item_embedding_layers"]
     user_columns = get_input_columns(user_config)
     item_columns = get_input_columns(item_config)
+    user_vectors = {
+        f"user{i}": vector for i, vector in enumerate(list(vectors.values())[:2])
+    }
     model = TwoTowersModel(
         data=training_data,
         user_features_config=user_config,
@@ -140,14 +184,19 @@ def test_two_towers_model_with_pretrained_lookup(gemma_config, vectors, training
         user_columns=user_columns,
         item_columns=item_columns,
         embedding_size=16,
-        pretrained_vectors={"item_semantic_embedding": vectors},
+        pretrained_vectors={
+            "item_semantic_embedding": vectors,
+            "user_semantic_history": user_vectors,
+        },
     )
     model.set_task()
     features = train.convert_df_to_tensor_dict(training_data)
 
     item_embeddings = model.item_model({name: features[name] for name in item_columns})
+    user_embeddings = model.user_model({name: features[name] for name in user_columns})
     loss = model.compute_loss(features, training=True)
 
-    assert item_embeddings.shape == (len(training_data), 16)
+    assert item_embeddings.shape == user_embeddings.shape == (len(training_data), 16)
     np.testing.assert_allclose(np.linalg.norm(item_embeddings, axis=1), 1, rtol=1e-5)
+    np.testing.assert_allclose(np.linalg.norm(user_embeddings, axis=1), 1, rtol=1e-5)
     assert np.isfinite(loss.numpy())

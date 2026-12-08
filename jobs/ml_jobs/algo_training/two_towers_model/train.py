@@ -121,28 +121,29 @@ def compute_candidate_sampling_probabilities(data: pd.DataFrame):
 
 
 def load_pretrained_vectors(
-    item_features_config: dict, item_ids: pd.Series
+    layers_config: dict, data: pd.DataFrame
 ) -> dict[str, dict[str, np.ndarray]]:
-    """Loads the vectors of each `pretrained_lookup` item feature, keyed by item_id."""
+    """Loads the vectors of each `pretrained_lookup` feature, keyed by the id in its
+    `input_feature` column, for the ids present in data."""
     pretrained_vectors = {}
-    for name, layer in item_features_config.items():
+    for name, layer in layers_config.items():
         if layer["type"] != "pretrained_lookup":
             continue
+        id_column = layer["input_feature"]
+        ids = data[id_column]
         vectors_df = read_from_gcs(
             storage_path=STORAGE_PATH, table_name=layer["source_table"]
         )
-        vectors_df = vectors_df[vectors_df["item_id"].isin(item_ids)]
-        pretrained_vectors[name] = dict(
-            zip(
-                vectors_df["item_id"],
-                np.stack(vectors_df[layer["vector_column"]].to_numpy()).astype(
-                    "float32"
-                ),
+        vectors_df = vectors_df[vectors_df[id_column].isin(ids)]
+        pretrained_vectors[name] = {
+            id_: np.asarray(vector, dtype="float32")
+            for id_, vector in zip(
+                vectors_df[id_column], vectors_df[layer["vector_column"]]
             )
-        )
-        coverage = len(pretrained_vectors[name]) / item_ids.nunique()
-        logger.info(f"{name}: {coverage:.1%} of training items have a vector")
-        mlflow.log_metric(f"{name}_item_coverage", coverage)
+        }
+        coverage = len(pretrained_vectors[name]) / ids.nunique()
+        logger.info(f"{name}: {coverage:.1%} of training {id_column}s have a vector")
+        mlflow.log_metric(f"{name}_coverage", coverage)
     return pretrained_vectors
 
 
@@ -378,7 +379,7 @@ def train(
     )
 
     pretrained_vectors = load_pretrained_vectors(
-        item_features_config, train_item_data["item_id"]
+        {**user_features_config, **item_features_config}, train_data
     )
 
     logger.info("Create Model")

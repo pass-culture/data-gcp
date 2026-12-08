@@ -129,22 +129,6 @@ The GitHub alert `rule` is `<language>:<key>` (e.g. `python:S6890`); the inline 
 - Fix: `zoneinfo.ZoneInfo("Europe/Paris")` instead of `pytz.timezone(...)`. `pytz` needs `localize()`, `zoneinfo` does not:
   rewrite `tz.localize(dt)` as `dt.replace(tzinfo=tz)`. Run the area tests.
 
-### `githubactions:S8541`, `githubactions:S8544`, `docker:S8541`, `docker:S8544`, `docker:S6506`
-
-- Mechanical, fixed in bulk (`uv sync --locked`/`--frozen` with `--no-build`, `curl --proto '=https'`). Skip in triage.
-- `--no-build` fails on any locked package with no wheel for the job's Python (sdist only in `uv.lock`).
-  Do **not** list it in `[tool.uv] no-binary-package`: that option means "never use a wheel, always build
-  from source", so it forces the build that `--no-build` is meant to prevent, and the build needs a compiler
-  when the package has C/Cython code. The job images (`*-slim`) have none: the pod fails with
-  `Unknown compiler(s)` (e.g. `metabase-dbt` with `pandas==2.2.2` on Python 3.13).
-  For each sdist-only package, in this order:
-  1. Bump it to the smallest version that publishes a wheel for the job's Python
-     (e.g. `pandas 2.2.2` → `2.2.3` for cp313), then `uv lock`.
-  2. If the package is not imported by the job (`grep -rn "import <module>\|from <module>"`), remove it.
-  3. Only if no wheel exists at all (never published, e.g. `contentful`, `brevo-python`, `flask-testing`,
-     `scikit-surprise`): list it in `no-binary-package`, and check that it is pure Python, or that the
-     environment running the job has a compiler. Otherwise it is a blocker: report it, do not lock it.
-
 ### `githubactions:S8233`
 
 - Write permissions at workflow level: move them to the jobs that need them, set `contents: read` at workflow level.

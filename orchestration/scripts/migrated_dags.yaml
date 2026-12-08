@@ -140,3 +140,8 @@ dags_in_paris:
       int_firebase: [native_consultation, institutional_event_flattened, pro_experiment, native_daily_user_home_module] # --full-refresh limited to 1 year / 24 months / 6 months; native_daily_user_home_module only computes the run date
       analytics: [bookable_partner_history, native_consultation, native_daily_offer_consultation, native_daily_home_module_conversion, native_daily_home_recommendation_offer, firebase_aggregated_daily_campaign_events, pro_log] # --full-refresh limited (3 months / 1 year / 60 days / 48 months) or one partition per run; pro_log is built from expiring raw.stdout logs
       backend: [favorites_not_booked, marketing_pro_email_churned_40_days_ago, marketing_pro_email_last_booking_40_days_ago, marketing_pro_live_show_email_churned_40_days_ago, marketing_pro_live_show_email_last_booking_40_days_ago, stats_display_top_3_most_consulted_offers_last_30_days] # one partition per run, no full-refresh branch
+  dbt_artifacts:
+    source_dataset: dbt_artifacts
+    # Elementary history (append-only, read for reports over days_back and for the
+    # airflow-invocation dedup in common/hooks/monitoring.py)
+    tables_to_copy: [dbt_invocations, dbt_run_results, model_run_results, snapshot_run_results, elementary_test_results, test_result_rows, data_monitoring_metrics, schema_columns_snapshot, anomaly_threshold_sensitivity]

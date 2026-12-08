@@ -1,9 +1,10 @@
 import os
 from datetime import datetime
-from typing import List, Set
+from typing import List, Optional, Set
 
-from common.bigquery_client import BigQueryClient
+import google.auth
 from common.config import (
+    DBT_IMPERSONATION_SA,
     DE_BIGQUERY_DATA_EXPORT_BUCKET_NAME,
     ELEMENTARY_REPORT_URL,
     ENV_SHORT_NAME,
@@ -11,6 +12,7 @@ from common.config import (
     PATH_TO_DBT_PROJECT,
     PATH_TO_DBT_TARGET,
 )
+from elementary.clients.gcs.client import GCSClient
 from elementary.config.config import Config
 from elementary.monitor.data_monitoring.alerts.data_monitoring_alerts import (
     DataMonitoringAlerts,
@@ -22,6 +24,33 @@ from elementary.monitor.data_monitoring.schema import FiltersSchema
 from elementary.monitor.fetchers.models.models import ModelsFetcher
 from elementary.monitor.fetchers.models.schema import ModelRunSchema
 from elementary.tracking.anonymous_tracking import AnonymousCommandLineTracking
+from google.auth import impersonated_credentials
+from google.auth.credentials import Credentials
+from google.cloud import bigquery
+
+_CLOUD_PLATFORM_SCOPE = "https://www.googleapis.com/auth/cloud-platform"
+
+
+def _get_dbt_credentials() -> Optional[Credentials]:
+    """Credentials of the dbt service account on the new datacenter.
+
+    dbt itself impersonates this SA through profiles.yml; the Python calls below
+    (BigQuery query, elementary report upload to GCS) don't go through dbt, so
+    they impersonate it explicitly to run with the same identity. Returns None on
+    the old datacenter to keep the default (worker) credentials.
+    """
+    if not DBT_IMPERSONATION_SA:
+        return None
+    source_credentials, _ = google.auth.default(scopes=[_CLOUD_PLATFORM_SCOPE])
+    return impersonated_credentials.Credentials(
+        source_credentials=source_credentials,
+        target_principal=DBT_IMPERSONATION_SA,
+        target_scopes=[_CLOUD_PLATFORM_SCOPE],
+    )
+
+
+if DBT_IMPERSONATION_SA:
+    GCSClient.get_credentials = staticmethod(lambda config: _get_dbt_credentials())
 
 
 def _get_airflow_invocation_ids() -> Set[str]:
@@ -42,7 +71,11 @@ def _get_airflow_invocation_ids() -> Set[str]:
         FROM `{GCP_PROJECT_ID}.{dataset}.dbt_invocations`
         WHERE orchestrator = 'airflow'
     """
-    return set(BigQueryClient().query(query)["invocation_id"])
+    return set(
+        bigquery.Client(project=GCP_PROJECT_ID, credentials=_get_dbt_credentials())
+        .query(query)
+        .to_dataframe()["invocation_id"]
+    )
 
 
 def _dedup_runs_by_last_invocation_per_day(

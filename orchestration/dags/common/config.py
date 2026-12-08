@@ -96,6 +96,17 @@ ETL_IMPERSONATION_SA = (
     os.environ.get("ETL_IMPERSONATION_SA") or _default_etl_impersonation_sa()
 )
 
+
+def _default_dbt_impersonation_sa() -> str | None:
+    if GCP_PROJECT_ID.startswith("pc-data-"):
+        return f"sa-airflow-dags-rcs-{ENV_SHORT_NAME}-dbt@{GCP_PROJECT_ID}.iam.gserviceaccount.com"
+    return None
+
+
+DBT_IMPERSONATION_SA = (
+    os.environ.get("DBT_IMPERSONATION_SA") or _default_dbt_impersonation_sa()
+)
+
 DEPLOYMENT_TAG = os.environ.get(
     "DEPLOYMENT_TAG", os.environ.get("LOCAL_TAG", "airflow-local")
 )
@@ -170,7 +181,10 @@ DE_BIGQUERY_DATA_IMPORT_BUCKET_NAME = os.environ.get(
     else f"de-bigquery-data-import-{ENV_SHORT_NAME}",
 )
 DE_BIGQUERY_DATA_EXPORT_BUCKET_NAME = os.environ.get(
-    "DE_BIGQUERY_DATA_EXPORT_BUCKET_NAME", f"de-bigquery-data-export-{ENV_SHORT_NAME}"
+    "DE_BIGQUERY_DATA_EXPORT_BUCKET_NAME",
+    f"de-bigquery-data-export-eu-{ENV_SHORT_NAME}"
+    if GCP_PROJECT_ID.startswith("pc-data-")
+    else f"de-bigquery-data-export-{ENV_SHORT_NAME}",
 )
 DS_DATA_ARCHIVE_BUCKET_NAME = os.environ.get(
     "DS_DATA_ARCHIVE_BUCKET_NAME", f"ds-data-archive-{ENV_SHORT_NAME}"

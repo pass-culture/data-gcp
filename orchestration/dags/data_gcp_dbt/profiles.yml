@@ -104,8 +104,9 @@ elementary:
       dataset: dbt_artifacts_stg
       type: bigquery
       method: oauth
-      project: passculture-data-ehp
-      location: europe-west1
+      project: "{{ env_var('GCP_PROJECT_ID', 'passculture-data-ehp') }}"
+      location: "{{ 'europe-west9' if env_var('GCP_PROJECT_ID', 'passculture-data-ehp').startswith('pc-data-') else 'europe-west1' }}"
+      impersonate_service_account: "{{ 'sa-airflow-dags-rcs-stg-dbt@pc-data-stg.iam.gserviceaccount.com' if env_var('GCP_PROJECT_ID', 'passculture-data-ehp').startswith('pc-data-') else '' }}"
       threads: 2
     prod:
       dataset: dbt_artifacts_prod
@@ -113,6 +114,23 @@ elementary:
       method: oauth
       project: passculture-data-prod
       location: europe-west1
+      threads: 2
+    # Targets of the new Airflow (new datacenter, Paris)
+    tst:
+      dataset: dbt_artifacts_tst
+      type: bigquery
+      method: oauth
+      project: pc-data-tst
+      location: europe-west9
+      impersonate_service_account: sa-airflow-dags-rcs-tst-dbt@pc-data-tst.iam.gserviceaccount.com
+      threads: 2
+    prd:
+      dataset: dbt_artifacts_prd
+      type: bigquery
+      method: oauth
+      project: pc-data-prd
+      location: europe-west9
+      impersonate_service_account: sa-airflow-dags-rcs-prd-dbt@pc-data-prd.iam.gserviceaccount.com
       threads: 2
 
 CI:

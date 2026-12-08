@@ -189,9 +189,8 @@ select
 from {{ ref("int_firebase__native_event_flattened") }}
 where
     not is_anomaly
-    {% if target.profile_name != "CI" %} and {% endif %}
-    {% if is_incremental() %}
-        event_date between date_sub(
+    {% if target.profile_name != "CI" and is_incremental() %}
+        and event_date between date_sub(
             date("{{ ds() }}"), interval {{ var("lookback_days", 3) }} day
         ) and date("{{ ds() }}")
     {% endif %}

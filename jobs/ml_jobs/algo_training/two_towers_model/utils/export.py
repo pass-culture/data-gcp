@@ -156,7 +156,7 @@ def input_layout(features_config: Dict[str, Dict]) -> List[Dict]:
 def _layer_kinds(sequential: tf.keras.Sequential) -> Dict[str, tf.keras.layers.Layer]:
     """The encoder's layers by role (lookup, text, embedding, pooling, log, normalization,
     dense), found by class so the manifest follows the code, not the layer names."""
-    from two_towers_model.utils.layers import ShiftedLog
+    from two_towers_model.utils.layers import IdDropout, ShiftedLog, SliceFirst
 
     roles = {}
     for layer in sequential.layers:
@@ -170,6 +170,12 @@ def _layer_kinds(sequential: tf.keras.Sequential) -> Dict[str, tf.keras.layers.L
             roles["pooling"] = layer
         elif isinstance(layer, ShiftedLog):
             roles["log"] = layer
+        elif isinstance(layer, IdDropout):
+            roles["id_dropout"] = layer
+        elif isinstance(layer, SliceFirst):
+            roles["slice"] = layer
+        elif isinstance(layer, tf.keras.layers.UnitNormalization):
+            roles.setdefault("l2", []).append(layer)
         elif isinstance(layer, tf.keras.layers.Normalization):
             roles["normalization"] = layer
         elif isinstance(layer, tf.keras.layers.Dense):
@@ -204,10 +210,23 @@ def _block_manifest(
             "padding_included": not mask_zero,
             "pooling": type(roles.get("pooling")).__name__,
         }
+    elif "slice" in roles:
+        dense = roles.get("dense")
+        out["encoder"] = {
+            "kind": "vector_projection",
+            "input_dim": roles["slice"].size,
+            "input_l2": len(roles.get("l2", [])) >= 1,
+            "output_l2": len(roles.get("l2", [])) >= 2,
+            "units": int(dense.get_config()["units"]) if dense is not None else None,
+        }
+        if dense is not None:
+            out["weights"]["kernel"] = keys.get(dense.kernel.ref())
+            out["weights"]["bias"] = keys.get(dense.bias.ref())
     elif "lookup" in roles and embedding is not None:
         out["encoder"] = {
             "kind": "lookup" if embedding.trainable else "pretrained_lookup",
             "trainable": bool(embedding.trainable),
+            "id_dropout": roles["id_dropout"].rate if "id_dropout" in roles else 0.0,
         }
     elif "normalization" in roles:
         log = roles.get("log")
@@ -261,6 +280,14 @@ def _task_manifest(two_tower_model) -> Dict:
         "logq": True,
         "candidate_probability": "share of training rows per item id",
         "remove_accidental_hits": bool(getattr(task, "_remove_accidental_hits", False)),
+        "bidirectional": bool(getattr(two_tower_model, "_bidirectional_loss", False)),
+        "item_logq_beta": getattr(two_tower_model, "_item_logq_beta", 1.0),
+        "loss_lambda": getattr(two_tower_model, "_loss_lambda", None)
+        if getattr(two_tower_model, "_bidirectional_loss", False)
+        else None,
+        "user_logq_beta": getattr(two_tower_model, "_user_logq_beta", None)
+        if getattr(two_tower_model, "_bidirectional_loss", False)
+        else None,
         "num_hard_negatives": getattr(task, "_num_hard_negatives", None),
     }
 

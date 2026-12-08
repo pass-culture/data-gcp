@@ -9,6 +9,7 @@ import json
 from collections import OrderedDict
 
 import mlflow
+import numpy as np
 import pandas as pd
 import tensorflow as tf
 import typer
@@ -66,11 +67,54 @@ def load_features(config_file_name: str):
     )
 
 
+def load_training_options(config_file_name: str) -> dict:
+    """Optional "training" block of the feature config, e.g.
+    {"remove_accidental_hits": true, "bidirectional_loss": true, "user_logq_beta": 1.0}.
+    Also "learning_rate" (Adam, initial) and "epochs" (maximum number of epochs, each
+    1 / EPOCH_COUNT_PER_SHUFFLE of the data; early stopping may end sooner).
+    Also "item_logq_beta" (default 1.0) and "loss_lambda" (weight of user -> item in
+    the bidirectional loss, default 0.5).
+    Absent keys keep the defaults (False, False, 1.0, LEARNING_RATE, N_EPOCHS)."""
+    with open(
+        f"{MODEL_DIR}/{CONFIGS_PATH}/{config_file_name}.json",
+        mode="r",
+        encoding="utf-8",
+    ) as config_file:
+        options = json.load(config_file).get("training", {})
+    return {
+        "remove_accidental_hits": bool(options.get("remove_accidental_hits", False)),
+        "bidirectional_loss": bool(options.get("bidirectional_loss", False)),
+        "user_logq_beta": float(options.get("user_logq_beta", 1.0)),
+        "item_logq_beta": float(options.get("item_logq_beta", 1.0)),
+        "loss_lambda": float(options.get("loss_lambda", 0.5)),
+        "learning_rate": float(options.get("learning_rate", LEARNING_RATE)),
+        "epochs": int(options.get("epochs", N_EPOCHS)),
+    }
+
+
+def is_vector_column(column: pd.Series) -> bool:
+    """Whether a column holds one array per row (a precomputed embedding).
+
+    >>> is_vector_column(pd.Series([np.zeros(3), np.ones(3)]))
+    True
+    >>> is_vector_column(pd.Series(["a", "b"]))
+    False
+    """
+    return (
+        column.dtype == "object"
+        and len(column) > 0
+        and isinstance(column.iloc[0], (np.ndarray, list))
+    )
+
+
 def convert_df_to_tensor_dict(df: pd.DataFrame) -> dict[str, tf.Tensor]:
     features_dict = {}
 
     for column in df.columns:
-        if df[column].dtype == "object":
+        if is_vector_column(df[column]):
+            # precomputed embedding: one array per row -> (rows, dims) matrix
+            features_dict[column] = np.stack(df[column].to_numpy()).astype(np.float32)
+        elif df[column].dtype == "object":
             features_dict[column] = df[column].astype(str).values
         else:
             features_dict[column] = df[column].values
@@ -87,35 +131,60 @@ def load_datasets(
     """Loads and prepares training and validation datasets."""
     logger.info("Loading & processing datasets")
 
-    train_data = read_from_gcs(
+    raw_train_data = read_from_gcs(
         storage_path=STORAGE_PATH, table_name=training_table_name
-    )[user_columns + item_columns].pipe(compute_candidate_sampling_probabilities)
+    )
+    train_data = raw_train_data[user_columns + item_columns].pipe(
+        compute_candidate_sampling_probabilities
+    )
 
     validation_data = read_from_gcs(
         storage_path=STORAGE_PATH, table_name=validation_table_name
     )[user_columns + item_columns].pipe(compute_candidate_sampling_probabilities)
 
-    train_user_data = (
-        train_data[user_columns]
-        .drop_duplicates(subset=[input_prediction_feature])
-        .reset_index(drop=True)
+    train_user_data = latest_feature_rows(
+        raw_train_data, user_columns, key=input_prediction_feature
     )
-    train_item_data = (
-        train_data[item_columns]
-        .drop_duplicates(subset=["item_id"])
-        .reset_index(drop=True)
-    )
+    train_item_data = latest_feature_rows(raw_train_data, item_columns, key="item_id")
 
     return train_data, validation_data, train_user_data, train_item_data
 
 
+def latest_feature_rows(
+    data: pd.DataFrame, columns: list[str], key: str
+) -> pd.DataFrame:
+    """One row of features per key, used for the final embeddings.
+
+    With features at the date of each event (an event_date column), an id has several
+    feature values: keep its most recent ones. Without it, keep the first row.
+
+    >>> data = pd.DataFrame(
+    ...     {"item_id": ["a", "a", "b"], "price": [10, 12, 5],
+    ...      "event_date": ["2026-01-01", "2026-02-01", "2026-01-15"]}
+    ... )
+    >>> latest_feature_rows(data, ["item_id", "price"], key="item_id").to_dict("list")
+    {'item_id': ['a', 'b'], 'price': [12, 5]}
+    >>> latest_feature_rows(data.drop(columns="event_date"), ["item_id", "price"], key="item_id")["price"].tolist()
+    [10, 5]
+    """
+    if "event_date" in data.columns:
+        data = data.sort_values("event_date", ascending=False, kind="stable")
+    return data[columns].drop_duplicates(subset=[key]).reset_index(drop=True)
+
+
 def compute_candidate_sampling_probabilities(data: pd.DataFrame):
-    dict = data["item_id"].value_counts(normalize=True).to_dict()
+    """Share of the rows of each item (log-Q of the user -> item softmax) and of each
+    user (log-Q of the item -> user softmax, used by the bidirectional loss)."""
+    item_share = data["item_id"].value_counts(normalize=True).to_dict()
+    user_share = data["user_id"].value_counts(normalize=True).to_dict()
     return data.assign(
         **{
             "candidate_sampling_probability": data["item_id"]
-            .map(dict)
-            .astype("float32")
+            .map(item_share)
+            .astype("float32"),
+            "user_sampling_probability": data["user_id"]
+            .map(user_share)
+            .astype("float32"),
         }
     )
 
@@ -189,8 +258,8 @@ def log_mlflow_params(
     mlflow.log_params(
         {
             "environment": ENV_SHORT_NAME,
-            "learning_rate": LEARNING_RATE,
-            "epoch_number": N_EPOCHS,
+            "learning_rate": extra_params.pop("learning_rate", LEARNING_RATE),
+            "epoch_number": extra_params.pop("epochs", N_EPOCHS),
             "git_branch": get_git_current_branch(),
             **extra_params,
         }
@@ -207,6 +276,8 @@ def train_two_tower_model(
     training_steps: int,
     validation_steps: int,
     run_id: int,
+    learning_rate: float = LEARNING_RATE,
+    epochs: int = N_EPOCHS,
 ):
     """
     Trains a two-tower model with early stopping and learning rate reduction.
@@ -234,13 +305,13 @@ def train_two_tower_model(
     # No validation on metrics during training
     two_tower_model.set_task(item_dataset=None)
     two_tower_model.compile(
-        optimizer=tf.keras.optimizers.Adam(learning_rate=LEARNING_RATE)
+        optimizer=tf.keras.optimizers.Adam(learning_rate=learning_rate)
     )
 
     repeated_train_dataset = train_dataset.repeat()
     two_tower_model.fit(
         repeated_train_dataset,
-        epochs=N_EPOCHS,
+        epochs=epochs,
         steps_per_epoch=training_steps,
         validation_data=validation_dataset,
         validation_steps=validation_steps,
@@ -376,6 +447,7 @@ def train(
         load_features(config_file_name)
     )
 
+    training_options = load_training_options(config_file_name)
     user_columns = list(user_features_config.keys())
     item_columns = list(item_features_config.keys())
 
@@ -400,6 +472,7 @@ def train(
             "item_count": len(train_item_data),
             "item_feature_count": len(item_features_config.keys()),
             "epoch_count_per_shuffle": EPOCH_COUNT_PER_SHUFFLE,
+            **training_options,
         },
     )
 
@@ -411,6 +484,11 @@ def train(
         user_columns=user_columns,
         item_columns=item_columns,
         embedding_size=embedding_size,
+        remove_accidental_hits=training_options["remove_accidental_hits"],
+        bidirectional_loss=training_options["bidirectional_loss"],
+        user_logq_beta=training_options["user_logq_beta"],
+        item_logq_beta=training_options["item_logq_beta"],
+        loss_lambda=training_options["loss_lambda"],
     )
 
     logger.info("Training Model")
@@ -423,6 +501,8 @@ def train(
         training_steps=training_steps,
         validation_steps=validation_steps,
         run_id=run_id,
+        learning_rate=training_options["learning_rate"],
+        epochs=training_options["epochs"],
     )
 
     logger.info("Compute embeddings and save Model")
@@ -447,8 +527,8 @@ def train(
                     "batch_size": batch_size,
                     "embedding_size": embedding_size,
                     "optimizer": "adam",
-                    "learning_rate": LEARNING_RATE,
-                    "epochs": N_EPOCHS,
+                    "learning_rate": training_options["learning_rate"],
+                    "epochs": training_options["epochs"],
                     "epoch_count_per_shuffle": EPOCH_COUNT_PER_SHUFFLE,
                 },
                 "provenance": {

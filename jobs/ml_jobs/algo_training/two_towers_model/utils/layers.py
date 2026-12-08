@@ -27,6 +27,36 @@ class CustomInputLayer(ABC):
         return NotImplementedError
 
 
+class IdDropout(tf.keras.layers.Layer):
+    """During training only, replaces each looked-up id by the unknown index (0) with
+    probability `rate`, so the tower also learns to encode a row from its features alone
+    and the unknown-id embedding row is trained (cold start). No weights; identity at
+    inference."""
+
+    def __init__(self, rate: float, oov_index: int = 0, **kwargs):
+        kwargs["trainable"] = False
+        super().__init__(**kwargs)
+        if not 0.0 <= rate < 1.0:
+            raise ValueError(f"IdDropout rate must be in [0, 1), got {rate}")
+        self.rate = float(rate)
+        self.oov_index = int(oov_index)
+
+    def call(self, inputs, training=None):
+        if not training or self.rate == 0.0:
+            return inputs
+        dropped = tf.random.uniform(tf.shape(inputs)) < self.rate
+        return tf.where(
+            dropped,
+            tf.fill(tf.shape(inputs), tf.cast(self.oov_index, inputs.dtype)),
+            inputs,
+        )
+
+    def get_config(self):
+        config = super().get_config()
+        config.update({"rate": self.rate, "oov_index": self.oov_index})
+        return config
+
+
 @dataclass
 class StringEmbeddingLayer(CustomInputLayer):
     """StringEmbeddingLayer for creating string embedding layers.
@@ -43,12 +73,15 @@ class StringEmbeddingLayer(CustomInputLayer):
     """
 
     embedding_size: int
+    id_dropout: float = 0.0
 
     def build_sequential_layer(
         self, input_data: np.ndarray, name: Optional[str] = None
     ) -> tf.keras.Sequential:
         """
         Creates a sequential layer with string lookup and embedding.
+        With id_dropout > 0, an IdDropout layer between them sends a share of the ids
+        to the unknown index during training.
         This method builds a sequential model that first converts string inputs to indices
         using a vocabulary derived from the input data, then maps those indices to
         dense embeddings of the specified size.
@@ -60,9 +93,15 @@ class StringEmbeddingLayer(CustomInputLayer):
             tf.keras.Sequential: A sequential model with StringLookup and Embedding layers.
         """
 
+        id_dropout = (
+            [IdDropout(self.id_dropout, name=_layer_name(name, "id_dropout"))]
+            if self.id_dropout > 0
+            else []
+        )
         return tf.keras.Sequential(
             [
                 StringLookup(vocabulary=input_data, name=_layer_name(name, "lookup")),
+                *id_dropout,
                 # We add an additional embedding to account for unknown tokens.
                 Embedding(
                     input_dim=len(input_data) + 1,
@@ -238,6 +277,70 @@ class TextEmbeddingLayer(CustomInputLayer):
                 ),
                 tf.keras.layers.GlobalAveragePooling1D(
                     name=_layer_name(name, "pooling")
+                ),
+            ],
+            name=name,
+        )
+
+
+class SliceFirst(tf.keras.layers.Layer):
+    """Keeps the first `size` dimensions of a vector (Matryoshka truncation of a
+    precomputed embedding). Fixed: no weights, never trained."""
+
+    def __init__(self, size: int, **kwargs):
+        kwargs["trainable"] = False
+        super().__init__(**kwargs)
+        if size <= 0:
+            raise ValueError(f"SliceFirst size must be > 0, got {size}")
+        self.size = int(size)
+
+    def build(self, input_shape):
+        last_dim = input_shape[-1]
+        if last_dim is not None and last_dim < self.size:
+            raise ValueError(
+                f"{self.name}: input vectors have {last_dim} dimensions, "
+                f"fewer than the {self.size} to keep"
+            )
+        super().build(input_shape)
+
+    def call(self, inputs):
+        return inputs[..., : self.size]
+
+    def get_config(self):
+        config = super().get_config()
+        config.update({"size": self.size})
+        return config
+
+
+@dataclass
+class VectorEmbeddingLayer(CustomInputLayer):
+    """Encoder of a precomputed embedding (e.g. embedding-gemma item vectors).
+
+    Keeps the first `input_dim` dimensions (Matryoshka truncation), L2-normalises
+    them, projects them with a Dense layer of `embedding_size` units and
+    L2-normalises the result. A missing vector (zeros) gives the normalised bias.
+    Attributes:
+        embedding_size: Output dimension of the projection.
+        input_dim: Number of leading dimensions kept from the input vector.
+    """
+
+    embedding_size: int
+    input_dim: int = 128
+
+    def build_sequential_layer(
+        self, input_data: Optional[np.ndarray] = None, name: Optional[str] = None
+    ) -> tf.keras.Sequential:
+        return tf.keras.Sequential(
+            [
+                SliceFirst(self.input_dim, name=_layer_name(name, "slice")),
+                tf.keras.layers.UnitNormalization(
+                    axis=-1, name=_layer_name(name, "input_l2")
+                ),
+                tf.keras.layers.Dense(
+                    self.embedding_size, name=_layer_name(name, "projection")
+                ),
+                tf.keras.layers.UnitNormalization(
+                    axis=-1, name=_layer_name(name, "output_l2")
                 ),
             ],
             name=name,

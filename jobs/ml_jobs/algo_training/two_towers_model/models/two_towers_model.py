@@ -10,9 +10,38 @@ from two_towers_model.utils.layers import (
     PretainedEmbeddingLayer,
     StringEmbeddingLayer,
     TextEmbeddingLayer,
+    VectorEmbeddingLayer,
 )
 
 TEMPERATURE = 0.05
+
+
+def item_to_user_loss(
+    user_embeddings: tf.Tensor,
+    item_embeddings: tf.Tensor,
+    user_sampling_probability: tf.Tensor,
+    temperature: float,
+    loss: tf.keras.losses.Loss,
+    user_ids: tf.Tensor = None,
+    user_logq_beta: float = 1.0,
+) -> tf.Tensor:
+    """Item -> user direction of the in-batch softmax (L_i->u, by column of S).
+
+    With S = U V^T / temperature, row k of S^T is item i_k scored against the B users
+    of the batch; the true user of row k is the positive. The user log-Q correction
+    -user_logq_beta * log p(user) is subtracted from each candidate user's score, and,
+    when user_ids are given, other rows of the same user are masked (accidental hits).
+    Same steps and order as tfrs.tasks.Retrieval for the user -> item direction.
+    """
+    scores = tf.linalg.matmul(item_embeddings, user_embeddings, transpose_b=True)
+    scores = scores / temperature
+    scores = scores - user_logq_beta * tf.math.log(
+        tf.clip_by_value(user_sampling_probability, 1e-6, 1.0)
+    )
+    labels = tf.eye(tf.shape(scores)[0], tf.shape(scores)[1])
+    if user_ids is not None:
+        scores = tfrs.layers.loss.RemoveAccidentalHits()(labels, scores, user_ids)
+    return loss(y_true=labels, y_pred=scores)
 
 
 class TwoTowersModel(tfrs.models.Model):
@@ -24,8 +53,30 @@ class TwoTowersModel(tfrs.models.Model):
         user_columns: list,
         item_columns: list,
         embedding_size: int,
+        remove_accidental_hits: bool = False,
+        bidirectional_loss: bool = False,
+        user_logq_beta: float = 1.0,
+        item_logq_beta: float = 1.0,
+        loss_lambda: float = 0.5,
     ):
+        """remove_accidental_hits: in the in-batch softmax, ignore the other rows of the
+        batch that have the same item (user -> item) or the same user (item -> user) as
+        the positive: they are not negatives.
+        item_logq_beta: weight beta_i of the item log-Q correction of L_u->i,
+        -beta_i * log p(item) on each candidate item (column of S); 1 = TFRS default.
+        bidirectional_loss: CLIP-style loss,
+        L = loss_lambda * L_u->i + (1 - loss_lambda) * L_i->u, where L_i->u is the
+        cross-entropy of each item over the users of the batch, with the user log-Q
+        correction -user_logq_beta * log p(user) (see item_to_user_loss).
+        loss_lambda: weight of the retrieval direction (user -> item), in [0.5, 1]."""
+        if not 0.5 <= loss_lambda <= 1.0:
+            raise ValueError(f"loss_lambda must be in [0.5, 1], got {loss_lambda}")
         super().__init__()
+        self._remove_accidental_hits = remove_accidental_hits
+        self._bidirectional_loss = bidirectional_loss
+        self._user_logq_beta = float(user_logq_beta)
+        self._item_logq_beta = float(item_logq_beta)
+        self._loss_lambda = float(loss_lambda)
         self._user_feature_names = user_columns
         self._item_feature_names = item_columns
         self._item_idx = self._item_feature_names.index("item_id")
@@ -41,6 +92,8 @@ class TwoTowersModel(tfrs.models.Model):
                     transform=layer.get("transform"),
                     log1p_shift=layer.get("log1p_shift", 1.0),
                     log1p_scale=layer.get("log1p_scale", 1.0),
+                    input_dim=layer.get("input_dim", 128),
+                    id_dropout=layer.get("id_dropout", 0.0),
                 )
                 for name, layer in user_features_config.items()
             },
@@ -62,6 +115,8 @@ class TwoTowersModel(tfrs.models.Model):
                     transform=layer.get("transform"),
                     log1p_shift=layer.get("log1p_shift", 1.0),
                     log1p_scale=layer.get("log1p_scale", 1.0),
+                    input_dim=layer.get("input_dim", 128),
+                    id_dropout=layer.get("id_dropout", 0.0),
                 )
                 for name, layer in item_features_config.items()
             },
@@ -77,6 +132,7 @@ class TwoTowersModel(tfrs.models.Model):
             ),
             metrics=self.get_metrics(item_dataset) if item_dataset else None,
             temperature=TEMPERATURE,
+            remove_accidental_hits=self._remove_accidental_hits,
         )
 
     def get_metrics(self, item_dataset):
@@ -99,12 +155,20 @@ class TwoTowersModel(tfrs.models.Model):
         transform: str = None,
         log1p_shift: float = 1.0,
         log1p_scale: float = 1.0,
+        input_dim: int = 128,
+        id_dropout: float = 0.0,
     ):
-        """transform: optional numeric transform of an "int" feature (see
+        """id_dropout: share of a "string" feature's values sent to the unknown index
+        during training (IdDropout), e.g. for user_id and item_id.
+        input_dim: leading dimensions kept by a "vector" feature (precomputed
+        embedding, see VectorEmbeddingLayer).
+        transform: optional numeric transform of an "int" feature (see
         NumericalFeatureProcessor): None or "log1p", t(x) = ln((x + log1p_shift) / log1p_scale),
         fixed (config keys "log1p_shift", "log1p_scale", default 1 and 1 = log1p)."""
         embedding_layers = {
-            "string": StringEmbeddingLayer(embedding_size=embedding_size),
+            "string": StringEmbeddingLayer(
+                embedding_size=embedding_size, id_dropout=id_dropout
+            ),
             "int": NumericalFeatureProcessor(
                 output_size=embedding_size,
                 transform=transform,
@@ -112,6 +176,9 @@ class TwoTowersModel(tfrs.models.Model):
                 log1p_scale=log1p_scale,
             ),
             "text": TextEmbeddingLayer(embedding_size=embedding_size),
+            "vector": VectorEmbeddingLayer(
+                embedding_size=embedding_size, input_dim=input_dim
+            ),
             "pretrained": PretainedEmbeddingLayer(
                 embedding_size=embedding_size,
                 embedding_initialisation_weights=embedding_initialisation_weights,
@@ -126,17 +193,39 @@ class TwoTowersModel(tfrs.models.Model):
     def compute_loss(self, features, training=False):
         user_features = {name: features[name] for name in self._user_feature_names}
         item_features = {name: features[name] for name in self._item_feature_names}
+        # TFRS subtracts log(p); p ** beta_i gives -beta_i * log(p).
         candidate_sampling_probability = features["candidate_sampling_probability"]
+        if self._item_logq_beta != 1.0:
+            candidate_sampling_probability = tf.pow(
+                candidate_sampling_probability, self._item_logq_beta
+            )
 
         user_embeddings = self.user_model(user_features, training=training)
         item_embeddings = self.item_model(item_features, training=training)
 
-        return self.task(
+        user_to_item_loss = self.task(
             query_embeddings=user_embeddings,
             candidate_embeddings=item_embeddings,
             compute_metrics=not training,
             compute_batch_metrics=not training,
             candidate_sampling_probability=candidate_sampling_probability,
+            # Item ids are only needed to remove accidental hits; not passed otherwise
+            # to keep the metrics unchanged.
+            candidate_ids=features["item_id"] if self._remove_accidental_hits else None,
+        )
+        if not self._bidirectional_loss:
+            return user_to_item_loss
+
+        return self._loss_lambda * user_to_item_loss + (1.0 - self._loss_lambda) * (
+            item_to_user_loss(
+                user_embeddings=user_embeddings,
+                item_embeddings=item_embeddings,
+                user_sampling_probability=features["user_sampling_probability"],
+                user_ids=features["user_id"] if self._remove_accidental_hits else None,
+                temperature=TEMPERATURE,
+                user_logq_beta=self._user_logq_beta,
+                loss=self.task._loss,
+            )
         )
 
 
@@ -161,6 +250,8 @@ class SingleTowerModel(tf.keras.models.Model):
         for layer_name_, layer_class in self.input_embedding_layers.items():
             if isinstance(layer_class, NumericalFeatureProcessor):
                 training_data = self.data[layer_name_]
+            elif isinstance(layer_class, VectorEmbeddingLayer):
+                training_data = None  # nothing to adapt; arrays are not hashable
             else:
                 training_data = self.data[layer_name_].unique()
             self._embedding_layers[layer_name_] = layer_class.build_sequential_layer(
@@ -179,7 +270,7 @@ class SingleTowerModel(tf.keras.models.Model):
 
         feature_embeddings = []
         for feature_name, embedding_layer in self._embedding_layers.items():
-            processed = embedding_layer(features[feature_name])
+            processed = embedding_layer(features[feature_name], training=training)
             logger.debug(f"Processed {feature_name} embedding shape: {processed.shape}")
             feature_embeddings.append(processed)
 

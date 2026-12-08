@@ -6,7 +6,7 @@ description = "Metabase-DBT integration job"
 requires-python = ">=3.13,<3.14"
 
 dependencies = [
-    "pandas==2.2.2",
+    "pandas==2.2.3",
     "pandas_gbq==0.35.0",
     "requests>=2.33.0",
     "google-cloud-storage==2.19.0",
@@ -58,7 +58,6 @@ runtime-evaluated-base-classes = ["pydantic.BaseModel"]
 
 [tool.uv]
 exclude-newer = "7 days"
-no-binary-package = ["pandas"]
 constraint-dependencies = [
     "certifi >= 2026.10.18", # certifi advisory
     "cryptography >= 48.0.1", # GHSA-537c-gmf6-5ccf,

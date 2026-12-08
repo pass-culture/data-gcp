@@ -270,17 +270,17 @@ sources:
       - name: siren_legal_category_labels
       - name: qpi_answers_v1
         external:
-          location: "gs://de-bigquery-data-archive-{{var('ENV_SHORT_NAME')}}/archive/2024/08/raw_{{var('ENV_SHORT_NAME')}}/qpi_answers_v1.jsonl"
+          location: "gs://de-bigquery-data-archive-{{ 'eu-' if target.project.startswith('pc-data-') else '' }}{{var('ENV_SHORT_NAME')}}/archive/2024/08/raw_{{var('ENV_SHORT_NAME')}}/qpi_answers_v1.jsonl"
           options:
             format: NEWLINE_DELIMITED_JSON
       - name: qpi_answers_v2
         external:
-          location: "gs://de-bigquery-data-archive-{{var('ENV_SHORT_NAME')}}/archive/2024/08/raw_{{var('ENV_SHORT_NAME')}}/qpi_answers_v2.jsonl"
+          location: "gs://de-bigquery-data-archive-{{ 'eu-' if target.project.startswith('pc-data-') else '' }}{{var('ENV_SHORT_NAME')}}/archive/2024/08/raw_{{var('ENV_SHORT_NAME')}}/qpi_answers_v2.jsonl"
           options:
             format: NEWLINE_DELIMITED_JSON
       - name: qpi_questions_v1
         external:
-          location: "gs://de-bigquery-data-archive-{{var('ENV_SHORT_NAME')}}/archive/2024/08/raw_{{var('ENV_SHORT_NAME')}}/qpi_questions_v1.csv"
+          location: "gs://de-bigquery-data-archive-{{ 'eu-' if target.project.startswith('pc-data-') else '' }}{{var('ENV_SHORT_NAME')}}/archive/2024/08/raw_{{var('ENV_SHORT_NAME')}}/qpi_questions_v1.csv"
           options:
             format: CSV
             field_delimiter: ","
@@ -294,7 +294,7 @@ sources:
             data_type: STRING
       - name: qpi_questions_v2
         external:
-          location: "gs://de-bigquery-data-archive-{{var('ENV_SHORT_NAME')}}/archive/2024/08/raw_{{var('ENV_SHORT_NAME')}}/qpi_questions_v2.csv"
+          location: "gs://de-bigquery-data-archive-{{ 'eu-' if target.project.startswith('pc-data-') else '' }}{{var('ENV_SHORT_NAME')}}/archive/2024/08/raw_{{var('ENV_SHORT_NAME')}}/qpi_questions_v2.csv"
           options:
             format: CSV
             field_delimiter: ","

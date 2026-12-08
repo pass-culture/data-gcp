@@ -42,6 +42,16 @@ DATE = "{{ ts_nodash }}"
 # each) are only used with params.cutoff_evaluation
 SPLITS = ["training", "validation", "test", "eval_user", "eval_item"]
 EVAL_SPLIT_TOWERS = {"eval_user": "user", "eval_item": "item"}
+
+
+def split_table_name(split: str) -> str:
+    """Name of a split's tables (BigQuery tmp, GCS): train.py and evaluate.py read
+    recommendation_{training,validation,test}_data by default."""
+    if split in EVAL_SPLIT_TOWERS:
+        return f"two_tower_{split}_data"
+    return f"recommendation_{split}_data"
+
+
 DAG_NAME = "algo_training_two_towers"
 
 # Environment variables to export before running commands
@@ -257,14 +267,13 @@ with (
                 configuration={
                     "query": {
                         "query": (
-                            IMPORT_TRAINING_SQL_PATH
-                            / f"recommendation_{dataset}_data.sql"
+                            IMPORT_TRAINING_SQL_PATH / f"two_tower_{dataset}_data.sql"
                         ).as_posix(),
                         "useLegacySql": False,
                         "destinationTable": {
                             "projectId": GCP_PROJECT_ID,
                             "datasetId": BIGQUERY_TMP_DATASET,
-                            "tableId": f"{DATE}_recommendation_{dataset}_data",
+                            "tableId": f"{DATE}_{split_table_name(dataset)}",
                         },
                         "writeDisposition": "WRITE_TRUNCATE",
                     }
@@ -285,10 +294,10 @@ with (
                         "sourceTable": {
                             "projectId": GCP_PROJECT_ID,
                             "datasetId": BIGQUERY_TMP_DATASET,
-                            "tableId": f"{DATE}_recommendation_{split}_data",
+                            "tableId": f"{DATE}_{split_table_name(split)}",
                         },
                         "compression": None,
-                        "destinationUris": f"{dag_config['STORAGE_PATH']}/raw_recommendation_{split}_data/data-*.parquet",
+                        "destinationUris": f"{dag_config['STORAGE_PATH']}/raw_{split_table_name(split)}/data-*.parquet",
                         "destinationFormat": "PARQUET",
                     }
                 },
@@ -319,8 +328,8 @@ with (
             command = (
                 f"PYTHONPATH=. python {dag_config['MODEL_DIR']}/preprocess.py "
                 "--config-file-name {{ params.config_file_name }} "
-                f"--input-dataframe-file-name raw_recommendation_{split}_data "
-                f"--output-dataframe-file-name recommendation_{split}_data"
+                f"--input-dataframe-file-name raw_{split_table_name(split)} "
+                f"--output-dataframe-file-name {split_table_name(split)}"
             )
             if split in EVAL_SPLIT_TOWERS:
                 command = (
@@ -359,8 +368,8 @@ with (
         "--run-name {{ params.run_name }} "
         "{{ '--export-weights' if params.export_weights else '--no-export-weights' }} "
         "{{ '--export-towers' if params.export_towers else '--no-export-towers' }} "
-        "{{ '--eval-user-table-name recommendation_eval_user_data "
-        "--eval-item-table-name recommendation_eval_item_data' "
+        "{{ '--eval-user-table-name two_tower_eval_user_data "
+        "--eval-item-table-name two_tower_eval_item_data' "
         "if params.cutoff_evaluation else '' }}",
         dag=dag,
         deferrable=True,

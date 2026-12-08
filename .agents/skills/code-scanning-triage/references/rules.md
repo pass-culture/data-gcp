@@ -129,10 +129,6 @@ The GitHub alert `rule` is `<language>:<key>` (e.g. `python:S6890`); the inline 
 - Fix: `zoneinfo.ZoneInfo("Europe/Paris")` instead of `pytz.timezone(...)`. `pytz` needs `localize()`, `zoneinfo` does not:
   rewrite `tz.localize(dt)` as `dt.replace(tzinfo=tz)`. Run the area tests.
 
-### `githubactions:S8541`, `githubactions:S8544`, `docker:S8541`, `docker:S8544`, `docker:S6506`
-
-- Mechanical, fixed in bulk (`uv sync --locked`/`--frozen` with `--no-build`, `curl --proto '=https'`). Skip in triage.
-
 ### `githubactions:S8233`
 
 - Write permissions at workflow level: move them to the jobs that need them, set `contents: read` at workflow level.

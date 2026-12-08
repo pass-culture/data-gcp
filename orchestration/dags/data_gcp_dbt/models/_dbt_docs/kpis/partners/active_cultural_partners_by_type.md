@@ -9,7 +9,7 @@ description: How to calculate the number of active and cumulatively activated cu
 
 Same definitions as [active cultural partners](active_cultural_partners.md) and [activated cultural partners](activated_cultural_partners.md), restricted to the partners of one **partner type** (cinemas, bookshops, live shows, museums, festivals, ...).
 
-Available columns: active partners `total_active_partners_{global, individual, collective, dual_part}` and cumulative activated partners `total_cumulative_activated_partners_{global, individual, collective, dual_part, individual_only, collective_only}`. The individual only / collective only split of active partners is not available by type.
+Available columns: active partners `total_active_partners_{global, individual, collective, dual_part, individual_only, collective_only}` and cumulative activated partners `total_cumulative_activated_partners_{global, individual, collective, dual_part, individual_only, collective_only}`, the same columns as the table without types.
 
 Types and labels are defined in the `get_partner_types` macro, from the venue type and venue tags. Label rows (`tag_*`: art et essai cinemas, LIR bookshops, labelled live shows, labelled museums) are subsets of a type.
 

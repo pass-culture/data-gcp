@@ -27,6 +27,9 @@ To try a DAG on a real Airflow, use the `test-dag-from-diff` skill, on dev or st
 
 - Layers in `models/`: `raw`, `intermediate`, `mart`, `export`, `metrics`, `machine_learning`.
 - Model names: `<raw|int|mrt|exp|ml>_<domain>__<name>`. Docs go in `_schema/` YAML (`yaml-doc-test` skill).
+- Each layer reads only the layer above it (seeds everywhere); a mart reads only `int_*` and no model reads a mart;
+  the KPI chain is `int_kpi__* → metrics_* → exp_base__* → outputs`. Rules and reasons:
+  `.agents/skills/dbt-audit/references/rules.md`. A change must not add a violation: run the `dbt-audit` skill.
 
 Validate from `dags/data_gcp_dbt/`:
 

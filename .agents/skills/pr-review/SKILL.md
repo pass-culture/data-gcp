@@ -14,6 +14,8 @@ description: 'Review a pull request and rate it /10 on bugs, security, improveme
 2. Read adjacent code for each modified file.
 3. Check for new/modified tests related to changes.
 4. If dependency files changed (`pyproject.toml`, `uv.lock`, `requirements.txt`), use the `validate_cves` tool.
+5. If dbt models changed, run the `dbt-audit` skill on them: a violation the PR adds is 🟠 Important, or
+   🔴 Blocker when an output skips the statistical secret (reads `metrics_*` or a mart instead of `exp_base__*`).
 
 ## Evaluation Criteria
 

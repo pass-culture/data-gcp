@@ -117,6 +117,8 @@ def test_training_options_defaults_and_config_variants(monkeypatch):
         "at-date-dropout03",
         "at-date-no-user-id",
         "at-date-id8-do05",
+        "at-date-id8",
+        "at-date-do05",
     ):
         options = load_training_options(name)
         assert options["early_stopping_patience"] == 10
@@ -126,10 +128,11 @@ def test_training_options_defaults_and_config_variants(monkeypatch):
         if name.endswith("no-user-id"):
             assert "user_id" not in users
         else:
-            expected = {"dropout03": 0.3, "id8-do05": 0.5}.get(
-                name.removeprefix("at-date-"), 0.1
+            variant = name.removeprefix("at-date-")
+            expected = {"dropout03": 0.3, "id8-do05": 0.5, "do05": 0.5}.get(
+                variant, 0.1
             )
-            size = 8 if name.endswith("id8-do05") else 32
+            size = 8 if variant in ("id8-do05", "id8") else 32
             for ids in (users["user_id"], items["item_id"]):
                 assert ids["id_dropout"] == expected
                 assert ids["embedding_size"] == size

@@ -1,0 +1,1150 @@
+{
+  "meta": {
+    "k_list": [
+      50,
+      150,
+      250
+    ],
+    "tier_bounds": [
+      0.01,
+      0.1,
+      0.5
+    ],
+    "tier_labels": [
+      "top_1",
+      "1_10",
+      "10_50",
+      "tail_50",
+      "unseen"
+    ],
+    "n_users_evaluated": 50000,
+    "corpus_size": 65564,
+    "train_interactions": 7812905,
+    "test_pairs": 332187,
+    "notes": [
+      "Candidate corpus = unique test items (same as generate_predictions), not the full catalogue.",
+      "Items already seen by the user in training are never recommended (all methods).",
+      "Popularity baseline = training interaction counts; random baseline = exact expectation.",
+      "Recall averaged over users of the cell; 95 % CI by bootstrap over users."
+    ],
+    "generated_at": "2026-12-03T20:20:35.421863",
+    "experiment_name": "algo_training_two_towers_v1.2_prod",
+    "run_id": "c91e31770fd54cbf8673482b4ce532e1",
+    "model_uri": "/tmp/tt_model/model",
+    "storage_path": "gs://data-bucket-ml-temp-prod/algo_training_prod/algo_training_two_towers_20261126T120000",
+    "train_dataset_name": "recommendation_training_data",
+    "test_dataset_name": "recommendation_test_data"
+  },
+  "tiers": {
+    "user": [
+      {
+        "tier": "1_10",
+        "n_ids": 81917,
+        "n_interactions": 2673137,
+        "mean_per_id": 32.63226192365443
+      },
+      {
+        "tier": "10_50",
+        "n_ids": 364073,
+        "n_interactions": 3429922,
+        "mean_per_id": 9.42097326635043
+      },
+      {
+        "tier": "tail_50",
+        "n_ids": 455091,
+        "n_interactions": 779547,
+        "mean_per_id": 1.7129475203860327
+      },
+      {
+        "tier": "top_1",
+        "n_ids": 9101,
+        "n_interactions": 930299,
+        "mean_per_id": 102.21942643665531
+      }
+    ],
+    "item": [
+      {
+        "tier": "10_50",
+        "n_ids": 166324,
+        "n_interactions": 982551,
+        "mean_per_id": 5.907451720737837
+      },
+      {
+        "tier": "1_10",
+        "n_ids": 37423,
+        "n_interactions": 1793264,
+        "mean_per_id": 47.91876653394971
+      },
+      {
+        "tier": "top_1",
+        "n_ids": 4158,
+        "n_interactions": 4782602,
+        "mean_per_id": 1150.2169312169312
+      },
+      {
+        "tier": "tail_50",
+        "n_ids": 207906,
+        "n_interactions": 254488,
+        "mean_per_id": 1.2240531778784642
+      }
+    ]
+  },
+  "cells": [
+    {
+      "k": 50,
+      "user_tier": "tail_50",
+      "item_tier": "top_1",
+      "n_users": 13656,
+      "n_relevant": 13656,
+      "model": {
+        "recall": 0.5686877562975982,
+        "ci_low": 0.5603269625073228,
+        "ci_high": 0.5774787639132981
+      },
+      "popularity": {
+        "recall": 0.4674135910954892,
+        "ci_low": 0.45868299648506156,
+        "ci_high": 0.47473637961335674
+      },
+      "random": {
+        "recall": 0.0007626341182972785,
+        "ci_low": 0.0007626339367119234,
+        "ci_high": 0.0007626342921938308
+      }
+    },
+    {
+      "k": 50,
+      "user_tier": "tail_50",
+      "item_tier": "1_10",
+      "n_users": 3061,
+      "n_relevant": 3061,
+      "model": {
+        "recall": 0.11630186213655667,
+        "ci_low": 0.10549656974844822,
+        "ci_high": 0.1270826527278667
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.0007626326107352784,
+        "ci_low": 0.0007626322754696065,
+        "ci_high": 0.0007626329719363116
+      }
+    },
+    {
+      "k": 50,
+      "user_tier": "10_50",
+      "item_tier": "top_1",
+      "n_users": 13866,
+      "n_relevant": 14175,
+      "model": {
+        "recall": 0.502956872926583,
+        "ci_low": 0.4957080268282129,
+        "ci_high": 0.5106564618491274
+      },
+      "popularity": {
+        "recall": 0.3700778883600173,
+        "ci_low": 0.36156425789701424,
+        "ci_high": 0.37916846963796336
+      },
+      "random": {
+        "recall": 0.0007626982105327064,
+        "ci_low": 0.0007626975871805829,
+        "ci_high": 0.0007626989589095175
+      }
+    },
+    {
+      "k": 50,
+      "user_tier": "1_10",
+      "item_tier": "top_1",
+      "n_users": 5920,
+      "n_relevant": 7588,
+      "model": {
+        "recall": 0.3715653153153153,
+        "ci_low": 0.35865322353603607,
+        "ci_high": 0.38407587274774774
+      },
+      "popularity": {
+        "recall": 0.25753096846846846,
+        "ci_low": 0.2448588823198198,
+        "ci_high": 0.2695787584459459
+      },
+      "random": {
+        "recall": 0.0007628734469184499,
+        "ci_low": 0.000762870959290025,
+        "ci_high": 0.0007628754998052786
+      }
+    },
+    {
+      "k": 50,
+      "user_tier": "10_50",
+      "item_tier": "tail_50",
+      "n_users": 489,
+      "n_relevant": 490,
+      "model": {
+        "recall": 0.010224948875255624,
+        "ci_low": 0.00408997955010225,
+        "ci_high": 0.02044989775051125
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.0007626840465618223,
+        "ci_low": 0.0007626807151613664,
+        "ci_high": 0.0007626877832107282
+      }
+    },
+    {
+      "k": 50,
+      "user_tier": "1_10",
+      "item_tier": "1_10",
+      "n_users": 3038,
+      "n_relevant": 3531,
+      "model": {
+        "recall": 0.09216589861751152,
+        "ci_low": 0.0837708470484968,
+        "ci_high": 0.10287195523370639
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.0007628678077328118,
+        "ci_low": 0.0007628642698028325,
+        "ci_high": 0.0007628716212585922
+      }
+    },
+    {
+      "k": 50,
+      "user_tier": "1_10",
+      "item_tier": "10_50",
+      "n_users": 1649,
+      "n_relevant": 1824,
+      "model": {
+        "recall": 0.018496058217101274,
+        "ci_low": 0.012431776834445117,
+        "ci_high": 0.025469981807155852
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.0007628565455383333,
+        "ci_low": 0.0007628510885594598,
+        "ci_high": 0.0007628612320451616
+      }
+    },
+    {
+      "k": 50,
+      "user_tier": "10_50",
+      "item_tier": "1_10",
+      "n_users": 4295,
+      "n_relevant": 4351,
+      "model": {
+        "recall": 0.11653084982537834,
+        "ci_low": 0.10790745052386497,
+        "ci_high": 0.12573923166472642
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.0007626963214171246,
+        "ci_low": 0.0007626948179711208,
+        "ci_high": 0.0007626975101558762
+      }
+    },
+    {
+      "k": 50,
+      "user_tier": "tail_50",
+      "item_tier": "10_50",
+      "n_users": 1377,
+      "n_relevant": 1377,
+      "model": {
+        "recall": 0.006535947712418301,
+        "ci_low": 0.002904865649963689,
+        "ci_high": 0.010893246187363835
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.0007626299750047639,
+        "ci_low": 0.0007626293919102714,
+        "ci_high": 0.0007626306003271543
+      }
+    },
+    {
+      "k": 50,
+      "user_tier": "top_1",
+      "item_tier": "top_1",
+      "n_users": 1224,
+      "n_relevant": 2059,
+      "model": {
+        "recall": 0.25650482415188297,
+        "ci_low": 0.236139997665733,
+        "ci_high": 0.27720418028322436
+      },
+      "popularity": {
+        "recall": 0.18679193899782134,
+        "ci_low": 0.1684215005446623,
+        "ci_high": 0.20502553104575164
+      },
+      "random": {
+        "recall": 0.0007633204362147269,
+        "ci_low": 0.0007632999031894885,
+        "ci_high": 0.0007633405717011112
+      }
+    },
+    {
+      "k": 50,
+      "user_tier": "10_50",
+      "item_tier": "10_50",
+      "n_users": 2109,
+      "n_relevant": 2125,
+      "model": {
+        "recall": 0.010905642484589853,
+        "ci_low": 0.006638217164532954,
+        "ci_high": 0.016595542911332386
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.0007626896779052523,
+        "ci_low": 0.0007626880049140034,
+        "ci_high": 0.0007626916157655682
+      }
+    },
+    {
+      "k": 50,
+      "user_tier": "top_1",
+      "item_tier": "1_10",
+      "n_users": 1040,
+      "n_relevant": 1603,
+      "model": {
+        "recall": 0.05416666666666667,
+        "ci_low": 0.04260817307692307,
+        "ci_high": 0.06827323717948718
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.0007633346639262301,
+        "ci_low": 0.000763311473345127,
+        "ci_high": 0.0007633646627437857
+      }
+    },
+    {
+      "k": 50,
+      "user_tier": "1_10",
+      "item_tier": "tail_50",
+      "n_users": 435,
+      "n_relevant": 456,
+      "model": {
+        "recall": 0.004597701149425287,
+        "ci_low": 0.0,
+        "ci_high": 0.013793103448275862
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.0007628412900599223,
+        "ci_low": 0.0007628310739471169,
+        "ci_high": 0.0007628506046323881
+      }
+    },
+    {
+      "k": 50,
+      "user_tier": "tail_50",
+      "item_tier": "tail_50",
+      "n_users": 338,
+      "n_relevant": 338,
+      "model": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.0007626287028037449,
+        "ci_low": 0.0007626273941895694,
+        "ci_high": 0.0007626298737719673
+      }
+    },
+    {
+      "k": 50,
+      "user_tier": "top_1",
+      "item_tier": "10_50",
+      "n_users": 715,
+      "n_relevant": 1027,
+      "model": {
+        "recall": 0.02027972027972028,
+        "ci_low": 0.010687645687645688,
+        "ci_high": 0.029842657342657345
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.0007633145213201556,
+        "ci_low": 0.0007632837886951733,
+        "ci_high": 0.0007633480317091452
+      }
+    },
+    {
+      "k": 50,
+      "user_tier": "top_1",
+      "item_tier": "tail_50",
+      "n_users": 229,
+      "n_relevant": 257,
+      "model": {
+        "recall": 0.013100436681222707,
+        "ci_low": 0.0,
+        "ci_high": 0.028384279475982533
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.0007633331531676287,
+        "ci_low": 0.0007632830591179358,
+        "ci_high": 0.0007633816300975918
+      }
+    },
+    {
+      "k": 150,
+      "user_tier": "tail_50",
+      "item_tier": "top_1",
+      "n_users": 13656,
+      "n_relevant": 13656,
+      "model": {
+        "recall": 0.7084797891036907,
+        "ci_low": 0.6997473637961336,
+        "ci_high": 0.7158172231985941
+      },
+      "popularity": {
+        "recall": 0.6147480960749854,
+        "ci_low": 0.6066857059168131,
+        "ci_high": 0.6225853104862331
+      },
+      "random": {
+        "recall": 0.002287902354891836,
+        "ci_low": 0.0022879018101357707,
+        "ci_high": 0.0022879028765814924
+      }
+    },
+    {
+      "k": 150,
+      "user_tier": "tail_50",
+      "item_tier": "1_10",
+      "n_users": 3061,
+      "n_relevant": 3061,
+      "model": {
+        "recall": 0.19797451813132963,
+        "ci_low": 0.18425351192420777,
+        "ci_high": 0.20942502450179679
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.0022878978322058356,
+        "ci_low": 0.00228789682640882,
+        "ci_high": 0.0022878989158089348
+      }
+    },
+    {
+      "k": 150,
+      "user_tier": "10_50",
+      "item_tier": "top_1",
+      "n_users": 13866,
+      "n_relevant": 14175,
+      "model": {
+        "recall": 0.6649718736477715,
+        "ci_low": 0.657502163565556,
+        "ci_high": 0.671412087119573
+      },
+      "popularity": {
+        "recall": 0.539665368527333,
+        "ci_low": 0.5312752415981538,
+        "ci_high": 0.5474947713832397
+      },
+      "random": {
+        "recall": 0.0022880946315981194,
+        "ci_low": 0.0022880927615417487,
+        "ci_high": 0.002288096876728552
+      }
+    },
+    {
+      "k": 150,
+      "user_tier": "1_10",
+      "item_tier": "top_1",
+      "n_users": 5920,
+      "n_relevant": 7588,
+      "model": {
+        "recall": 0.5525337837837838,
+        "ci_low": 0.5409818412162163,
+        "ci_high": 0.5661233108108108
+      },
+      "popularity": {
+        "recall": 0.4335585585585585,
+        "ci_low": 0.41816195101351356,
+        "ci_high": 0.445106981981982
+      },
+      "random": {
+        "recall": 0.00228862034075535,
+        "ci_low": 0.0022886128778700754,
+        "ci_high": 0.0022886264994158357
+      }
+    },
+    {
+      "k": 150,
+      "user_tier": "10_50",
+      "item_tier": "tail_50",
+      "n_users": 489,
+      "n_relevant": 490,
+      "model": {
+        "recall": 0.02044989775051125,
+        "ci_low": 0.008128834355828223,
+        "ci_high": 0.034764826175869123
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.0022880521396854672,
+        "ci_low": 0.0022880421454840993,
+        "ci_high": 0.0022880633496321847
+      }
+    },
+    {
+      "k": 150,
+      "user_tier": "1_10",
+      "item_tier": "1_10",
+      "n_users": 3038,
+      "n_relevant": 3531,
+      "model": {
+        "recall": 0.16902567478604344,
+        "ci_low": 0.1573911016019311,
+        "ci_high": 0.1815489905639675
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.0022886034231984357,
+        "ci_low": 0.002288592809408497,
+        "ci_high": 0.002288614863775777
+      }
+    },
+    {
+      "k": 150,
+      "user_tier": "1_10",
+      "item_tier": "10_50",
+      "n_users": 1649,
+      "n_relevant": 1824,
+      "model": {
+        "recall": 0.0430563978168587,
+        "ci_low": 0.03242874469375379,
+        "ci_high": 0.05186476652516677
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.0022885696366149997,
+        "ci_low": 0.002288553265678379,
+        "ci_high": 0.002288583696135485
+      }
+    },
+    {
+      "k": 150,
+      "user_tier": "10_50",
+      "item_tier": "1_10",
+      "n_users": 4295,
+      "n_relevant": 4351,
+      "model": {
+        "recall": 0.20186263096623983,
+        "ci_low": 0.19045110593713618,
+        "ci_high": 0.21330616996507568
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.002288088964251374,
+        "ci_low": 0.0022880844539133628,
+        "ci_high": 0.0022880925304676284
+      }
+    },
+    {
+      "k": 150,
+      "user_tier": "tail_50",
+      "item_tier": "10_50",
+      "n_users": 1377,
+      "n_relevant": 1377,
+      "model": {
+        "recall": 0.029048656499636893,
+        "ci_low": 0.021060275962236745,
+        "ci_high": 0.04066811909949165
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.0022878899250142926,
+        "ci_low": 0.002287888175730814,
+        "ci_high": 0.0022878918009814637
+      }
+    },
+    {
+      "k": 150,
+      "user_tier": "top_1",
+      "item_tier": "top_1",
+      "n_users": 1224,
+      "n_relevant": 2059,
+      "model": {
+        "recall": 0.4160033457827575,
+        "ci_low": 0.3917968993152816,
+        "ci_high": 0.4379514861500156
+      },
+      "popularity": {
+        "recall": 0.33382352941176474,
+        "ci_low": 0.3105790441176471,
+        "ci_high": 0.3536979166666666
+      },
+      "random": {
+        "recall": 0.0022899613086441806,
+        "ci_low": 0.0022898997095684654,
+        "ci_high": 0.0022900217151033335
+      }
+    },
+    {
+      "k": 150,
+      "user_tier": "10_50",
+      "item_tier": "10_50",
+      "n_users": 2109,
+      "n_relevant": 2125,
+      "model": {
+        "recall": 0.0388809862494073,
+        "ci_low": 0.03105144618302513,
+        "ci_high": 0.04885016595542911
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.002288069033715757,
+        "ci_low": 0.0022880640147420104,
+        "ci_high": 0.0022880748472967048
+      }
+    },
+    {
+      "k": 150,
+      "user_tier": "top_1",
+      "item_tier": "1_10",
+      "n_users": 1040,
+      "n_relevant": 1603,
+      "model": {
+        "recall": 0.11482371794871794,
+        "ci_low": 0.09526041666666668,
+        "ci_high": 0.13455528846153847
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.00229000399177869,
+        "ci_low": 0.0022899344200353806,
+        "ci_high": 0.002290093988231357
+      }
+    },
+    {
+      "k": 150,
+      "user_tier": "1_10",
+      "item_tier": "tail_50",
+      "n_users": 435,
+      "n_relevant": 456,
+      "model": {
+        "recall": 0.013793103448275862,
+        "ci_low": 0.004597701149425287,
+        "ci_high": 0.02534482758620691
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.0022885238701797666,
+        "ci_low": 0.002288493221841351,
+        "ci_high": 0.0022885518138971647
+      }
+    },
+    {
+      "k": 150,
+      "user_tier": "tail_50",
+      "item_tier": "tail_50",
+      "n_users": 338,
+      "n_relevant": 338,
+      "model": {
+        "recall": 0.005917159763313609,
+        "ci_low": 0.0,
+        "ci_high": 0.014792899408284023
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.002287886108411235,
+        "ci_low": 0.0022878821825687095,
+        "ci_high": 0.002287889621315902
+      }
+    },
+    {
+      "k": 150,
+      "user_tier": "top_1",
+      "item_tier": "10_50",
+      "n_users": 715,
+      "n_relevant": 1027,
+      "model": {
+        "recall": 0.03691308691308691,
+        "ci_low": 0.025509906759906758,
+        "ci_high": 0.04976148851148851
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.002289943563960467,
+        "ci_low": 0.0022898513660855207,
+        "ci_high": 0.002290044095127436
+      }
+    },
+    {
+      "k": 150,
+      "user_tier": "top_1",
+      "item_tier": "tail_50",
+      "n_users": 229,
+      "n_relevant": 257,
+      "model": {
+        "recall": 0.034934497816593885,
+        "ci_low": 0.013100436681222707,
+        "ci_high": 0.05900655021834062
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.002289999459502886,
+        "ci_low": 0.002289849177353808,
+        "ci_high": 0.002290144890292775
+      }
+    },
+    {
+      "k": 250,
+      "user_tier": "tail_50",
+      "item_tier": "top_1",
+      "n_users": 13656,
+      "n_relevant": 13656,
+      "model": {
+        "recall": 0.7623755125951962,
+        "ci_low": 0.7540989308728764,
+        "ci_high": 0.7693486379613357
+      },
+      "popularity": {
+        "recall": 0.6734768599882835,
+        "ci_low": 0.6656323227885179,
+        "ci_high": 0.6815319273579379
+      },
+      "random": {
+        "recall": 0.0038131705914863927,
+        "ci_low": 0.0038131696835596173,
+        "ci_high": 0.0038131714609691537
+      }
+    },
+    {
+      "k": 250,
+      "user_tier": "tail_50",
+      "item_tier": "1_10",
+      "n_users": 3061,
+      "n_relevant": 3061,
+      "model": {
+        "recall": 0.24991832734400524,
+        "ci_low": 0.23324893825547205,
+        "ci_high": 0.2629859523031689
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.0038131630536763924,
+        "ci_low": 0.003813161377348033,
+        "ci_high": 0.003813164859681558
+      }
+    },
+    {
+      "k": 250,
+      "user_tier": "10_50",
+      "item_tier": "top_1",
+      "n_users": 13866,
+      "n_relevant": 14175,
+      "model": {
+        "recall": 0.7300591374585317,
+        "ci_low": 0.7231672796769075,
+        "ci_high": 0.7371303908841771
+      },
+      "popularity": {
+        "recall": 0.6068801384681956,
+        "ci_low": 0.5986558848983125,
+        "ci_high": 0.6152477282561661
+      },
+      "random": {
+        "recall": 0.003813491052663532,
+        "ci_low": 0.0038134879359029146,
+        "ci_high": 0.0038134947945475868
+      }
+    },
+    {
+      "k": 250,
+      "user_tier": "1_10",
+      "item_tier": "top_1",
+      "n_users": 5920,
+      "n_relevant": 7588,
+      "model": {
+        "recall": 0.6346846846846846,
+        "ci_low": 0.6238590934684685,
+        "ci_high": 0.6457502815315315
+      },
+      "popularity": {
+        "recall": 0.5110078828828829,
+        "ci_low": 0.4980046452702703,
+        "ci_high": 0.5228973113738739
+      },
+      "random": {
+        "recall": 0.003814367234592249,
+        "ci_low": 0.003814354796450125,
+        "ci_high": 0.0038143774990263926
+      }
+    },
+    {
+      "k": 250,
+      "user_tier": "10_50",
+      "item_tier": "tail_50",
+      "n_users": 489,
+      "n_relevant": 490,
+      "model": {
+        "recall": 0.03374233128834356,
+        "ci_low": 0.018404907975460124,
+        "ci_high": 0.049079754601226995
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.003813420232809112,
+        "ci_low": 0.0038134035758068323,
+        "ci_high": 0.0038134389160536415
+      }
+    },
+    {
+      "k": 250,
+      "user_tier": "1_10",
+      "item_tier": "1_10",
+      "n_users": 3038,
+      "n_relevant": 3531,
+      "model": {
+        "recall": 0.2194974764099188,
+        "ci_low": 0.206276058810621,
+        "ci_high": 0.23678955453148998
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.0038143390386640597,
+        "ci_low": 0.0038143213490141625,
+        "ci_high": 0.003814358106292961
+      }
+    },
+    {
+      "k": 250,
+      "user_tier": "1_10",
+      "item_tier": "10_50",
+      "n_users": 1649,
+      "n_relevant": 1824,
+      "model": {
+        "recall": 0.06549423893268648,
+        "ci_low": 0.05275166767738023,
+        "ci_high": 0.07763038204972711
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.003814282727691666,
+        "ci_low": 0.0038142554427972983,
+        "ci_high": 0.0038143061602258083
+      }
+    },
+    {
+      "k": 250,
+      "user_tier": "10_50",
+      "item_tier": "1_10",
+      "n_users": 4295,
+      "n_relevant": 4351,
+      "model": {
+        "recall": 0.25646100116414433,
+        "ci_low": 0.24305005820721767,
+        "ci_high": 0.26916181606519207
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.0038134816070856227,
+        "ci_low": 0.0038134740898556046,
+        "ci_high": 0.0038134875507793804
+      }
+    },
+    {
+      "k": 250,
+      "user_tier": "tail_50",
+      "item_tier": "10_50",
+      "n_users": 1377,
+      "n_relevant": 1377,
+      "model": {
+        "recall": 0.04938271604938271,
+        "ci_low": 0.03919753086419753,
+        "ci_high": 0.06319898329702252
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.0038131498750238204,
+        "ci_low": 0.0038131469595513562,
+        "ci_high": 0.0038131530016357724
+      }
+    },
+    {
+      "k": 250,
+      "user_tier": "top_1",
+      "item_tier": "top_1",
+      "n_users": 1224,
+      "n_relevant": 2059,
+      "model": {
+        "recall": 0.5047969187675071,
+        "ci_low": 0.4829527991752257,
+        "ci_high": 0.5261587690631808
+      },
+      "popularity": {
+        "recall": 0.3938803299097417,
+        "ci_low": 0.3725020424836601,
+        "ci_high": 0.4161217612044818
+      },
+      "random": {
+        "recall": 0.003816602181073634,
+        "ci_low": 0.0038164995159474424,
+        "ci_high": 0.003816702858505556
+      }
+    },
+    {
+      "k": 250,
+      "user_tier": "10_50",
+      "item_tier": "10_50",
+      "n_users": 2109,
+      "n_relevant": 2125,
+      "model": {
+        "recall": 0.06069227121858701,
+        "ci_low": 0.05001185395922238,
+        "ci_high": 0.07065552394499762
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.003813448389526262,
+        "ci_low": 0.0038134400245700174,
+        "ci_high": 0.0038134580788278406
+      }
+    },
+    {
+      "k": 250,
+      "user_tier": "top_1",
+      "item_tier": "1_10",
+      "n_users": 1040,
+      "n_relevant": 1603,
+      "model": {
+        "recall": 0.16974358974358972,
+        "ci_low": 0.14886217948717945,
+        "ci_high": 0.1934455128205128
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.0038166733196311506,
+        "ci_low": 0.003816557366725635,
+        "ci_high": 0.0038168233137189284
+      }
+    },
+    {
+      "k": 250,
+      "user_tier": "1_10",
+      "item_tier": "tail_50",
+      "n_users": 435,
+      "n_relevant": 456,
+      "model": {
+        "recall": 0.02528735632183908,
+        "ci_low": 0.013735632183908048,
+        "ci_high": 0.04367816091954023
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.0038142064502996115,
+        "ci_low": 0.0038141553697355847,
+        "ci_high": 0.0038142530231619408
+      }
+    },
+    {
+      "k": 250,
+      "user_tier": "tail_50",
+      "item_tier": "tail_50",
+      "n_users": 338,
+      "n_relevant": 338,
+      "model": {
+        "recall": 0.020710059171597635,
+        "ci_low": 0.008875739644970414,
+        "ci_high": 0.03550295857988166
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.003813143514018725,
+        "ci_low": 0.003813136970947848,
+        "ci_high": 0.0038131493688598364
+      }
+    },
+    {
+      "k": 250,
+      "user_tier": "top_1",
+      "item_tier": "10_50",
+      "n_users": 715,
+      "n_relevant": 1027,
+      "model": {
+        "recall": 0.05234765234765235,
+        "ci_low": 0.038460289710289704,
+        "ci_high": 0.06577963702963704
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.0038165726066007773,
+        "ci_low": 0.003816418943475867,
+        "ci_high": 0.003816740158545726
+      }
+    },
+    {
+      "k": 250,
+      "user_tier": "top_1",
+      "item_tier": "tail_50",
+      "n_users": 229,
+      "n_relevant": 257,
+      "model": {
+        "recall": 0.043668122270742356,
+        "ci_low": 0.021834061135371178,
+        "ci_high": 0.06986899563318777
+      },
+      "popularity": {
+        "recall": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0
+      },
+      "random": {
+        "recall": 0.0038166657658381437,
+        "ci_low": 0.0038164152955896796,
+        "ci_high": 0.0038169081504879593
+      }
+    }
+  ]
+}

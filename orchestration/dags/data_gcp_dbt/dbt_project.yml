@@ -129,6 +129,11 @@ models:
         # perturbed base of every export (vidoc, data_gouv, external_reporting)
         +schema: export_base_{{ target.name }}
         +materialized: "{{ var('CI_MATERIALIZATION', 'table') }}"
+      institutional:
+        # Portraits de territoire: one table per block of the site JSON files
+        +schema: export_institutional_{{ target.name }}
+        +materialized: "{{ var('CI_MATERIALIZATION', 'table') }}"
+        +tags: ["portraits"]
       data_gouv:
         +schema: export_data_gouv_{{ target.name }}
         +materialized: "{{ var('CI_MATERIALIZATION', 'table') }}"

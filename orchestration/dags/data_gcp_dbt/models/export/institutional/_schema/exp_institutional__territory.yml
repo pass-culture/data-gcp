@@ -1,0 +1,76 @@
+version: 2
+
+models:
+  - name: exp_institutional__territory
+    description: |
+      The 116 pages (fiches) of the Portraits de territoire on the institutional
+      site: France, 13 metropolitan regions, 5 overseas regions (level drom), 96
+      metropolitan departments and one page for the overseas collectivities.
+      Exported as territoires.json.
+    columns:
+      - name: territory_code
+        data_type: STRING
+        description: "Page code: FR, R + INSEE region code (R84, R01 for an overseas region), D + department code (D69, D2A), COM."
+        data_tests:
+          - not_null
+          - unique
+      - name: territory_level
+        data_type: STRING
+        description: "country, region, drom, department or com."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["country", "region", "drom", "department", "com"]
+      - name: slug
+        data_type: STRING
+        description: "URL slug of the page, /observatoire/portraits/<slug>: lowercase ASCII words joined by '-' (rhone, auvergne-rhone-alpes)."
+        data_tests:
+          - not_null
+          - unique
+      - name: label
+        data_type: STRING
+        description: "French name of the territory."
+        data_tests:
+          - not_null
+      - name: label_in
+        data_type: STRING
+        description: "French phrase used in sentences: « dans le Rhône », « en Auvergne-Rhône-Alpes »."
+        data_tests:
+          - not_null
+      - name: parent_code
+        data_type: STRING
+        description: "Page of the breadcrumb and comparison zone: the region of a department, FR for a region; null for FR."
+      - name: children_codes
+        data_type: ARRAY<STRING>
+        description: "Pages below this one: regions, overseas regions and COM for FR (regions by name), departments of a region (by code)."
+      - name: insee_code
+        data_type: STRING
+        description: "INSEE code of the region or department, to link a map shape to its page; null for FR and COM."
+
+  - name: exp_institutional__territory_department
+    description: |
+      Departments summed into each page: every page figure is a sum of the
+      department cells of export_base, so that departments, regions and France
+      add up.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - territory_code
+              - department_code
+    columns:
+      - name: territory_code
+        data_type: STRING
+        description: "Page code, see exp_institutional__territory."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('exp_institutional__territory')
+                field: territory_code
+      - name: department_code
+        data_type: STRING
+        description: "Department code of export_base (01, 2A, 971)."
+        data_tests:
+          - not_null

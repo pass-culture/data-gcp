@@ -1,8 +1,10 @@
 """The three kinds of files of a period, built from the rows of every table."""
 
 import datetime as dt
+import json
 from collections import defaultdict
 from collections.abc import Iterable
+from pathlib import Path
 from typing import Any
 
 from core import blocks
@@ -15,12 +17,12 @@ from core.config import (
     INDIVIDUAL_BOOKING_FIELDS,
     INSTITUTION_ACTIVITY_FIELDS,
     KEY_FIGURES,
-    LEVEL_ORDER,
     PARTNER_CHANNELS,
 )
 from core.period import last_month_label, period_of
 
 SCHEMA_VERSION = "1.0.0"
+TERRITORIES_PATH = Path(__file__).parent.parent / "static" / "territories.json"
 
 
 def group_by_page(rows: Iterable[Row]) -> dict[str, list[Row]]:
@@ -83,25 +85,21 @@ def territory_document(code: str, last_month: str, page: dict[str, list[Row]]) -
     }
 
 
-def territories_document(territory_rows: list[Row]) -> list[dict]:
-    """FR first, then regions, overseas regions, COM and departments."""
-    ordered = sorted(
-        territory_rows,
-        key=lambda row: (LEVEL_ORDER[row["territory_level"]], row["territory_code"]),
-    )
-    return [
-        {
-            "code": row["territory_code"],
-            "level": row["territory_level"],
-            "slug": row["slug"],
-            "label": row["label"],
-            "label_in": row["label_in"],
-            "parent": row["parent_code"],
-            "children": list(row["children_codes"] or []),
-            "insee_code": row["insee_code"],
-        }
-        for row in ordered
-    ]
+def load_territories(path: Path = TERRITORIES_PATH) -> list[dict]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def unknown_pages(
+    territories: list[dict], rows_by_table: dict[str, list[Row]]
+) -> set[str]:
+    """Page codes of the tables missing from territories.json."""
+    codes = {t["code"] for t in territories}
+    return {
+        row["territory_code"]
+        for rows in rows_by_table.values()
+        for row in rows
+        if row["territory_code"] not in codes
+    }
 
 
 def manifest_document(last_month: str, generated_at: dt.datetime) -> dict:
@@ -118,6 +116,7 @@ def manifest_document(last_month: str, generated_at: dt.datetime) -> dict:
 
 def build_files(
     rows_by_table: dict[str, list[Row]],
+    territories: list[dict],
     last_month: str,
     generated_at: dt.datetime,
     codes: Iterable[str] | None = None,
@@ -127,11 +126,11 @@ def build_files(
     `codes` limits the page files (samples for the front team); territories.json
     always lists the 116 pages.
     """
-    territories = territories_document(rows_by_table["territory"])
+    unknown = unknown_pages(territories, rows_by_table)
+    if unknown:
+        raise ValueError(f"pages missing from territories.json: {sorted(unknown)}")
     pages_by_table = {
-        table: group_by_page(rows)
-        for table, rows in rows_by_table.items()
-        if table != "territory"
+        table: group_by_page(rows) for table, rows in rows_by_table.items()
     }
     wanted = set(codes or [t["code"] for t in territories])
 

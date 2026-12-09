@@ -1,0 +1,27 @@
+version: 2
+
+models:
+  - name: exp_observatory__territory_department
+    description: |
+      Departments summed into each page of the observatory site: FR (every
+      department), R<region> (its departments; an overseas region is its own
+      department), D<department> (metropolitan departments) and COM (the
+      overseas collectivities). Page names and slugs live in the export job
+      (static/territories.json).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - territory_code
+              - department_code
+    columns:
+      - name: territory_code
+        data_type: STRING
+        description: "Page code: FR, R84, R01, D69, D2A, COM."
+        data_tests:
+          - not_null
+      - name: department_code
+        data_type: STRING
+        description: "Department code of export_base (01, 2A, 971)."
+        data_tests:
+          - not_null

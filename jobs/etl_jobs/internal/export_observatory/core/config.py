@@ -1,7 +1,6 @@
 """What the files contain: source tables, fields of each block, key figures."""
 
 TABLES = [
-    "territory",
     "beneficiary",
     "beneficiary_coverage",
     "cultural_partner_activity",
@@ -115,5 +114,3 @@ HOME_KEY_FIGURES = [
         "label": "partenaires culturels actifs",
     },
 ]
-
-LEVEL_ORDER = {"country": 0, "region": 1, "drom": 2, "com": 3, "department": 4}

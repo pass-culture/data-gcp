@@ -67,15 +67,25 @@ def collect_weights(model: tf.keras.Model) -> Tuple[Dict[str, np.ndarray], Dict]
     trainable_refs = {v.ref() for v in model.trainable_variables}
     arrays, index = {}, {}
     for variable, key in variable_keys(model):
-        value = variable.numpy()
-        arrays[key] = value
+        trainable = variable.ref() in trainable_refs
         index[key] = {
             "variable_name": variable.name,
-            "shape": list(value.shape),
-            "dtype": str(value.dtype),
-            "trainable": variable.ref() in trainable_refs,
+            "shape": list(variable.shape),
+            "dtype": variable.dtype.name,
+            "trainable": trainable,
         }
+        if is_vector_table(variable, trainable):
+            # Frozen table of a vector_lookup block (e.g. 1.4M x 128 item vectors): not
+            # copied into weights.npz, it is the exported item vector table itself.
+            index[key]["exported"] = False
+            continue
+        arrays[key] = variable.numpy()
     return arrays, index
+
+
+def is_vector_table(variable: tf.Variable, trainable: bool) -> bool:
+    """Whether a variable is the frozen table of a vector_lookup block."""
+    return not trainable and "_vectors/" in variable.name
 
 
 def normalization_key(tower_name: str, feature: str, stat: str) -> str:
@@ -136,14 +146,15 @@ def input_layout(features_config: Dict[str, Dict]) -> List[Dict]:
     layout, start = [], 0
     for feature, layer in features_config.items():
         width = int(layer["embedding_size"])
-        layout.append(
-            {
-                "feature": feature,
-                "type": layer["type"],
-                "start": start,
-                "end": start + width,
-            }
-        )
+        block = {
+            "feature": feature,
+            "type": layer["type"],
+            "start": start,
+            "end": start + width,
+        }
+        if layer["type"] == "vector_lookup":
+            block["input"] = layer.get("input", feature)
+        layout.append(block)
         start += width
     return layout
 
@@ -230,6 +241,24 @@ def _block_manifest(
         if dense is not None:
             out["weights"]["kernel"] = keys.get(dense.kernel.ref())
             out["weights"]["bias"] = keys.get(dense.bias.ref())
+        if "layernorm" in roles:
+            out["weights"]["layernorm_gamma"] = keys.get(roles["layernorm"].gamma.ref())
+            out["weights"]["layernorm_beta"] = keys.get(roles["layernorm"].beta.ref())
+    elif "lookup" in roles and embedding is not None and "dense" in roles:
+        dense = roles["dense"]
+        out["encoder"] = {
+            "kind": "vector_lookup_projection",
+            "input": block.get("input"),
+            "table_size": int(embedding.input_dim),
+            "input_dim": int(embedding.output_dim),
+            "input_l2": len(roles.get("l2", [])) >= 1,
+            "output_norm": "layernorm"
+            if "layernorm" in roles
+            else ("l2" if len(roles.get("l2", [])) >= 2 else None),
+            "units": int(dense.get_config()["units"]),
+        }
+        out["weights"]["kernel"] = keys.get(dense.kernel.ref())
+        out["weights"]["bias"] = keys.get(dense.bias.ref())
         if "layernorm" in roles:
             out["weights"]["layernorm_gamma"] = keys.get(roles["layernorm"].gamma.ref())
             out["weights"]["layernorm_beta"] = keys.get(roles["layernorm"].beta.ref())
@@ -406,10 +435,19 @@ def tower_input_signature(features_config: Dict[str, Dict]) -> Dict[str, tf.Tens
     for ids, categories and texts; 1-D int64 for numerics (`astype("int")`); 2-D float32
     for vectors (precomputed embeddings, one row per example, any length >= input_dim).
     """
-    return {
+    specs = {
         feature: _feature_spec(feature, layer)
         for feature, layer in features_config.items()
+        if layer["type"] != "vector_lookup"
     }
+    # a vector_lookup block reads its "input" column (e.g. item_id), a string id
+    for feature, layer in features_config.items():
+        if layer["type"] == "vector_lookup":
+            column = layer.get("input", feature)
+            specs.setdefault(
+                column, tf.TensorSpec(shape=(None,), dtype=tf.string, name=column)
+            )
+    return specs
 
 
 def _feature_spec(feature: str, layer: Dict) -> tf.TensorSpec:
@@ -437,10 +475,11 @@ def tower_intermediates(tower: tf.keras.Model, features: Dict[str, tf.Tensor]) -
     for feature, sequential in tower._embedding_layers.items():
         # The encoder is called as a whole, exactly as in SingleTowerModel.call (Sequential
         # also reshapes 1-D numeric inputs to (B, 1) before Normalization).
-        x = sequential(features[feature], training=False)
+        inputs = features[tower._input_columns.get(feature, feature)]
+        x = sequential(inputs, training=False)
         lookup = sequential.layers[0]
         if hasattr(lookup, "get_vocabulary"):
-            out[f"{feature}__indices"] = lookup(features[feature])
+            out[f"{feature}__indices"] = lookup(inputs)
         out[f"{feature}__encoding"] = x
         encodings.append(x)
     concat = tf.concat(encodings, axis=1)

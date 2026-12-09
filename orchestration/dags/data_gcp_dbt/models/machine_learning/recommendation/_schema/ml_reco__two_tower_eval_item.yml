@@ -31,10 +31,6 @@ models:
         description: Author of the item.
       - name: item_performer
         description: Performer of the item.
-      - name: item_offer_names_embedding
-        description: First 128 dimensions of the item's offer-names embedding (embedding-gemma-300m, Matryoshka truncation); empty when the item has none.
-      - name: item_metadata_embedding
-        description: First 128 dimensions of the item's metadata embedding (embedding-gemma-300m, Matryoshka truncation); empty when the item has none.
       - name: item_booking_cnt
         description: Non-cancelled bookings of the item before the cutoff date.
       - name: item_booking_7d

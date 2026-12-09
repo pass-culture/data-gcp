@@ -46,10 +46,11 @@ def needed_columns(feature_layers: list, available: list) -> list:
     >>> needed_columns([{"price": {"type": "int"}}], ["item_id", "price", "user_id", "x"])
     ['price', 'user_id']
     """
-    wanted = {col for layers in feature_layers for col in layers} | {
-        "user_id",
-        "event_date",
-    }
+    wanted = {
+        layer.get("input", col) if layer["type"] == "vector_lookup" else col
+        for layers in feature_layers
+        for col, layer in layers.items()
+    } | {"user_id", "event_date"}
     return [col for col in available if col in wanted]
 
 
@@ -81,6 +82,16 @@ def clean_features(raw_data: pd.DataFrame, feature_layers: list) -> pd.DataFrame
         for col, layer in layers.items()
         if layer["type"] == "vector"
     }
+    # the "input" column of a vector_lookup feature (e.g. item_id) is a string id
+    for layers in feature_layers:
+        for col, layer in layers.items():
+            column = layer.get("input", col)
+            if (
+                layer["type"] == "vector_lookup"
+                and column in raw_data.columns
+                and column not in string_features
+            ):
+                string_features.append(column)
     # user_id is needed for evaluation even when it is not a feature of the model
     if (
         "user_id" in raw_data.columns

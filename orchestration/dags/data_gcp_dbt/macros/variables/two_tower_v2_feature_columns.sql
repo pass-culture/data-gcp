@@ -29,12 +29,11 @@
 
 {#
     item_content: offer_category_id, offer_subcategory_id and the text features
-    (ml_reco__training_data_click or ml_reco__training_data_item_feature);
-    offer_names / metadata: the embedding-gemma tables, cut to 128 dimensions.
+    (ml_reco__training_data_item_feature). The item's metadata embedding is not a
+    column: it is shipped once per item (ml_reco__two_tower_item_vector) and looked
+    up by item_id in the item tower.
 #}
-{%- macro two_tower_v2_item_columns(
-    item_at_date, item_content, offer_names, metadata
-) -%}
+{%- macro two_tower_v2_item_columns(item_at_date, item_content) -%}
     {{ item_content }}.offer_category_id,
     {{ item_content }}.offer_subcategory_id,
     {{ item_content }}.item_names,
@@ -42,10 +41,6 @@
     {{ item_content }}.item_rayons,
     {{ item_content }}.item_author,
     {{ item_content }}.item_performer,
-    {{ offer_names }}.all_items_offer_names_embedding_128 as item_offer_names_embedding,
-    array_slice(
-        {{ metadata }}.all_items_metadata_embedding, 0, 127
-    ) as item_metadata_embedding,
     {{ item_at_date }}.item_booking_cnt,
     {{ item_at_date }}.item_booking_7d,
     {{ item_at_date }}.item_booking_28d,

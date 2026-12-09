@@ -44,6 +44,28 @@ Example structure of a feature configuration file (`config.json`):
 }
 ```
 
+Feature types (`"type"`):
+
+| Type | Input | Encoder |
+|---|---|---|
+| `string` | id or category (string) | `StringLookup` → `Embedding`; optional `id_dropout` (share of ids sent to the unknown row during training) |
+| `text` | free text | `TextVectorization` → `Embedding` → mean pooling |
+| `int` | numeric | optional fixed `log1p` transform → standardisation → `Dense(1)` |
+| `vector` | a precomputed embedding on every row (float array) | first `input_dim` dims → L2 → `Dense(embedding_size)` → `output_norm` (`layernorm` default, `l2`, none) |
+| `vector_lookup` | the `"input"` column (e.g. `item_id`); the vectors come from a separate table, one row per id | `StringLookup` → frozen table of the vectors (unknown id → zeros) → same as `vector` |
+
+A `vector_lookup` feature keeps the vectors off the training rows: the table is passed with
+`train.py --item-vector-table-name` (the DAG exports `ml_reco.two_tower_item_vector` to
+`<STORAGE_PATH>/item_vectors` when its `item_vectors` param is on). Example:
+`"item_metadata_embedding": {"type": "vector_lookup", "input": "item_id", "embedding_size": 64, "input_dim": 128}`.
+The frozen table is part of the exported item tower but not of `weights.npz` (indexed with
+`"exported": false`).
+
+Optional `"training"` block: `remove_accidental_hits`, `bidirectional_loss`, `loss_lambda`,
+`item_logq_beta`, `user_logq_beta`, `learning_rate`, `epochs`, `lr_patience`,
+`early_stopping_patience`, `min_delta`, `monitor` (`val_loss`, the last validation batch as
+Keras logs it, or `val_epoch_loss`, its mean); see `train.load_training_options`.
+
 ## Model Architecture
 
 Optional for `"int"` features: `"transform": "log1p"` applies a fixed log before the

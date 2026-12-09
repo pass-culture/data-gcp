@@ -1,0 +1,18 @@
+version: 2
+
+models:
+  - name: ml_reco__two_tower_item_vector
+    description: >
+      Item metadata embedding (embedding-gemma-300m, first 128 dimensions, Matryoshka
+      truncation) of the two-tower v2 pipeline, one row per item of the v2 clicks and of the
+      candidates at the evaluation cutoff. Exported once per training run and looked up by item_id
+      in the item tower (frozen table), instead of being repeated on every click of
+      ml_reco__training_data_click_v2.
+    columns:
+      - name: item_id
+        description: Identifier of the item.
+        data_tests:
+          - not_null
+          - unique
+      - name: item_metadata_embedding
+        description: First 128 dimensions of the item's metadata embedding; empty when the item has none.

@@ -27,6 +27,7 @@ from commons.data_collect_queries import read_from_gcs
 from commons.mlflow_tools import connect_remote_mlflow, get_mlflow_experiment
 from two_towers_model.models.match_model import MatchModel
 from two_towers_model.models.two_towers_model import TwoTowersModel
+from two_towers_model.preprocess import fill_missing_vectors
 from two_towers_model.utils.callbacks import MLFlowLogging
 from two_towers_model.utils.evaluate import EVAL_EMBEDDINGS
 from two_towers_model.utils.export import export_tower, export_weights
@@ -136,6 +137,69 @@ def convert_df_to_tensor_dict(df: pd.DataFrame) -> dict[str, tf.Tensor]:
         else:
             features_dict[column] = df[column].values
     return features_dict
+
+
+def input_columns(features_config: dict) -> list[str]:
+    """Data columns a tower's config reads, in order, without duplicates: each
+    feature's own column, or the "input" column of a vector_lookup feature (its
+    vectors come from a separate table, see load_vector_tables).
+
+    >>> input_columns({"item_id": {"type": "string"},
+    ...     "item_metadata_embedding": {"type": "vector_lookup", "input": "item_id"},
+    ...     "min_price": {"type": "int"}})
+    ['item_id', 'min_price']
+    """
+    columns = []
+    for name, layer in features_config.items():
+        column = layer.get("input", name) if layer["type"] == "vector_lookup" else name
+        if column not in columns:
+            columns.append(column)
+    return columns
+
+
+def vector_table_arrays(
+    table: pd.DataFrame, feature: str, key: str, input_dim: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """(ids, vectors) of one vector_lookup feature from its table: ids from the `key`
+    column, vectors cut to `input_dim` (missing or empty vectors -> zeros).
+
+    >>> table = pd.DataFrame({"item_id": ["a", "b"], "v": [[1.0, 2.0, 3.0], []]})
+    >>> ids, vectors = vector_table_arrays(table, "v", "item_id", 2)
+    >>> ids.tolist(), vectors.tolist()
+    (['a', 'b'], [[1.0, 2.0], [0.0, 0.0]])
+    """
+    filled = fill_missing_vectors(table[feature], input_dim)
+    vectors = np.stack([np.asarray(v, dtype=np.float32)[:input_dim] for v in filled])
+    return table[key].astype(str).to_numpy(), vectors
+
+
+def load_vector_tables(features_config: dict, table_name: str) -> dict:
+    """Tables of the vector_lookup features of a config: {feature: (ids, vectors)}.
+    Empty when the config has none; the table must then be given."""
+    lookups = {
+        name: layer
+        for name, layer in features_config.items()
+        if layer["type"] == "vector_lookup"
+    }
+    if not lookups:
+        return {}
+    if not table_name:
+        raise ValueError(
+            f"Features {list(lookups)} are vector_lookup: pass --item-vector-table-name"
+        )
+    keys = {layer.get("input", name) for name, layer in lookups.items()}
+    table = read_from_gcs(
+        storage_path=STORAGE_PATH,
+        table_name=table_name,
+        columns=sorted(keys) + list(lookups),
+    )
+    logger.info(f"Loaded {len(table)} rows of vector table {table_name}")
+    return {
+        name: vector_table_arrays(
+            table, name, layer.get("input", name), layer.get("input_dim", 128)
+        )
+        for name, layer in lookups.items()
+    }
 
 
 def with_id_column(feature_columns: list[str], id_column: str) -> list[str]:
@@ -567,6 +631,12 @@ def train(
         help="Candidate items with their features at the cutoff (preprocessed, item "
         "tower only)",
     ),
+    item_vector_table_name: str = typer.Option(
+        None,
+        help="Table of the vector_lookup features (one row per item: item_id and the "
+        "vector columns, e.g. two_tower_item_vector exported to <STORAGE_PATH>/"
+        "item_vectors); required when the config has vector_lookup features",
+    ),
 ):
     setup_gpu_environment()
     tf.random.set_seed(seed)
@@ -577,8 +647,12 @@ def train(
     )
 
     training_options = load_training_options(config_file_name)
-    user_columns = list(user_features_config.keys())
-    item_columns = list(item_features_config.keys())
+    # Data columns read by each tower (a vector_lookup feature reads its "input")
+    user_columns = input_columns(user_features_config)
+    item_columns = input_columns(item_features_config)
+    vector_tables = load_vector_tables(
+        {**user_features_config, **item_features_config}, item_vector_table_name
+    )
 
     train_data, validation_data, train_user_data, train_item_data = load_datasets(
         training_table_name,
@@ -618,6 +692,7 @@ def train(
         user_logq_beta=training_options["user_logq_beta"],
         item_logq_beta=training_options["item_logq_beta"],
         loss_lambda=training_options["loss_lambda"],
+        vector_tables=vector_tables,
     )
 
     logger.info("Training Model")

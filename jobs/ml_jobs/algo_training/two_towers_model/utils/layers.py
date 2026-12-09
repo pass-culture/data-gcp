@@ -382,6 +382,77 @@ class VectorEmbeddingLayer(CustomInputLayer):
 
 
 @dataclass
+class VectorLookupLayer(CustomInputLayer):
+    """Encoder of a precomputed embedding stored once per id (e.g. the item metadata
+    embedding-gemma vector), looked up by the block's input column (e.g. item_id).
+
+    StringLookup on the ids -> frozen Embedding holding the vectors (cut to
+    `input_dim`; row 0, unknown ids, is zeros) -> the same layers as
+    VectorEmbeddingLayer: L2 normalisation, linear Dense of `embedding_size` units,
+    `output_norm` ("layernorm" default, "l2" or None). The vectors are not trained
+    and not repeated on every training row.
+    Attributes:
+        embedding_size: Output dimension of the projection.
+        ids: (N,) ids of the table (strings).
+        vectors: (N, >= input_dim) vectors, row i for ids[i].
+        input_dim: Number of leading dimensions kept from each vector.
+        output_norm: "layernorm", "l2" or None.
+    """
+
+    embedding_size: int
+    ids: np.ndarray
+    vectors: np.ndarray
+    input_dim: int = 128
+    output_norm: Optional[str] = "layernorm"
+
+    def build_sequential_layer(
+        self, input_data: Optional[np.ndarray] = None, name: Optional[str] = None
+    ) -> tf.keras.Sequential:
+        if self.output_norm not in VECTOR_OUTPUT_NORMS:
+            raise ValueError(
+                f"output_norm must be one of {VECTOR_OUTPUT_NORMS}, got {self.output_norm!r}"
+            )
+        ids = np.asarray(self.ids).astype(str)
+        if len(np.unique(ids)) != len(ids):
+            raise ValueError("VectorLookupLayer ids must be unique")
+        vectors = np.asarray(self.vectors, dtype=np.float32)
+        if vectors.ndim != 2 or vectors.shape[1] < self.input_dim:
+            raise ValueError(
+                f"vectors must be (N, >= {self.input_dim}), got {vectors.shape}"
+            )
+        table = np.vstack(
+            [np.zeros((1, self.input_dim), np.float32), vectors[:, : self.input_dim]]
+        )
+        # Built and filled here (not with a Constant initializer, which would copy the
+        # whole table into the saved model's config).
+        embedding = Embedding(
+            input_dim=len(table),
+            output_dim=self.input_dim,
+            trainable=False,
+            name=_layer_name(name, "vectors"),
+        )
+        # under the layer's name scope, as Keras does on first call, so that the
+        # variable is "<name>_vectors/embeddings" (export: weights.npz, manifest)
+        with tf.name_scope(embedding.name):
+            embedding.build((None,))
+        embedding.set_weights([table])
+        projection = VectorEmbeddingLayer(
+            embedding_size=self.embedding_size,
+            input_dim=self.input_dim,
+            output_norm=self.output_norm,
+        ).build_sequential_layer(name=name)
+        return tf.keras.Sequential(
+            [
+                StringLookup(vocabulary=ids, name=_layer_name(name, "lookup")),
+                embedding,
+                # input L2, projection, output norm (no slice: the table is at input_dim)
+                *projection.layers[1:],
+            ],
+            name=name,
+        )
+
+
+@dataclass
 class PretainedEmbeddingLayer(CustomInputLayer):
     """PretainedEmbeddingLayer creates a non-trainable embedding layer initialized with pre-trained weights.
     This class inherits from CustomInputLayer and builds a sequential layer that consists of a StringLookup

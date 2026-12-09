@@ -209,6 +209,12 @@ with (
                 description="Log every weight, the vocabularies, the input layout and "
                 "model_manifest.json to MLflow (weights/), for the two-tower diagnostic",
             ),
+            "item_vectors": Param(
+                default=False,
+                type="boolean",
+                description="Export the item vector table (two_tower_item_vector) and pass it "
+                "to train.py: needed by configs with vector_lookup features (at-date configs)",
+            ),
             "cutoff_evaluation": Param(
                 default=False,
                 type="boolean",
@@ -283,6 +289,27 @@ with (
 
         split_tasks["training"] >> split_tasks["validation"] >> split_tasks["test"]
 
+        # Item vectors (vector_lookup features), placeholder when params.item_vectors is off
+        split_tasks["item_vectors"] = BigQueryInsertJobOperator(
+            project_id=GCP_PROJECT_ID,
+            task_id="create_item_vectors_table",
+            configuration={
+                "query": {
+                    "query": (
+                        IMPORT_TRAINING_SQL_PATH / "two_tower_item_vectors.sql"
+                    ).as_posix(),
+                    "useLegacySql": False,
+                    "destinationTable": {
+                        "projectId": GCP_PROJECT_ID,
+                        "datasetId": BIGQUERY_TMP_DATASET,
+                        "tableId": f"{DATE}_two_tower_item_vectors",
+                    },
+                    "writeDisposition": "WRITE_TRUNCATE",
+                }
+            },
+            dag=dag,
+        )
+
     with TaskGroup(group_id="import_tables_to_bucket") as import_tables:
         import_tasks = {}
         for split in SPLITS:
@@ -303,6 +330,24 @@ with (
                 },
                 dag=dag,
             )
+
+        import_tasks["item_vectors"] = BigQueryInsertJobOperator(
+            project_id=GCP_PROJECT_ID,
+            task_id="store_item_vectors",
+            configuration={
+                "extract": {
+                    "sourceTable": {
+                        "projectId": GCP_PROJECT_ID,
+                        "datasetId": BIGQUERY_TMP_DATASET,
+                        "tableId": f"{DATE}_two_tower_item_vectors",
+                    },
+                    "compression": None,
+                    "destinationUris": f"{dag_config['STORAGE_PATH']}/item_vectors/data-*.parquet",
+                    "destinationFormat": "PARQUET",
+                }
+            },
+            dag=dag,
+        )
 
         import_tasks["booking"] = BigQueryInsertJobOperator(
             project_id=GCP_PROJECT_ID,
@@ -370,7 +415,8 @@ with (
         "{{ '--export-towers' if params.export_towers else '--no-export-towers' }} "
         "{{ '--eval-user-table-name two_tower_eval_user_data "
         "--eval-item-table-name two_tower_eval_item_data' "
-        "if params.cutoff_evaluation else '' }}",
+        "if params.cutoff_evaluation else '' }} "
+        "{{ '--item-vector-table-name item_vectors' if params.item_vectors else '' }}",
         dag=dag,
         deferrable=True,
     )

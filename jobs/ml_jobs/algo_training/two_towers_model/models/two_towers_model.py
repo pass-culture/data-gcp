@@ -11,6 +11,7 @@ from two_towers_model.utils.layers import (
     StringEmbeddingLayer,
     TextEmbeddingLayer,
     VectorEmbeddingLayer,
+    VectorLookupLayer,
 )
 
 TEMPERATURE = 0.05
@@ -44,6 +45,20 @@ def item_to_user_loss(
     return loss(y_true=labels, y_pred=scores)
 
 
+def block_input_columns(features_config: dict) -> dict:
+    """Data column read by each block: its own name, or the "input" column of a
+    "vector_lookup" block (e.g. item_id).
+
+    >>> block_input_columns({"item_id": {"type": "string"},
+    ...     "item_vector": {"type": "vector_lookup", "input": "item_id"}})
+    {'item_id': 'item_id', 'item_vector': 'item_id'}
+    """
+    return {
+        name: layer.get("input", name) if layer["type"] == "vector_lookup" else name
+        for name, layer in features_config.items()
+    }
+
+
 class TwoTowersModel(tfrs.models.Model):
     def __init__(
         self,
@@ -58,8 +73,13 @@ class TwoTowersModel(tfrs.models.Model):
         user_logq_beta: float = 1.0,
         item_logq_beta: float = 1.0,
         loss_lambda: float = 0.5,
+        vector_tables: dict = None,
     ):
-        """remove_accidental_hits: in the in-batch softmax, ignore the other rows of the
+        """vector_tables: for each "vector_lookup" feature, (ids, vectors) of its table
+        (see VectorLookupLayer), e.g. the item metadata embeddings by item_id.
+        user_columns / item_columns: the data columns each tower reads (a
+        "vector_lookup" feature reads its "input" column, e.g. item_id).
+        remove_accidental_hits: in the in-batch softmax, ignore the other rows of the
         batch that have the same item (user -> item) or the same user (item -> user) as
         the positive: they are not negatives.
         item_logq_beta: weight beta_i of the item log-Q correction of L_u->i,
@@ -88,6 +108,8 @@ class TwoTowersModel(tfrs.models.Model):
         # are the last batch's value only (TFRS returns the batch loss).
         self._loss_tracker = tf.keras.metrics.Mean(name="epoch_loss")
 
+        vector_tables = vector_tables or {}
+
         # Define user and item models
         self.user_model = SingleTowerModel(
             data=data,
@@ -101,9 +123,11 @@ class TwoTowersModel(tfrs.models.Model):
                     input_dim=layer.get("input_dim", 128),
                     id_dropout=layer.get("id_dropout", 0.0),
                     output_norm=layer.get("output_norm", "layernorm"),
+                    vector_table=vector_tables.get(name),
                 )
                 for name, layer in user_features_config.items()
             },
+            input_columns=block_input_columns(user_features_config),
             embedding_size=embedding_size,
             name="user_tower",
         )
@@ -125,9 +149,11 @@ class TwoTowersModel(tfrs.models.Model):
                     input_dim=layer.get("input_dim", 128),
                     id_dropout=layer.get("id_dropout", 0.0),
                     output_norm=layer.get("output_norm", "layernorm"),
+                    vector_table=vector_tables.get(name),
                 )
                 for name, layer in item_features_config.items()
             },
+            input_columns=block_input_columns(item_features_config),
             embedding_size=embedding_size,
             name="item_tower",
         )
@@ -166,6 +192,7 @@ class TwoTowersModel(tfrs.models.Model):
         input_dim: int = 128,
         id_dropout: float = 0.0,
         output_norm: str = "layernorm",
+        vector_table: tuple = None,
     ):
         """id_dropout: share of a "string" feature's values sent to the unknown index
         during training (IdDropout), e.g. for user_id and item_id.
@@ -176,6 +203,20 @@ class TwoTowersModel(tfrs.models.Model):
         transform: optional numeric transform of an "int" feature (see
         NumericalFeatureProcessor): None or "log1p", t(x) = ln((x + log1p_shift) / log1p_scale),
         fixed (config keys "log1p_shift", "log1p_scale", default 1 and 1 = log1p)."""
+        if layer_type == "vector_lookup":
+            if vector_table is None:
+                raise ValueError(
+                    "A vector_lookup feature needs its table: pass vector_tables "
+                    "(train.py --item-vector-table-name)"
+                )
+            ids, vectors = vector_table
+            return VectorLookupLayer(
+                embedding_size=embedding_size,
+                ids=ids,
+                vectors=vectors,
+                input_dim=input_dim,
+                output_norm=output_norm,
+            )
         embedding_layers = {
             "string": StringEmbeddingLayer(
                 embedding_size=embedding_size, id_dropout=id_dropout
@@ -265,11 +306,14 @@ class SingleTowerModel(tf.keras.models.Model):
         input_embedding_layers: dict,
         embedding_size: int,
         name: str = None,
+        input_columns: dict = None,
     ):
+        """input_columns: data column read by each block (default: its name)."""
         super().__init__(name=name)
 
         self.data = data
         self.input_embedding_layers = input_embedding_layers
+        self._input_columns = dict(input_columns or {})
 
         def layer_name(suffix: str):
             # Explicit names make the exported weights readable (utils/export.py)
@@ -279,8 +323,8 @@ class SingleTowerModel(tf.keras.models.Model):
         for layer_name_, layer_class in self.input_embedding_layers.items():
             if isinstance(layer_class, NumericalFeatureProcessor):
                 training_data = self.data[layer_name_]
-            elif isinstance(layer_class, VectorEmbeddingLayer):
-                training_data = None  # nothing to adapt; arrays are not hashable
+            elif isinstance(layer_class, (VectorEmbeddingLayer, VectorLookupLayer)):
+                training_data = None  # nothing to adapt (arrays, or a given table)
             else:
                 training_data = self.data[layer_name_].unique()
             self._embedding_layers[layer_name_] = layer_class.build_sequential_layer(
@@ -299,7 +343,10 @@ class SingleTowerModel(tf.keras.models.Model):
 
         feature_embeddings = []
         for feature_name, embedding_layer in self._embedding_layers.items():
-            processed = embedding_layer(features[feature_name], training=training)
+            processed = embedding_layer(
+                features[self._input_columns.get(feature_name, feature_name)],
+                training=training,
+            )
             logger.debug(f"Processed {feature_name} embedding shape: {processed.shape}")
             feature_embeddings.append(processed)
 

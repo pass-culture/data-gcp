@@ -122,14 +122,9 @@
       "type": "text",
       "embedding_size": 4
     },
-    "item_offer_names_embedding": {
-      "type": "vector",
-      "embedding_size": 64,
-      "input_dim": 128,
-      "output_norm": "layernorm"
-    },
     "item_metadata_embedding": {
-      "type": "vector",
+      "type": "vector_lookup",
+      "input": "item_id",
       "embedding_size": 64,
       "input_dim": 128,
       "output_norm": "layernorm"

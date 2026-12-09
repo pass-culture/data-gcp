@@ -1,9 +1,4 @@
-{#
-    French labels shown on the observatory site pages. Codes stay our
-    identifiers (offer_category_id, partner_type, collective_offer_format); the
-    site displays the label. An unknown code falls back to the code itself, so
-    a new value shows up instead of breaking the files.
-#}
+{# Unknown codes fall back to the code itself. #}
 {% macro observatory_label_case(column, mapping) %}
     case
         {{ column }}
@@ -85,10 +80,6 @@
     }}
 {% endmacro %}
 
-{#
-    « dans le Rhône », « en Auvergne-Rhône-Alpes »: the phrase used in the
-    sentences of a page, by territory code (see exp_observatory__territory).
-#}
 {% macro observatory_label_in() %}
     {{
         return(

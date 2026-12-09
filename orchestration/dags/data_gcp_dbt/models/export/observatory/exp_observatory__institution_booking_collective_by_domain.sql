@@ -1,11 +1,3 @@
-{#
-    Block institution_booking_collective_by_domain: collective bookings of the
-    schools of the page in the school year shown, by artistic domain: the 5 first and
-    « Autres ». A booking counts in each artistic domain of its offer: the share is the
-    count of the artistic domain over the sum of the counts of the page, not over the
-    number of bookings, so that the rows add up to 100 % (rounded to 0
-    decimal(s)).
-#}
 {% set year = observatory_scholar_year() %}
 
 with

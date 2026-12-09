@@ -1,9 +1,3 @@
-{#
-    Block diversity_by_category: share of the young people whose credit expired
-    in the 12 months up to the last month who booked at least one offer of the
-    category. The 6 first categories, without « Autres » (a young person books
-    in several categories: shares do not add up to 100).
-#}
 {% set last_month = observatory_last_month() %}
 
 with

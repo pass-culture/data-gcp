@@ -1,9 +1,3 @@
-{#
-    Block beneficiary_booking: used bookings of the young people living in the
-    page territory since January 2022, by offer category: the 5 first
-    categories and « Autres ». Masked cells (is_low_count) are null in the base
-    and left out of every total.
-#}
 {% set last_month = observatory_last_month() %}
 
 with

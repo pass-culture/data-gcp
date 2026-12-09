@@ -1,11 +1,3 @@
-{#
-    Block institution_booking_collective_by_format: collective bookings of the
-    schools of the page in the school year shown, by format: the 5 first and
-    « Autres ». A booking counts in each format of its offer: the share is the
-    count of the format over the sum of the counts of the page, not over the
-    number of bookings, so that the rows add up to 100 % (rounded to 1
-    decimal(s)).
-#}
 {% set year = observatory_scholar_year() %}
 
 with

@@ -15,12 +15,12 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code, see exp_observatory__territory."
+        description: "Page code, see exp_observatory__territory_department."
         data_tests:
           - not_null
           - relationships:
               arguments:
-                to: ref('exp_observatory__territory')
+                to: ref('exp_observatory__territory_department')
                 field: territory_code
       - name: last_month
         data_type: DATE
@@ -70,12 +70,12 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code, see exp_observatory__territory."
+        description: "Page code, see exp_observatory__territory_department."
         data_tests:
           - not_null
           - relationships:
               arguments:
-                to: ref('exp_observatory__territory')
+                to: ref('exp_observatory__territory_department')
                 field: territory_code
       - name: last_month
         data_type: DATE
@@ -119,12 +119,12 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code, see exp_observatory__territory."
+        description: "Page code, see exp_observatory__territory_department."
         data_tests:
           - not_null
           - relationships:
               arguments:
-                to: ref('exp_observatory__territory')
+                to: ref('exp_observatory__territory_department')
                 field: territory_code
       - name: last_month
         data_type: DATE
@@ -208,12 +208,12 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code, see exp_observatory__territory."
+        description: "Page code, see exp_observatory__territory_department."
         data_tests:
           - not_null
           - relationships:
               arguments:
-                to: ref('exp_observatory__territory')
+                to: ref('exp_observatory__territory_department')
                 field: territory_code
       - name: last_month
         data_type: DATE
@@ -255,12 +255,12 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code, see exp_observatory__territory."
+        description: "Page code, see exp_observatory__territory_department."
         data_tests:
           - not_null
           - relationships:
               arguments:
-                to: ref('exp_observatory__territory')
+                to: ref('exp_observatory__territory_department')
                 field: territory_code
       - name: last_month
         data_type: DATE
@@ -304,12 +304,12 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code, see exp_observatory__territory."
+        description: "Page code, see exp_observatory__territory_department."
         data_tests:
           - not_null
           - relationships:
               arguments:
-                to: ref('exp_observatory__territory')
+                to: ref('exp_observatory__territory_department')
                 field: territory_code
       - name: last_month
         data_type: DATE
@@ -362,12 +362,12 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code, see exp_observatory__territory."
+        description: "Page code, see exp_observatory__territory_department."
         data_tests:
           - not_null
           - relationships:
               arguments:
-                to: ref('exp_observatory__territory')
+                to: ref('exp_observatory__territory_department')
                 field: territory_code
       - name: last_month
         data_type: DATE
@@ -402,12 +402,12 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code, see exp_observatory__territory."
+        description: "Page code, see exp_observatory__territory_department."
         data_tests:
           - not_null
           - relationships:
               arguments:
-                to: ref('exp_observatory__territory')
+                to: ref('exp_observatory__territory_department')
                 field: territory_code
       - name: last_month
         data_type: DATE
@@ -457,12 +457,12 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code, see exp_observatory__territory."
+        description: "Page code, see exp_observatory__territory_department."
         data_tests:
           - not_null
           - relationships:
               arguments:
-                to: ref('exp_observatory__territory')
+                to: ref('exp_observatory__territory_department')
                 field: territory_code
       - name: last_month
         data_type: DATE
@@ -502,12 +502,12 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code, see exp_observatory__territory."
+        description: "Page code, see exp_observatory__territory_department."
         data_tests:
           - not_null
           - relationships:
               arguments:
-                to: ref('exp_observatory__territory')
+                to: ref('exp_observatory__territory_department')
                 field: territory_code
       - name: last_month
         data_type: DATE
@@ -569,12 +569,12 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code, see exp_observatory__territory."
+        description: "Page code, see exp_observatory__territory_department."
         data_tests:
           - not_null
           - relationships:
               arguments:
-                to: ref('exp_observatory__territory')
+                to: ref('exp_observatory__territory_department')
                 field: territory_code
       - name: last_month
         data_type: DATE
@@ -613,12 +613,12 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code, see exp_observatory__territory."
+        description: "Page code, see exp_observatory__territory_department."
         data_tests:
           - not_null
           - relationships:
               arguments:
-                to: ref('exp_observatory__territory')
+                to: ref('exp_observatory__territory_department')
                 field: territory_code
       - name: last_month
         data_type: DATE
@@ -664,12 +664,12 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code, see exp_observatory__territory."
+        description: "Page code, see exp_observatory__territory_department."
         data_tests:
           - not_null
           - relationships:
               arguments:
-                to: ref('exp_observatory__territory')
+                to: ref('exp_observatory__territory_department')
                 field: territory_code
       - name: last_month
         data_type: DATE
@@ -728,12 +728,12 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code, see exp_observatory__territory."
+        description: "Page code, see exp_observatory__territory_department."
         data_tests:
           - not_null
           - relationships:
               arguments:
-                to: ref('exp_observatory__territory')
+                to: ref('exp_observatory__territory_department')
                 field: territory_code
       - name: last_month
         data_type: DATE

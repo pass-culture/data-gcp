@@ -1,12 +1,15 @@
 with
-    levels as (
+    pages as (
         select
-            countif(territory_level = "country") = 1
-            and countif(territory_level = "region") = 13
-            and countif(territory_level = "drom") = 5
-            and countif(territory_level = "department") = 96
-            and countif(territory_level = "com") = 1 as is_valid
-        from {{ ref("exp_observatory__territory") }}
+            countif(territory_code = "FR") = 1
+            and countif(territory_code like "R%") = 18
+            and countif(territory_code like "D%") = 96
+            and countif(territory_code = "COM") = 1 as is_valid
+        from
+            (
+                select distinct territory_code
+                from {{ ref("exp_observatory__territory_department") }}
+            )
     ),
 
     pages_by_department as (
@@ -15,8 +18,8 @@ with
         group by department_code
     )
 
-select "levels" as failure, cast(null as string) as department_code
-from levels
+select "pages" as failure, cast(null as string) as department_code
+from pages
 where not is_valid
 union all
 select "department pages" as failure, department_code

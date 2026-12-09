@@ -1,36 +1,39 @@
 {% set last_month = observatory_last_month() %}
 
 with
+    pages as (
+        select
+            territory_code,
+            count(*) as total_departments,
+            any_value(department_code) as department_code
+        from {{ ref("exp_observatory__territory_department") }}
+        group by territory_code
+    ),
+
     levels as (
         select
-            t.territory_code,
+            territory_code,
             case
-                t.territory_level
-                when "country"
+                when territory_code = "FR"
                 then "NAT"
-                when "region"
-                then "REG"
-                when "com"
+                when territory_code = "COM"
                 then "GROUP"
+                when territory_code like "R%" and total_departments > 1
+                then "REG"
                 else "DEP"
             end as venue_level,
             case
-                t.territory_level
-                when "country"
+                when territory_code = "FR"
                 then "NAT"
-                when "region"
-                then cast(cast(t.insee_code as int64) as string)
-                when "com"
+                when territory_code = "COM"
                 then "COM"
-                when "drom"
-                then any_value(td.department_code)
-                else t.insee_code
+                when territory_code like "R%" and total_departments > 1
+                then cast(cast(substr(territory_code, 2) as int64) as string)
+                when territory_code like "R%"
+                then department_code
+                else substr(territory_code, 2)
             end as venue_code
-        from {{ ref("exp_observatory__territory") }} as t
-        left join
-            {{ ref("exp_observatory__territory_department") }} as td
-            on t.territory_code = td.territory_code
-        group by t.territory_code, t.territory_level, t.insee_code
+        from pages
     ),
 
     individual as (

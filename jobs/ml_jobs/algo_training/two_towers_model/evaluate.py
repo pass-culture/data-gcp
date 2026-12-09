@@ -56,6 +56,10 @@ def main(
         "train.py --eval-*-table-name); metrics overall and for warm / cold users and "
         "items",
     ),
+    run_tag: str = typer.Option(
+        None,
+        help="Tag of the run (train.py --run-tag): reads its evaluation embeddings",
+    ),
 ):
     dummy = dummy.lower() == "true"  # Boolean conversion from Airflow DAG
 
@@ -93,6 +97,7 @@ def main(
             train_dataset_name=train_dataset_name,
             test_dataset_name=test_dataset_name,
             dummy=dummy,
+            run_tag=run_tag,
         )
     else:
         metrics = evaluate(

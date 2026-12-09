@@ -80,3 +80,22 @@ def test_embed_rows_uses_the_tower():
     np.testing.assert_allclose(
         np.linalg.norm(np.stack(out["embedding"].to_numpy()), axis=1), 1.0, rtol=1e-5
     )
+
+
+def test_evaluate_at_cutoff_reads_the_run_tag_folder(monkeypatch):
+    train = pd.DataFrame({"user_id": ["u1"], "item_id": ["a"]})
+    test = pd.DataFrame({"user_id": ["u1"], "item_id": ["b"]})
+    tables = {
+        "train": train,
+        "test": test,
+        "runs/cfg/eval_user_embeddings": embeddings(["u1"], [[0.0, 1.0]], "user_id"),
+        "runs/cfg/eval_item_embeddings": embeddings(
+            ["a", "b"], [[1.0, 0.0], [0.0, 1.0]], "item_id"
+        ),
+    }
+    monkeypatch.setattr(
+        evaluate_module, "read_from_gcs", lambda path, name, **kwargs: tables[name]
+    )
+    monkeypatch.setattr(evaluate_module, "LIST_K", [1])
+    metrics = evaluate_at_cutoff("gs://x", "train", "test", dummy=False, run_tag="cfg")
+    assert metrics["recall_at_1"] == 1.0

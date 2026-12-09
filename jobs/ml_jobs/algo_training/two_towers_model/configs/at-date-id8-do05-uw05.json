@@ -1,0 +1,195 @@
+{
+  "training": {
+    "remove_accidental_hits": true,
+    "bidirectional_loss": true,
+    "loss_lambda": 0.75,
+    "item_logq_beta": 1.0,
+    "user_logq_beta": 1.0,
+    "learning_rate": 0.01,
+    "epochs": 200,
+    "lr_patience": 2,
+    "early_stopping_patience": 10,
+    "min_delta": 0.001,
+    "monitor": "val_epoch_loss",
+    "user_weight_power": 0.5
+  },
+  "user_embedding_layers": {
+    "user_id": {
+      "type": "string",
+      "embedding_size": 8,
+      "id_dropout": 0.5
+    },
+    "user_age": {
+      "type": "int",
+      "embedding_size": 1
+    },
+    "user_account_days": {
+      "type": "int",
+      "embedding_size": 1,
+      "transform": "log1p"
+    },
+    "user_active_days": {
+      "type": "int",
+      "embedding_size": 1,
+      "transform": "log1p"
+    },
+    "user_civility": {
+      "type": "string",
+      "embedding_size": 2
+    },
+    "user_activity": {
+      "type": "string",
+      "embedding_size": 4
+    },
+    "user_department_code": {
+      "type": "string",
+      "embedding_size": 8
+    },
+    "user_density_label": {
+      "type": "string",
+      "embedding_size": 2
+    },
+    "user_is_in_qpv": {
+      "type": "int",
+      "embedding_size": 1
+    },
+    "has_profile_address": {
+      "type": "int",
+      "embedding_size": 1
+    },
+    "booking_cnt": {
+      "type": "int",
+      "embedding_size": 1,
+      "transform": "log1p"
+    },
+    "favorite_cnt": {
+      "type": "int",
+      "embedding_size": 1,
+      "transform": "log1p"
+    },
+    "consult_cnt": {
+      "type": "int",
+      "embedding_size": 1,
+      "transform": "log1p"
+    },
+    "user_remaining_credit": {
+      "type": "int",
+      "embedding_size": 1
+    },
+    "user_active_deposit_amount": {
+      "type": "int",
+      "embedding_size": 1
+    },
+    "user_remaining_credit_pct": {
+      "type": "int",
+      "embedding_size": 1
+    },
+    "has_active_deposit": {
+      "type": "int",
+      "embedding_size": 1
+    },
+    "has_had_deposit": {
+      "type": "int",
+      "embedding_size": 1
+    }
+  },
+  "item_embedding_layers": {
+    "item_id": {
+      "type": "string",
+      "embedding_size": 8,
+      "id_dropout": 0.5
+    },
+    "offer_category_id": {
+      "type": "string",
+      "embedding_size": 1
+    },
+    "offer_subcategory_id": {
+      "type": "string",
+      "embedding_size": 1
+    },
+    "item_names": {
+      "type": "text",
+      "embedding_size": 4
+    },
+    "item_rayons": {
+      "type": "text",
+      "embedding_size": 4
+    },
+    "item_author": {
+      "type": "text",
+      "embedding_size": 4
+    },
+    "item_performer": {
+      "type": "text",
+      "embedding_size": 4
+    },
+    "item_metadata_embedding": {
+      "type": "vector_lookup",
+      "input": "item_id",
+      "embedding_size": 64,
+      "input_dim": 128,
+      "output_norm": "layernorm"
+    },
+    "min_price": {
+      "type": "int",
+      "embedding_size": 1,
+      "transform": "log1p"
+    },
+    "is_free": {
+      "type": "int",
+      "embedding_size": 1
+    },
+    "n_bookable_offers": {
+      "type": "int",
+      "embedding_size": 1,
+      "transform": "log1p"
+    },
+    "has_bookable_offer": {
+      "type": "int",
+      "embedding_size": 1
+    },
+    "has_availability_history": {
+      "type": "int",
+      "embedding_size": 1
+    },
+    "item_booking_cnt": {
+      "type": "int",
+      "embedding_size": 1,
+      "transform": "log1p"
+    },
+    "item_booking_7d": {
+      "type": "int",
+      "embedding_size": 1,
+      "transform": "log1p"
+    },
+    "item_booking_28d": {
+      "type": "int",
+      "embedding_size": 1,
+      "transform": "log1p"
+    },
+    "item_consult_28d": {
+      "type": "int",
+      "embedding_size": 1,
+      "transform": "log1p"
+    },
+    "item_favorite_28d": {
+      "type": "int",
+      "embedding_size": 1,
+      "transform": "log1p"
+    },
+    "item_age_days": {
+      "type": "int",
+      "embedding_size": 1,
+      "transform": "log1p"
+    },
+    "work_age_days": {
+      "type": "int",
+      "embedding_size": 1,
+      "transform": "log1p"
+    },
+    "has_release_date": {
+      "type": "int",
+      "embedding_size": 1
+    }
+  }
+}

@@ -81,7 +81,13 @@ gce_params = {
     "instance_type": {
         "dev": "n1-standard-2",
         "stg": "n1-highmem-8",
-        "prod": "n1-highmem-32",
+        # G2 + 1 L4 (24 GB GPU memory, 128 GB RAM); L4s only fit on G2 machines
+        "prod": "g2-standard-32",
+    },
+    "gpu_type": {
+        "dev": "nvidia-tesla-t4",
+        "stg": "nvidia-tesla-t4",
+        "prod": "nvidia-l4",
     },
 }
 
@@ -146,7 +152,8 @@ with (
                 type="string",
             ),
             "gpu_type": Param(
-                default="nvidia-tesla-t4", enum=INSTANCES_TYPES["gpu"]["name"]
+                default=gce_params["gpu_type"][ENV_SHORT_NAME],
+                enum=INSTANCES_TYPES["gpu"]["name"],
             ),
             "gpu_count": Param(default=1, enum=INSTANCES_TYPES["gpu"]["count"]),
             "instance_name": Param(

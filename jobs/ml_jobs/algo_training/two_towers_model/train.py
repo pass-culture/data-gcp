@@ -29,7 +29,7 @@ from two_towers_model.models.match_model import MatchModel
 from two_towers_model.models.two_towers_model import TwoTowersModel
 from two_towers_model.preprocess import fill_missing_vectors
 from two_towers_model.utils.callbacks import MLFlowLogging
-from two_towers_model.utils.evaluate import EVAL_EMBEDDINGS
+from two_towers_model.utils.evaluate import eval_embeddings_table
 from two_towers_model.utils.export import export_tower, export_weights
 from two_towers_model.utils.logging import (
     get_git_current_branch,
@@ -523,9 +523,11 @@ def save_eval_embeddings(
     eval_user_table_name: str,
     eval_item_table_name: str,
     batch_size: int,
+    run_tag: str = None,
 ) -> None:
     """Embeds the evaluation users and candidate items, with their features at the
-    cutoff, and stores them for evaluate.py --cutoff-eval."""
+    cutoff, and stores them for evaluate.py --cutoff-eval (under runs/<run_tag>/ when
+    a run tag is given)."""
     for name, tower, table_name, columns, id_column in [
         (
             "user",
@@ -545,7 +547,7 @@ def save_eval_embeddings(
         data = read_from_gcs(storage_path=STORAGE_PATH, table_name=table_name)
         logger.info(f"Embedding {len(data)} evaluation rows of the {name} tower")
         embed_rows(tower, data, columns, id_column, batch_size).to_parquet(
-            f"{STORAGE_PATH}/{EVAL_EMBEDDINGS[name]}/data.parquet"
+            f"{STORAGE_PATH}/{eval_embeddings_table(name, run_tag)}/data.parquet"
         )
 
 
@@ -659,6 +661,11 @@ def train(
         None,
         help="Candidate items with their features at the cutoff (preprocessed, item "
         "tower only)",
+    ),
+    run_tag: str = typer.Option(
+        None,
+        help="Tag of this run when several runs share the same STORAGE_PATH (fan-out "
+        "of configs): its evaluation embeddings go to runs/<run_tag>/",
     ),
     item_vector_table_name: str = typer.Option(
         None,
@@ -793,6 +800,7 @@ def train(
             eval_user_table_name,
             eval_item_table_name,
             batch_size,
+            run_tag=run_tag,
         )
 
 

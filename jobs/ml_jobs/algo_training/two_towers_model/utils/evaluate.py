@@ -383,6 +383,20 @@ def evaluate(
 EVAL_EMBEDDINGS = {"user": "eval_user_embeddings", "item": "eval_item_embeddings"}
 
 
+def eval_embeddings_table(tower: str, run_tag: Optional[str] = None) -> str:
+    """Storage name of a tower's evaluation embeddings. With a run tag (several runs
+    sharing the same STORAGE_PATH, e.g. a fan-out of configs), each run has its own
+    folder.
+
+    >>> eval_embeddings_table("user")
+    'eval_user_embeddings'
+    >>> eval_embeddings_table("item", "at-date-id8")
+    'runs/at-date-id8/eval_item_embeddings'
+    """
+    name = EVAL_EMBEDDINGS[tower]
+    return f"runs/{run_tag}/{name}" if run_tag else name
+
+
 def top_k_predictions(
     user_embeddings: pd.DataFrame,
     item_embeddings: pd.DataFrame,
@@ -536,6 +550,7 @@ def evaluate_at_cutoff(
     train_dataset_name: str,
     test_dataset_name: str,
     dummy: bool,
+    run_tag: Optional[str] = None,
 ) -> Dict[str, float]:
     """Evaluation at a cutoff T: the model was trained on the clicks before T; the test
     clicks (from T on) are ranked among the items bookable at T, with users and items
@@ -545,10 +560,10 @@ def evaluate_at_cutoff(
     data = load_data_for_evaluation(storage_path, train_dataset_name, test_dataset_name)
     train_data, test_data = data["train"], data["test"]
     user_embeddings = read_from_gcs(
-        storage_path, EVAL_EMBEDDINGS["user"], parallel=False
+        storage_path, eval_embeddings_table("user", run_tag), parallel=False
     )
     item_embeddings = read_from_gcs(
-        storage_path, EVAL_EMBEDDINGS["item"], parallel=False
+        storage_path, eval_embeddings_table("item", run_tag), parallel=False
     )
     candidates = item_embeddings["item_id"].astype(str).unique()
 

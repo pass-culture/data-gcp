@@ -115,7 +115,7 @@ def test_training_options_defaults_and_config_variants(monkeypatch):
     for name in (
         "at-date-features",
         "at-date-dropout03",
-        "at-date-no-user-id",
+        "at-date-no-uid",
         "at-date-id8-do05",
         "at-date-id8",
         "at-date-do05",
@@ -125,7 +125,7 @@ def test_training_options_defaults_and_config_variants(monkeypatch):
         assert options["monitor"] == "val_epoch_loss"
         config = json.load(open(os.path.join(CONFIGS, f"{name}.json")))
         users, items = config["user_embedding_layers"], config["item_embedding_layers"]
-        if name.endswith("no-user-id"):
+        if name.endswith("no-uid"):
             assert "user_id" not in users
         else:
             variant = name.removeprefix("at-date-")
@@ -136,3 +136,73 @@ def test_training_options_defaults_and_config_variants(monkeypatch):
             for ids in (users["user_id"], items["item_id"]):
                 assert ids["id_dropout"] == expected
                 assert ids["embedding_size"] == size
+
+
+# Exploration grid: id embedding size x id dropout x user weighting, everything else
+# identical to the reference at-date-features
+GRID = {
+    "at-date-features": (32, 0.1, 0.0),
+    "at-date-id8": (8, 0.1, 0.0),
+    "at-date-do05": (32, 0.5, 0.0),
+    "at-date-id8-do05": (8, 0.5, 0.0),
+    "at-date-uw05": (32, 0.1, 0.5),
+    "at-date-id8-uw05": (8, 0.1, 0.5),
+    "at-date-do05-uw05": (32, 0.5, 0.5),
+    "at-date-id8-do05-uw05": (8, 0.5, 0.5),
+}
+
+
+def test_exploration_grid_changes_only_its_three_parameters():
+    reference = json.load(open(os.path.join(CONFIGS, "at-date-features.json")))
+    for name, (size, dropout, power) in GRID.items():
+        config = json.load(open(os.path.join(CONFIGS, f"{name}.json")))
+        for tower, key in (
+            ("user_embedding_layers", "user_id"),
+            ("item_embedding_layers", "item_id"),
+        ):
+            assert config[tower][key]["embedding_size"] == size, name
+            assert config[tower][key]["id_dropout"] == dropout, name
+        assert config["training"].get("user_weight_power", 0.0) == power, name
+        # apart from these three, identical to the reference
+        for tower, key in (
+            ("user_embedding_layers", "user_id"),
+            ("item_embedding_layers", "item_id"),
+        ):
+            config[tower][key] = reference[tower][key]
+        config["training"].pop("user_weight_power", None)
+        assert config == reference, name
+        # VM name with the config fits the GCE 63-character limit
+        assert len(f"kubernetes-prod-two-towers-test-vb-prod-{name}") <= 63, name
+
+
+# Without user_id (user tower from features only): item id size x item id dropout x
+# user weighting, everything else identical to at-date-no-uid
+NO_UID = {
+    "at-date-no-uid": (32, 0.1, 0.0),
+    "at-date-no-uid-uw05": (32, 0.1, 0.5),
+    "at-date-no-uid-id8-do05": (8, 0.5, 0.0),
+}
+
+
+def test_no_user_id_variants():
+    reference = json.load(open(os.path.join(CONFIGS, "at-date-no-uid.json")))
+    with_uid = json.load(open(os.path.join(CONFIGS, "at-date-features.json")))
+    # the no-uid reference is at-date-features without the user_id feature
+    expected = json.loads(json.dumps(with_uid))
+    del expected["user_embedding_layers"]["user_id"]
+    assert reference == expected
+    for name, (size, dropout, power) in NO_UID.items():
+        config = json.load(open(os.path.join(CONFIGS, f"{name}.json")))
+        assert "user_id" not in config["user_embedding_layers"], name
+        item_id = config["item_embedding_layers"]["item_id"]
+        assert (item_id["embedding_size"], item_id["id_dropout"]) == (
+            size,
+            dropout,
+        ), name
+        assert config["training"].get("user_weight_power", 0.0) == power, name
+        config["item_embedding_layers"]["item_id"] = reference["item_embedding_layers"][
+            "item_id"
+        ]
+        config["training"].pop("user_weight_power", None)
+        assert config == reference, name
+        assert len(f"kubernetes-prod-two-towers-test-vb-prod-{name}") <= 63, name

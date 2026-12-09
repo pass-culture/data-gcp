@@ -131,8 +131,8 @@ def test_options_default_and_variant(monkeypatch):
     monkeypatch.setattr(train_module, "CONFIGS_PATH", "configs")
     assert load_training_options("at-date-features")["user_weight_power"] == 0.0
     assert load_training_options("default-features")["user_weight_power"] == 0.0
-    assert load_training_options("at-date-userw05")["user_weight_power"] == 0.5
-    variant = json.load(open(os.path.join(CONFIGS, "at-date-userw05.json")))
+    assert load_training_options("at-date-uw05")["user_weight_power"] == 0.5
+    variant = json.load(open(os.path.join(CONFIGS, "at-date-uw05.json")))
     reference = json.load(open(os.path.join(CONFIGS, "at-date-features.json")))
     variant["training"].pop("user_weight_power")
     assert variant == reference  # only the weighting differs

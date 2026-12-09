@@ -1,12 +1,4 @@
-"""Export the territory pages of the observatory site to JSON files.
-
-    read     every table of export_observatory_<env> (dbt models exp_observatory__*)
-    build    manifest.json, territories.json, territories/<code>.json
-    check    every file against schema/observatory.schema.json
-    write    gs://<bucket>/<period>/... and/or a local folder
-
-Nothing is written when one file breaks the contract.
-"""
+"""Export the territory pages of the observatory site to JSON files."""
 
 import datetime as dt
 import logging

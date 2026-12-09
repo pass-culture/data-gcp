@@ -1,19 +1,4 @@
-"""One function per block of a territory page.
-
-Each function takes the rows of one page in one table and returns the block as
-it is written in territories/<code>.json. The rows already hold the final
-numbers (computed in dbt): these functions only shape them.
-
-Three shapes cover every block:
-
-- fields: {"total_beneficiaries": 154188, ...}
-- breakdown: {"breakdown": [{"code", "label", "value", "share"}, ...]}
-- series: {"series": [{"code", "label", "last_value", "points": [[x, y], ...]}]}
-
-A value can be missing. A block with no row is {"secret_status": "not_available"};
-a block under the statistical secret is {"secret_status": "secret"}; a single
-missing field is listed in "field_status".
-"""
+"""One function per block of a territory page."""
 
 import datetime as dt
 from decimal import Decimal
@@ -35,11 +20,7 @@ def to_number(value: Any) -> Any:
 
 
 def to_month(value: dt.date | str) -> str:
-    """'YYYY-MM' of a date."""
     return str(value)[:7]
-
-
-# Shapes
 
 
 def fields_block(rows: list[Row], fields: list[str]) -> Block:
@@ -54,7 +35,6 @@ def fields_block(rows: list[Row], fields: list[str]) -> Block:
 
 
 def breakdown_items(rows: list[Row], with_share: bool = True) -> list[dict]:
-    """Rows ranked by item_rank; « Autres » carries the labels it groups."""
     items = []
     for row in sorted(rows, key=lambda r: r["item_rank"]):
         item = {
@@ -92,11 +72,7 @@ def series_block(all_series: list[dict | None]) -> Block:
     return {"series": kept} if kept else dict(NOT_AVAILABLE)
 
 
-# Blocks
-
-
 def beneficiary_coverage(rows: list[Row]) -> Block:
-    """Coverage rate by month, « 18 ans » (milestone 19) then « 17 ans » (18)."""
     by_code = {
         code: [r for r in rows if r["series_code"] == code] for code in ("19", "18")
     }
@@ -118,7 +94,6 @@ def beneficiary_coverage(rows: list[Row]) -> Block:
 def cultural_partner_activity(
     rows: list[Row], fields: list[str], channels: list[tuple[str, str]]
 ) -> Block:
-    """Active partners, plus their breakdown by channel taken from the same row."""
     block = fields_block(rows, fields)
     if rows:
         row = rows[0]
@@ -167,7 +142,6 @@ def cultural_partner_booking(
 def breakdown_block(
     rows: list[Row], with_share: bool = True, total_field: str | None = None
 ) -> Block:
-    """Top N (and « Autres »), with the page total when the block shows one."""
     if not rows:
         return dict(NOT_AVAILABLE)
     block: Block = {}
@@ -178,7 +152,6 @@ def breakdown_block(
 
 
 def diversity_amount(rows: list[Row]) -> Block:
-    """Average amount granted and spent at expiration, by quarter."""
     return series_block(
         [
             series(
@@ -198,7 +171,6 @@ def diversity_amount(rows: list[Row]) -> Block:
 def institution_activity(
     rows: list[Row], series_rows: list[Row], fields: list[str]
 ) -> Block:
-    """School tiles, plus the monthly share of schools that booked."""
     block = fields_block(rows, fields)
     if rows:
         code = series_rows[0]["series_code"] if series_rows else ""

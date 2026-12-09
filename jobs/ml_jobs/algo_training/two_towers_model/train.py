@@ -193,9 +193,22 @@ def compute_candidate_sampling_probabilities(data: pd.DataFrame):
 def build_tf_datasets(
     train_data, validation_data, train_user_data, train_item_data, batch_size
 ):
-    """Builds TensorFlow datasets for training and evaluation."""
-    logger.info("Building tf datasets")
+    """Builds TensorFlow datasets for training and evaluation.
 
+    The data stays in CPU memory: from_tensor_slices turns each whole column into one
+    tensor, placed on the GPU by default, where the training data (vectors included)
+    does not fit next to the model. Batches are copied to the GPU as they are used.
+    """
+    logger.info("Building tf datasets")
+    with tf.device("/CPU:0"):
+        return _build_tf_datasets(
+            train_data, validation_data, train_user_data, train_item_data, batch_size
+        )
+
+
+def _build_tf_datasets(
+    train_data, validation_data, train_user_data, train_item_data, batch_size
+):
     train_dataset = (
         tf.data.Dataset.from_tensor_slices(train_data.pipe(convert_df_to_tensor_dict))
         .cache()
@@ -348,12 +361,24 @@ def embed_rows(
 ) -> pd.DataFrame:
     """Embedding of each row of `data` by `tower`, from the feature `columns`.
 
+    Chunk by chunk: only `batch_size` rows are turned into tensors at a time, so no
+    tensor of the whole table is created (on the GPU by default, where 1.4M candidate
+    items with their vectors do not fit next to the model).
     Returns the columns `id_column` (string) and `embedding` (float32 array).
     """
-    dataset = tf.data.Dataset.from_tensor_slices(
-        convert_df_to_tensor_dict(data[columns])
-    ).batch(batch_size)
-    embeddings = tower.predict(dataset, verbose=VERBOSE).astype(np.float32)
+    features = data[columns]
+    chunks = [
+        tower(
+            convert_df_to_tensor_dict(features.iloc[start : start + batch_size]),
+            training=False,
+        )
+        .numpy()
+        .astype(np.float32)
+        for start in range(0, len(features), batch_size)
+    ]
+    embeddings = (
+        np.concatenate(chunks) if chunks else np.zeros((0, 0), dtype=np.float32)
+    )
     return pd.DataFrame(
         {
             id_column: data[id_column].astype(str).to_numpy(),

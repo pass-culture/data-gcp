@@ -8,7 +8,7 @@ in a pod.
 export_observatory_<env> (BigQuery, dbt models exp_observatory__*)
    │  read: one table per block, the numbers are final
    ▼
-build: manifest.json, territories.json, territories/<code>.json (116 pages)
+build: manifest.json, territories.json (static), territories/<code>.json (116 pages)
    │
    ▼
 check: schema/observatory.schema.json; one invalid file = nothing written
@@ -30,6 +30,7 @@ month itself (`2026-11`) for any other run (dev and stg samples).
 | `core/documents.py` | The three kinds of files of a period |
 | `core/contract.py` | Check against the JSON Schema |
 | `core/storage.py` | Read BigQuery, write to a folder or GCS |
+| `static/territories.json` | The 116 pages: code, slug, labels, parent, children. Edit it by hand; the job fails if a table holds a code that is not listed |
 | `schema/observatory.schema.json` | Data contract shared with the front team |
 
 Every number is computed in dbt (sums of perturbed department cells, shares,

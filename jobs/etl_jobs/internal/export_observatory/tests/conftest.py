@@ -12,17 +12,18 @@ PAGE = "D69"
 
 def territory(code, level, parent=None, children=()):
     return {
-        "territory_code": code,
-        "territory_level": level,
+        "code": code,
+        "level": level,
         "slug": f"page-{code.lower()}",
         "label": code,
         "label_in": f"en {code}",
-        "parent_code": parent,
-        "children_codes": list(children),
+        "parent": parent,
+        "children": list(children),
         "insee_code": code[1:] if code != "FR" else None,
     }
 
 
+@pytest.fixture
 def territories():
     departments = [f"D{n:02d}" for n in range(1, 96) if n != 20] + ["D2A", "D2B"]
     regions = [f"R{n:02d}" for n in range(1, 20)]
@@ -68,7 +69,6 @@ def partner_activity_row():
 @pytest.fixture
 def rows_by_table():
     tables = {
-        "territory": territories(),
         "beneficiary": [
             row(
                 total_beneficiaries=154188,

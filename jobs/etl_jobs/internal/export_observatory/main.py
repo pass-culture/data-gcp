@@ -7,7 +7,7 @@ from pathlib import Path
 import typer
 
 from core.contract import contract_errors
-from core.documents import build_files
+from core.documents import build_files, load_territories
 from core.period import period_of
 from core.storage import read_tables, write_bucket, write_folder
 
@@ -35,7 +35,11 @@ def run(
 
     rows_by_table = read_tables(project, dataset, last_month, table_prefix)
     files = build_files(
-        rows_by_table, last_month, dt.datetime.now(dt.UTC), codes.split() or None
+        rows_by_table,
+        load_territories(),
+        last_month,
+        dt.datetime.now(dt.UTC),
+        codes.split() or None,
     )
     logger.info("%s files built for %s", len(files), last_month)
 

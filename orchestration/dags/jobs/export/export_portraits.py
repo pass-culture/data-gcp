@@ -7,8 +7,7 @@ validates the files (dependencies/export_portraits), then writes them to GCS:
     gs://<bucket>/observatoire/portraits/<period>/...
 
 dev and stg only for now: the front team builds the site on these files. The
-target bucket is a param until the infra bucket of the site is created; by
-default the files go to the data export bucket of the environment.
+bucket of the environment is the default of the bucket param.
 """
 
 import datetime
@@ -17,18 +16,17 @@ from airflow import DAG
 from airflow.models import Param
 from airflow.operators.python import PythonOperator
 from common.callback import on_failure_base_callback
-from common.config import (
-    DAG_TAGS,
-    DE_BIGQUERY_DATA_EXPORT_BUCKET_NAME,
-    ENV_SHORT_NAME,
-    GCP_PROJECT_ID,
-)
+from common.config import DAG_TAGS, ENV_SHORT_NAME, GCP_PROJECT_ID
 
 DAG_NAME = "export_portraits"
 DATASET = f"export_institutional_{ENV_SHORT_NAME}"
-# Buckets of the site, to fill in when infra has created them.
-SITE_BUCKETS = {"dev": None, "stg": None, "prod": None}
-DEFAULT_BUCKET = SITE_BUCKETS.get(ENV_SHORT_NAME) or DE_BIGQUERY_DATA_EXPORT_BUCKET_NAME
+# Buckets read by the site (infra names: tst for dev, prd for prod).
+SITE_BUCKETS = {
+    "dev": "de-bigquery-observatory-export-eu-tst",
+    "stg": "de-bigquery-observatory-export-eu-stg",
+    "prod": "de-bigquery-observatory-export-eu-prd",
+}
+DEFAULT_BUCKET = SITE_BUCKETS.get(ENV_SHORT_NAME, "")
 ALLOWED_ENVS = ("dev", "stg")
 
 

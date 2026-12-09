@@ -307,9 +307,17 @@ sources:
           - name: choices
             data_type: STRING
 
+  # Tables whose producer DAG (ML) is NOT migrated yet: always read from the old
+  # datacenter (europe-west1) through BigQuery global queries. Old projects use the
+  # old env names (dev / stg / prod).
   - name: ml_preproc
-    schema: ml_preproc_{{ var('ENV_SHORT_NAME') }}
-    database: *env_source_project
+    schema: >-
+      {%- set env = var('ENV_SHORT_NAME') -%}
+      ml_preproc_{{ 'prod' if env in ['prd', 'prod'] else 'dev' if env in ['tst', 'dev'] else 'stg' }}
+    database: &legacy_source_project >-
+      {%- if var('ENV_SHORT_NAME') in ['prd', 'prod'] -%} passculture-data-prod
+      {%- else -%} passculture-data-ehp
+      {%- endif -%}
     tables:
       - name: delta_artist
       - name: delta_product_artist_link
@@ -329,10 +337,22 @@ sources:
       - name: item_embedding_all_items_offer_names
         description: Last item_embedding DAG load of the all_items_offer_names vector (truncated each run)
   - name: ml_linkage
-    schema: ml_linkage_{{ var('ENV_SHORT_NAME') }}
-    database: *env_source_project
+    schema: >-
+      {%- set env = var('ENV_SHORT_NAME') -%}
+      ml_linkage_{{ 'prod' if env in ['prd', 'prod'] else 'dev' if env in ['tst', 'dev'] else 'stg' }}
+    database: *legacy_source_project
     tables:
       - name: item_offer_mapping
+  # Raw log tables not yet created on the new datacenter: read from the old one
+  # (europe-west1) through BigQuery global queries. Remove once migrated.
+  - name: raw_legacy
+    schema: >-
+      {%- set env = var('ENV_SHORT_NAME') -%}
+      raw_{{ 'prod' if env in ['prd', 'prod'] else 'dev' if env in ['tst', 'dev'] else 'stg' }}
+    database: *legacy_source_project
+    tables:
+      - name: stdout
+      - name: run_googleapis_com_stderr
   - name: appsflyer_import
     schema: appsflyer_import_{{ var('ENV_SHORT_NAME') }}
     database: *env_source_project

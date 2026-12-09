@@ -1,0 +1,1191 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/pass-culture/data-gcp/master/orchestration/dags/dependencies/export_portraits/schema/portraits.schema.json",
+  "title": "Portraits de territoire, fichiers du site institutionnel",
+  "description": "Contrat de données entre la data (data-gcp) et le site. Trois fichiers par période : manifest.json, territoires.json et territories/<code>.json. x-unit donne l'unité de chaque nombre (count, euro, percent). Une valeur absente vaut null, avec secret_status (bloc entier) ou field_status (champ seul) : secret ou not_available. Version 1.0.0 : un champ ajouté est une version mineure, un champ renommé ou retiré une version majeure.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/territory_file"
+    },
+    {
+      "$ref": "#/$defs/territoires_file"
+    },
+    {
+      "$ref": "#/$defs/manifest_file"
+    }
+  ],
+  "$defs": {
+    "secret_status": {
+      "enum": [
+        "secret",
+        "not_available"
+      ]
+    },
+    "field_status": {
+      "type": "object",
+      "additionalProperties": {
+        "enum": [
+          "secret",
+          "not_available"
+        ]
+      }
+    },
+    "territory_file": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "last_month",
+        "code",
+        "blocks"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "type": "string",
+          "pattern": "^1\\.[0-9]+\\.[0-9]+$"
+        },
+        "last_month": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "code": {
+          "type": "string",
+          "pattern": "^(FR|COM|R[0-9]{2}|D[0-9]{2}|D2[AB])$"
+        },
+        "blocks": {
+          "type": "object",
+          "required": [
+            "beneficiary",
+            "beneficiary_coverage",
+            "cultural_partner_activity",
+            "cultural_partner_activity_by_type",
+            "cultural_partner_booking",
+            "beneficiary_booking",
+            "diversity",
+            "diversity_by_category",
+            "diversity_amount",
+            "institution_activity",
+            "student_coverage",
+            "institution_booking_collective_by_domain",
+            "institution_booking_collective_by_format"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "beneficiary": {
+              "type": "object",
+              "properties": {
+                "total_beneficiaries": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "x-unit": "count"
+                },
+                "total_actual_beneficiaries": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "x-unit": "count"
+                },
+                "share_in_qpv": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 100,
+                  "x-unit": "percent"
+                },
+                "share_rural": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 100,
+                  "x-unit": "percent"
+                },
+                "secret_status": {
+                  "$ref": "#/$defs/secret_status"
+                },
+                "field_status": {
+                  "$ref": "#/$defs/field_status"
+                }
+              },
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "required": [
+                    "secret_status"
+                  ]
+                },
+                {
+                  "required": [
+                    "total_beneficiaries",
+                    "total_actual_beneficiaries",
+                    "share_in_qpv",
+                    "share_rural"
+                  ]
+                }
+              ]
+            },
+            "beneficiary_coverage": {
+              "type": "object",
+              "properties": {
+                "series": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "code",
+                      "label",
+                      "last_value",
+                      "points"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "last_value": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "x-unit": "percent"
+                      },
+                      "points": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "string",
+                              "pattern": "^[0-9]{4}-[0-9]{2}$"
+                            },
+                            {
+                              "type": [
+                                "number",
+                                "null"
+                              ],
+                              "minimum": 0,
+                              "x-unit": "percent"
+                            }
+                          ],
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      }
+                    }
+                  }
+                },
+                "secret_status": {
+                  "$ref": "#/$defs/secret_status"
+                },
+                "field_status": {
+                  "$ref": "#/$defs/field_status"
+                }
+              },
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "required": [
+                    "secret_status"
+                  ]
+                },
+                {
+                  "required": [
+                    "series"
+                  ]
+                }
+              ]
+            },
+            "cultural_partner_activity": {
+              "type": "object",
+              "properties": {
+                "total_active_partners_global": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "x-unit": "count"
+                },
+                "total_cumulative_activated_partners_global": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "x-unit": "count"
+                },
+                "share_active_partners_collective": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 100,
+                  "x-unit": "percent"
+                },
+                "breakdown": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "code",
+                      "label",
+                      "value",
+                      "share"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "x-unit": "count"
+                      },
+                      "share": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 100,
+                        "x-unit": "percent"
+                      },
+                      "grouped_labels": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "secret_status": {
+                  "$ref": "#/$defs/secret_status"
+                },
+                "field_status": {
+                  "$ref": "#/$defs/field_status"
+                }
+              },
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "required": [
+                    "secret_status"
+                  ]
+                },
+                {
+                  "required": [
+                    "total_active_partners_global",
+                    "total_cumulative_activated_partners_global",
+                    "share_active_partners_collective",
+                    "breakdown"
+                  ]
+                }
+              ]
+            },
+            "cultural_partner_activity_by_type": {
+              "type": "object",
+              "properties": {
+                "breakdown": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "code",
+                      "label",
+                      "value"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "x-unit": "count"
+                      },
+                      "grouped_labels": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "secret_status": {
+                  "$ref": "#/$defs/secret_status"
+                },
+                "field_status": {
+                  "$ref": "#/$defs/field_status"
+                }
+              },
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "required": [
+                    "secret_status"
+                  ]
+                },
+                {
+                  "required": [
+                    "breakdown"
+                  ]
+                }
+              ]
+            },
+            "cultural_partner_booking": {
+              "type": "object",
+              "properties": {
+                "total_bookings": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "x-unit": "count"
+                },
+                "total_revenue_amount": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "x-unit": "euro"
+                },
+                "total_collective_bookings": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "x-unit": "count"
+                },
+                "total_collective_amount_spent": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "x-unit": "euro"
+                },
+                "secret_status": {
+                  "$ref": "#/$defs/secret_status"
+                },
+                "field_status": {
+                  "$ref": "#/$defs/field_status"
+                }
+              },
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "required": [
+                    "secret_status"
+                  ]
+                },
+                {
+                  "required": [
+                    "total_bookings",
+                    "total_revenue_amount",
+                    "total_collective_bookings",
+                    "total_collective_amount_spent"
+                  ]
+                }
+              ]
+            },
+            "beneficiary_booking": {
+              "type": "object",
+              "properties": {
+                "total_used_bookings": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "x-unit": "count"
+                },
+                "breakdown": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "code",
+                      "label",
+                      "value",
+                      "share"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "x-unit": "count"
+                      },
+                      "share": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 100,
+                        "x-unit": "percent"
+                      },
+                      "grouped_labels": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "secret_status": {
+                  "$ref": "#/$defs/secret_status"
+                },
+                "field_status": {
+                  "$ref": "#/$defs/field_status"
+                }
+              },
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "required": [
+                    "secret_status"
+                  ]
+                },
+                {
+                  "required": [
+                    "total_used_bookings",
+                    "breakdown"
+                  ]
+                }
+              ]
+            },
+            "diversity": {
+              "type": "object",
+              "properties": {
+                "total_expired_deposit_beneficiaries": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "x-unit": "count"
+                },
+                "share_3plus_category_booked_beneficiaries": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 100,
+                  "x-unit": "percent"
+                },
+                "secret_status": {
+                  "$ref": "#/$defs/secret_status"
+                },
+                "field_status": {
+                  "$ref": "#/$defs/field_status"
+                }
+              },
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "required": [
+                    "secret_status"
+                  ]
+                },
+                {
+                  "required": [
+                    "total_expired_deposit_beneficiaries",
+                    "share_3plus_category_booked_beneficiaries"
+                  ]
+                }
+              ]
+            },
+            "diversity_by_category": {
+              "type": "object",
+              "properties": {
+                "breakdown": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "code",
+                      "label",
+                      "value",
+                      "share"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "x-unit": "count"
+                      },
+                      "share": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 100,
+                        "x-unit": "percent"
+                      },
+                      "grouped_labels": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "secret_status": {
+                  "$ref": "#/$defs/secret_status"
+                },
+                "field_status": {
+                  "$ref": "#/$defs/field_status"
+                }
+              },
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "required": [
+                    "secret_status"
+                  ]
+                },
+                {
+                  "required": [
+                    "breakdown"
+                  ]
+                }
+              ]
+            },
+            "diversity_amount": {
+              "type": "object",
+              "properties": {
+                "series": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "code",
+                      "label",
+                      "last_value",
+                      "points"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "last_value": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "x-unit": "euro"
+                      },
+                      "points": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "string",
+                              "pattern": "^[0-9]{4}-Q[1-4]$"
+                            },
+                            {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 0,
+                              "x-unit": "euro"
+                            }
+                          ],
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      }
+                    }
+                  }
+                },
+                "secret_status": {
+                  "$ref": "#/$defs/secret_status"
+                },
+                "field_status": {
+                  "$ref": "#/$defs/field_status"
+                }
+              },
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "required": [
+                    "secret_status"
+                  ]
+                },
+                {
+                  "required": [
+                    "series"
+                  ]
+                }
+              ]
+            },
+            "institution_activity": {
+              "type": "object",
+              "properties": {
+                "scholar_year": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^[0-9]{4}-[0-9]{4}$"
+                },
+                "total_institutions": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "x-unit": "count"
+                },
+                "total_engaged_institutions": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "x-unit": "count"
+                },
+                "share_engaged_institutions": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 100,
+                  "x-unit": "percent"
+                },
+                "total_collective_bookings": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "x-unit": "count"
+                },
+                "total_collective_amount_spent": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "x-unit": "euro"
+                },
+                "share_deposit_spent": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 100,
+                  "x-unit": "percent"
+                },
+                "series": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "code",
+                      "label",
+                      "last_value",
+                      "points"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "last_value": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 100,
+                        "x-unit": "percent"
+                      },
+                      "points": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "string",
+                              "pattern": "^[0-9]{4}-[0-9]{2}$"
+                            },
+                            {
+                              "type": [
+                                "number",
+                                "null"
+                              ],
+                              "minimum": 0,
+                              "maximum": 100,
+                              "x-unit": "percent"
+                            }
+                          ],
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      }
+                    }
+                  }
+                },
+                "secret_status": {
+                  "$ref": "#/$defs/secret_status"
+                },
+                "field_status": {
+                  "$ref": "#/$defs/field_status"
+                }
+              },
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "required": [
+                    "secret_status"
+                  ]
+                },
+                {
+                  "required": [
+                    "scholar_year",
+                    "total_institutions",
+                    "total_engaged_institutions",
+                    "share_engaged_institutions",
+                    "total_collective_bookings",
+                    "total_collective_amount_spent",
+                    "share_deposit_spent",
+                    "series"
+                  ]
+                }
+              ]
+            },
+            "student_coverage": {
+              "type": "object",
+              "properties": {
+                "scholar_year": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^[0-9]{4}-[0-9]{4}$"
+                },
+                "total_engaged_students": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "x-unit": "count"
+                },
+                "share_engaged_students": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 100,
+                  "x-unit": "percent"
+                },
+                "secret_status": {
+                  "$ref": "#/$defs/secret_status"
+                },
+                "field_status": {
+                  "$ref": "#/$defs/field_status"
+                }
+              },
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "required": [
+                    "secret_status"
+                  ]
+                },
+                {
+                  "required": [
+                    "scholar_year",
+                    "total_engaged_students",
+                    "share_engaged_students"
+                  ]
+                }
+              ]
+            },
+            "institution_booking_collective_by_domain": {
+              "type": "object",
+              "properties": {
+                "breakdown": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "code",
+                      "label",
+                      "value",
+                      "share"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "x-unit": "count"
+                      },
+                      "share": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 100,
+                        "x-unit": "percent"
+                      },
+                      "grouped_labels": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "secret_status": {
+                  "$ref": "#/$defs/secret_status"
+                },
+                "field_status": {
+                  "$ref": "#/$defs/field_status"
+                }
+              },
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "required": [
+                    "secret_status"
+                  ]
+                },
+                {
+                  "required": [
+                    "breakdown"
+                  ]
+                }
+              ]
+            },
+            "institution_booking_collective_by_format": {
+              "type": "object",
+              "properties": {
+                "breakdown": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "code",
+                      "label",
+                      "value",
+                      "share"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "x-unit": "count"
+                      },
+                      "share": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 100,
+                        "x-unit": "percent"
+                      },
+                      "grouped_labels": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "secret_status": {
+                  "$ref": "#/$defs/secret_status"
+                },
+                "field_status": {
+                  "$ref": "#/$defs/field_status"
+                }
+              },
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "required": [
+                    "secret_status"
+                  ]
+                },
+                {
+                  "required": [
+                    "breakdown"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "territoires_file": {
+      "type": "array",
+      "minItems": 116,
+      "maxItems": 116,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "level",
+          "slug",
+          "label",
+          "label_in",
+          "parent",
+          "children",
+          "insee_code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^(FR|COM|R[0-9]{2}|D[0-9]{2}|D2[AB])$"
+          },
+          "level": {
+            "enum": [
+              "country",
+              "region",
+              "drom",
+              "department",
+              "com"
+            ]
+          },
+          "slug": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "label": {
+            "type": "string"
+          },
+          "label_in": {
+            "type": "string"
+          },
+          "parent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "insee_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "manifest_file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "period",
+        "last_month",
+        "last_month_label",
+        "generated_at",
+        "key_figures",
+        "home_key_figures"
+      ],
+      "properties": {
+        "schema_version": {
+          "type": "string",
+          "pattern": "^1\\.[0-9]+\\.[0-9]+$"
+        },
+        "period": {
+          "type": "string"
+        },
+        "last_month": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "last_month_label": {
+          "type": "string"
+        },
+        "generated_at": {
+          "type": "string"
+        },
+        "key_figures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "block",
+              "field",
+              "label"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "block": {
+                "enum": [
+                  "beneficiary",
+                  "beneficiary_coverage",
+                  "cultural_partner_activity",
+                  "cultural_partner_activity_by_type",
+                  "cultural_partner_booking",
+                  "beneficiary_booking",
+                  "diversity",
+                  "diversity_by_category",
+                  "diversity_amount",
+                  "institution_activity",
+                  "student_coverage",
+                  "institution_booking_collective_by_domain",
+                  "institution_booking_collective_by_format"
+                ]
+              },
+              "field": {
+                "type": "string"
+              },
+              "series": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "home_key_figures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "block",
+              "field",
+              "label"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "block": {
+                "enum": [
+                  "beneficiary",
+                  "beneficiary_coverage",
+                  "cultural_partner_activity",
+                  "cultural_partner_activity_by_type",
+                  "cultural_partner_booking",
+                  "beneficiary_booking",
+                  "diversity",
+                  "diversity_by_category",
+                  "diversity_amount",
+                  "institution_activity",
+                  "student_coverage",
+                  "institution_booking_collective_by_domain",
+                  "institution_booking_collective_by_format"
+                ]
+              },
+              "field": {
+                "type": "string"
+              },
+              "series": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

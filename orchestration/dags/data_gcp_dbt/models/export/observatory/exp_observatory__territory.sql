@@ -1,10 +1,3 @@
-{#
-    The 116 pages of the observatory site: France, 13
-    metropolitan regions, 5 overseas regions (one page each, level drom), 96
-    metropolitan departments and one page for the overseas collectivities.
-    Read by the site for its routes, breadcrumb, zone selector and maps
-    (territories.json).
-#}
 {% set label_in = observatory_label_in() %}
 
 with
@@ -56,7 +49,6 @@ with
     named as (
         select
             *,
-            -- lowercase ASCII, words joined by "-": rhone, cote-d-or
             trim(
                 regexp_replace(
                     regexp_replace(normalize(lower(label), nfd), r"\p{M}", ""),
@@ -65,7 +57,6 @@ with
                 ),
                 "-"
             ) as slug,
-            -- sort key without accents, so that Île-de-France sorts as I
             regexp_replace(normalize(lower(label), nfd), r"\p{M}", "") as sort_key
         from territories
     ),
@@ -86,7 +77,6 @@ with
                         then 3
                         else 0
                     end,
-                    -- departments by code, regions by name
                     if(territory_level = "department", territory_code, sort_key)
             ) as children_codes
         from named

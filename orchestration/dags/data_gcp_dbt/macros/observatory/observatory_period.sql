@@ -1,11 +1,3 @@
-{#
-    Period of the observatory site files.
-
-    observatory_last_month: last month included in the files, as 'YYYY-MM-01'.
-    Set it with the dbt var observatory_last_month ('YYYY-MM'); by default it is
-    the month before the run date, the last closed month of export_base. The
-    semester publication runs in January (2026-12) and July (2027-06).
-#}
 {% macro observatory_last_month() %}
     {%- set value = var("observatory_last_month", none) -%}
     {%- if value -%} {{ return(value[:7] ~ "-01") }}
@@ -17,15 +9,7 @@
     {%- endif -%}
 {% endmacro %}
 
-{#
-    School year shown in the collective part of the files. A school year runs
-    from September to August. From September to January, the current year has
-    fewer than 6 months: the files show the previous one, which is closed (the
-    January files show 2025-2026). From February to August, they show the
-    current year (the July files show 2026-2027, September to June).
-    Returns {"scholar_year": "2025-2026", "first_month": "2025-09-01",
-    "last_month": "2026-08-01"}, last_month capped at observatory_last_month.
-#}
+{# September to January: previous (closed) school year; February to August: current one. #}
 {% macro observatory_scholar_year() %}
     {%- set last = modules.datetime.datetime.strptime(
         observatory_last_month(), "%Y-%m-%d"

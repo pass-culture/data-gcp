@@ -46,7 +46,7 @@ class QueryConfig:
     `merge_data`'s pre-merge step in src/extraction/wikidata_merge.py).
 
     `sharded`, when true, splits the query into SHARDS (one per last digit of the
-    Q-id) fetched one after another and concatenated, so that no single QLever
+    Q-id) fetched one after another and concatenated, so that no single SPARQL
     response runs past the server's export timeout.
     """
 
@@ -104,6 +104,7 @@ QUERY_CONFIGS: dict[str, QueryConfig] = {
         template="extract_artist_ids.rq.j2",
         entity_types=PERSON_ENTITY_TYPES,
         id_properties=GKG_ID_PROPERTIES,
+        sharded=True,
     ),
 }
 

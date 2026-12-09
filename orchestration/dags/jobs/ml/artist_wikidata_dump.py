@@ -21,7 +21,7 @@ from common.operators.gce import (
     SSHGCEOperator,
     StartGCEOperator,
 )
-from common.utils import get_airflow_schedule, sparkql_health_check
+from common.utils import get_airflow_schedule
 
 from jobs.crons import SCHEDULE_DICT
 
@@ -33,7 +33,7 @@ BASE_DIR = "data-gcp/jobs/ml_jobs/artist"
 DAG_NAME = "artist_wikidata_dump"
 
 # Schedule (see SCHEDULE_DICT in jobs/crons.py) runs once a month. Queries are
-# optimized and QLever failures are now rare enough that a nightly-retry-until-
+# optimized and SPARQL failures are now rare enough that a nightly-retry-until-
 # success schedule isn't worth the Airflow UI clutter and upkeep it costs; a
 # genuine failure retries at the task level (`retries: 5` below) and, beyond
 # that, can be re-run manually and scoped to just the failed target(s) via the
@@ -55,9 +55,8 @@ STORAGE_PATH_PREFIX_TEMPLATE = (
 )
 STORAGE_PATH_TEMPLATE = f"gs://{DATA_GCS_BUCKET_NAME}/{STORAGE_PATH_PREFIX_TEMPLATE}"
 WIKIDATA_EXTRACTION_GCS_FILENAME = "wikidata_extraction.parquet"
-QLEVER_ENDPOINT = "https://qlever.cs.uni-freiburg.de/api/wikidata"
 
-# One `extract` task per target, each writing its own raw file below, so a QLever
+# One `extract` task per target, each writing its own raw file below, so a SPARQL
 # failure on one target is isolated (its own task_id, its own retries) instead of
 # forcing every other, already-fetched target to be re-fetched too.
 # Must mirror the keys of QUERY_CONFIGS in
@@ -66,11 +65,11 @@ EXTRACTION_TARGETS = ["music", "music_ids", "book", "movie", "gkg"]
 RAW_DUMPS_GCS_PREFIX_TEMPLATE = f"{STORAGE_PATH_PREFIX_TEMPLATE}/raw"
 RAW_DUMPS_PATH_TEMPLATE = f"gs://{DATA_GCS_BUCKET_NAME}/{RAW_DUMPS_GCS_PREFIX_TEMPLATE}"
 
-# QLever is a shared, unstable public endpoint. An Airflow-level retry here means
-# something disrupted it badly enough to survive cli/extract_from_wikidata.py's own
-# tenacity retries *within* a single attempt (3 tries, exponential backoff up to
-# 40s) — so give it real time to recover instead of coming back at Airflow's
-# 5-minute default.
+# The Wikidata SPARQL endpoint is a shared public endpoint. An Airflow-level
+# retry here means something disrupted it badly enough to survive the job's own
+# tenacity retries *within* a single attempt (src/extraction/sparql.py) — so
+# give it real time to recover instead of coming back at Airflow's 5-minute
+# default.
 EXTRACT_RETRY_DELAY = timedelta(minutes=10)
 EXTRACT_MAX_RETRY_DELAY = timedelta(minutes=30)
 
@@ -111,13 +110,6 @@ with DAG(
     },
 ) as dag:
     with TaskGroup("dag_init") as dag_init:
-        # Check QLever (Fribourg university) server availability
-        health_check_task = PythonOperator(
-            task_id="health_check_task",
-            python_callable=sparkql_health_check,
-            op_args=[QLEVER_ENDPOINT],
-            dag=dag,
-        )
         logging_task = PythonOperator(
             task_id="logging_task",
             python_callable=lambda: logger.info(
@@ -128,7 +120,6 @@ with DAG(
             ),
             dag=dag,
         )
-        health_check_task >> logging_task
 
     with TaskGroup("vm_init") as vm_init:
         gce_instance_start = StartGCEOperator(
@@ -168,8 +159,8 @@ with DAG(
         return _should_extract_target
 
     with TaskGroup("extract_from_wikidata") as extract_from_wikidata:
-        # Chained sequentially (not parallel) so we don't hammer the shared, already
-        # unstable QLever endpoint with several heavy queries at once.
+        # Chained sequentially (not parallel) so we don't hammer the shared Wikidata
+        # SPARQL endpoint with several heavy queries at once.
         # `trigger_rule="all_done"` on each gate means one target genuinely failing
         # does not stop the others from being attempted in the same run: each raw
         # file is independent, so there's no reason a bad `book` extract should

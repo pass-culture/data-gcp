@@ -46,11 +46,13 @@ on:
 env:
   GCP_REGION: "europe-west1"
 
+permissions: {}
+
 jobs:
   airflow-deploy:
     permissions:
-      id-token: write
-      contents: write
+      id-token: write  # OIDC authentication to Google Cloud
+      contents: read  # checkout the repository
     runs-on: ubuntu-latest
     environment: ${{ inputs.GITHUB_ENV_NAME }}
     defaults:

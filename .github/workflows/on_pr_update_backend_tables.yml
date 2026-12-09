@@ -8,11 +8,13 @@ on:
       - "orchestration/dags/dependencies/applicative_database/sql/raw/sequential/*.sql"
       - "orchestration/dags/data_gcp_dbt/models/raw/applicative/*.sql"
 
+permissions: {}
+
 jobs:
   update_backend_imported_tables:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: write  # commit and push the regenerated backend_imported_tables.txt
     steps:
         - name: Checkout repository
           uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0

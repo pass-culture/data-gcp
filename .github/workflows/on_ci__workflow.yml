@@ -9,8 +9,8 @@ permissions:
 jobs:
   linter:
     permissions:
-      contents: write
-      id-token: write
+      contents: read  # checkout the repository
+      id-token: write  # OIDC authentication to Google Cloud
     uses: ./.github/workflows/reusable_linter.yml
     secrets:
       GCP_EHP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_EHP_WORKLOAD_IDENTITY_PROVIDER }}
@@ -36,8 +36,8 @@ jobs:
     needs: find-dbt-changes
     if: github.base_ref == 'production' && needs.find-dbt-changes.outputs.changes == 'true'
     permissions:
-      contents: write
-      id-token: write
+      contents: read  # checkout the repository
+      id-token: write  # OIDC authentication to Google Cloud
     uses: ./.github/workflows/reusable_dbt_workflow.yml
     with:
       TARGET_AIRFLOW_BUCKET: ${{ vars.GKE_AIRFLOW_DAGS_BUCKET_PROD }}
@@ -53,8 +53,8 @@ jobs:
     needs: find-dbt-changes
     if: github.base_ref == 'master' && needs.find-dbt-changes.outputs.changes == 'true'
     permissions:
-      contents: write
-      id-token: write
+      contents: read  # checkout the repository
+      id-token: write  # OIDC authentication to Google Cloud
     uses: ./.github/workflows/reusable_dbt_workflow.yml
     with:
       TARGET_AIRFLOW_BUCKET: ${{ vars.GKE_AIRFLOW_DAGS_BUCKET_STG }}
@@ -114,8 +114,8 @@ jobs:
 
   test-jobs:
     permissions:
-      contents: write
-      id-token: write
+      contents: read  # checkout the repository
+      id-token: write  # OIDC authentication to Google Cloud
     uses: ./.github/workflows/reusable_job_test.yml
     secrets:
       GCP_EHP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_EHP_WORKLOAD_IDENTITY_PROVIDER }}
@@ -147,8 +147,8 @@ jobs:
     needs: find-changed-orchestration
     if: needs.find-changed-orchestration.outputs.run_tests == 'true'
     permissions:
-      contents: write
-      id-token: write
+      contents: read  # checkout the repository
+      id-token: write  # OIDC authentication to Google Cloud
     uses: ./.github/workflows/reusable_test_orchestration.yml
     secrets:
       GCP_EHP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_EHP_WORKLOAD_IDENTITY_PROVIDER }}

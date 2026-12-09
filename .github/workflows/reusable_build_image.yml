@@ -43,6 +43,8 @@ on:
       PASSCULTURE_GITHUB_ACTION_APP_PRIVATE_KEY:
         required: true
 
+permissions: {}
+
 jobs:
   build-and-push-docker-image:
     name: "Build image job (${{ matrix.target.project }})"
@@ -60,8 +62,8 @@ jobs:
     env:
       CD_SERVICE_ACCOUNT: ${{ vars.AIRFLOW_CD_SERVICE_ACCOUNT }}
     permissions:
-      id-token: write
-      contents: write
+      id-token: write  # OIDC authentication to Google Cloud
+      contents: read  # checkout the repository
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:

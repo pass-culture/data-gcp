@@ -1,0 +1,50 @@
+version: 2
+
+models:
+  - name: int_history__user_monthly_address
+    description: >-
+      Address of each beneficiary at the end of each month: the last address declared (profile completion or
+      profile modification) on or before that month, from int_history__user_beneficiary_information_history.
+      One row per user and month, from the month of their first declared address. The current month is
+      rewritten on each run and past months are kept, so a rate by territory uses the address declared at
+      its date. The department comes from the declared postal code, not from the geocoded address.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - user_id
+              - partition_month
+    columns:
+      - name: partition_month
+        description: First day of the month the address applies to (end-of-month state).
+        data_type: DATE
+        data_tests:
+          - not_null
+
+      - name: user_id
+        description: '{{ doc("column__user_id") }}'
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: user_information_rank
+        description: '{{ doc("column__info_history_rank") }}'
+        data_type: INT64
+
+      - name: user_address_declared_at
+        description: When the address that applies to this month was declared.
+        data_type: TIMESTAMP
+
+      - name: user_postal_code
+        description: '{{ doc("column__user_postal_code") }}'
+        data_type: STRING
+
+      - name: user_city
+        description: '{{ doc("column__user_city") }}'
+        data_type: STRING
+
+      - name: user_department_code
+        description: >-
+          Department code derived from the declared postal code (same rule as int_api_gouv__user_address,
+          including overseas collectivities and Corsica).
+        data_type: STRING

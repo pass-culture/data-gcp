@@ -77,7 +77,6 @@ if ENV_SHORT_NAME in ENABLED_ENVS:
             runtime_image_tag="v1",
             microservice_path=MICROSERVICE_PATH,
             service_account_name=f"sa-airflow-dags-rcs-{ENV_SHORT_NAME}-etl",
-            # gitsynced runs via sh -c: single quotes keep the page list one word
             arguments=[
                 "main.py",
                 "--project",

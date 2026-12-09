@@ -44,7 +44,6 @@ select
     safe_cast(
         post_detail.total_interactions as int64
     ) as total_instagram_publication_interactions,
-    -- the Instagram API replaced impressions by views in May 2025
     safe_cast(
         coalesce(post_detail.views, post_detail.impressions) as int64
     ) as instagram_publication_impressions,

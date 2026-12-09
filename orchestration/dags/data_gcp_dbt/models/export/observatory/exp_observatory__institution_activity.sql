@@ -1,9 +1,3 @@
-{#
-    Block institution_activity: schools credited in the school year shown (see
-    observatory_scholar_year), schools that booked, collective bookings and
-    amounts of the year, and the share of the credit spent, at the last month
-    of that year. Collective data is public (no secret).
-#}
 {% set year = observatory_scholar_year() %}
 
 with

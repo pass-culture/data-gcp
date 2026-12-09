@@ -1,11 +1,5 @@
-"""What the files contain: source tables, fields of each block, key figures.
+"""What the files contain: source tables, fields of each block, key figures."""
 
-Every number is computed in dbt (models exp_observatory__*): this job only
-copies the values into the files. Change this file when a block gains a field.
-"""
-
-# Tables of the dataset export_observatory_{env}. A table keeps its model name
-# without the dbt prefix exp_observatory__ (see generate_alias_name).
 TABLES = [
     "territory",
     "beneficiary",
@@ -24,7 +18,6 @@ TABLES = [
     "institution_booking_collective_by_format",
 ]
 
-# Blocks made of plain fields, copied from the single row of a page.
 FIELD_BLOCKS = {
     "beneficiary": [
         "total_beneficiaries",
@@ -48,7 +41,6 @@ CULTURAL_PARTNER_ACTIVITY_FIELDS = [
     "total_cumulative_activated_partners_global",
     "share_active_partners_collective",
 ]
-# Channels of the active partners breakdown: column suffix, label on the site.
 PARTNER_CHANNELS = [
     ("individual_only", "Individuel uniquement"),
     ("dual_part", "Les deux volets"),
@@ -65,15 +57,12 @@ INSTITUTION_ACTIVITY_FIELDS = [
     "share_deposit_spent",
 ]
 
-# Venue bookings: fields hidden together when the table flags them as secret.
 INDIVIDUAL_BOOKING_FIELDS = ["total_bookings", "total_revenue_amount"]
 COLLECTIVE_BOOKING_FIELDS = [
     "total_collective_bookings",
     "total_collective_amount_spent",
 ]
 
-# Key figures shown on top of every page (6) and on the home page (3). The site
-# reads the value in the block; labels are the ones of the final mockup.
 KEY_FIGURES = [
     {
         "block": "beneficiary_coverage",
@@ -127,5 +116,4 @@ HOME_KEY_FIGURES = [
     },
 ]
 
-# Order of the pages in territories.json.
 LEVEL_ORDER = {"country": 0, "region": 1, "drom": 2, "com": 3, "department": 4}

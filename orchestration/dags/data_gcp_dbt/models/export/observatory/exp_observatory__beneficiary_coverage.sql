@@ -1,11 +1,3 @@
-{#
-    Block beneficiary_coverage: coverage rate at 18 (milestone_age 19) and 17
-    (milestone_age 18) over the 24 months up to the last month. Beneficiaries
-    over 12 months (perturbed cells) over the INSEE population over 12 months,
-    both summed on the population departments, as external_reporting__coverage.
-    Not capped: a department can exceed 100 %. A page without population
-    (some overseas collectivities) has no row: not_available.
-#}
 {% set last_month = observatory_last_month() %}
 
 with

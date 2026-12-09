@@ -1,9 +1,4 @@
-"""Check the files against the data contract shared with the front team.
-
-The contract is schema/observatory.schema.json (JSON Schema 2020-12). Adding a
-field is a minor version; renaming or removing one is a major version, agreed
-with the front team first.
-"""
+"""Check the files against the data contract shared with the front team."""
 
 import json
 from pathlib import Path
@@ -13,7 +8,6 @@ from jsonschema import Draft202012Validator
 
 SCHEMA_PATH = Path(__file__).parent.parent / "schema" / "observatory.schema.json"
 
-# Definition of the schema that each file must match.
 DEFINITIONS = {
     "manifest.json": "manifest_file",
     "territories.json": "territories_file",

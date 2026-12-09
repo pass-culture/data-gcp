@@ -1,9 +1,4 @@
-"""The three kinds of files of a period, built from the rows of every table.
-
-manifest.json              period, cut-off, key figures
-territories.json           the 116 pages: code, slug, labels, parent, children
-territories/<code>.json    the 13 blocks of one page
-"""
+"""The three kinds of files of a period, built from the rows of every table."""
 
 import datetime as dt
 from collections import defaultdict
@@ -36,7 +31,6 @@ def group_by_page(rows: Iterable[Row]) -> dict[str, list[Row]]:
 
 
 def page_blocks(page: dict[str, list[Row]]) -> dict[str, dict]:
-    """The 13 blocks of a page, from its rows in each table (table -> rows)."""
     return {
         "beneficiary": blocks.fields_block(
             page["beneficiary"], FIELD_BLOCKS["beneficiary"]

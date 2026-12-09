@@ -1,10 +1,3 @@
-{#
-    Block cultural_partner_activity: active partners at the last month (a
-    bookable offer in the last 365 days), split by channel (individual only,
-    both, collective only), partners that ever had a bookable offer, and the
-    share active on the collective channel. Venue counts add up across
-    municipalities (a venue has one location).
-#}
 {% set last_month = observatory_last_month() %}
 {% set columns = [
     "total_active_partners_global",

@@ -1,13 +1,3 @@
-{#
-    Block cultural_partner_booking: bookings received by the venues of the
-    page since January 2022 (individual: used bookings and revenue; collective:
-    confirmed bookings and amounts). The base publishes one row per level
-    (DEP, REG, GROUP, NAT) under the statistical secret of businesses: the page
-    reads the row of its own level, never a sum of departments. A total is
-    null when one of its months is secret.
-        FR: NAT; region: REG; overseas region: its department; department: DEP;
-        COM: the territory group COM.
-#}
 {% set last_month = observatory_last_month() %}
 
 with

@@ -24,7 +24,6 @@ def territory(code, level, parent=None, children=()):
 
 
 def territories():
-    """116 pages with real codes: FR, 19 regions or overseas, 96 departments."""
     departments = [f"D{n:02d}" for n in range(1, 96) if n != 20] + ["D2A", "D2B"]
     regions = [f"R{n:02d}" for n in range(1, 20)]
     return (

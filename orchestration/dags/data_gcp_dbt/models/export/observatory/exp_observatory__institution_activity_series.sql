@@ -1,8 +1,3 @@
-{#
-    Series of the block institution_activity: share of the credited schools
-    that booked, by month, from September to the last month of the school year
-    shown. One series per page, its code is the school year.
-#}
 {% set year = observatory_scholar_year() %}
 
 select

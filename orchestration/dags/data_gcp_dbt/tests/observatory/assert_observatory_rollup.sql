@@ -1,5 +1,3 @@
--- Every page total is a sum of department cells: a region equals the sum of
--- its departments, and France the sum of its regions, overseas regions and COM
 {% set checks = [
     ("exp_observatory__beneficiary", "total_beneficiaries"),
     ("exp_observatory__beneficiary", "total_actual_beneficiaries"),

@@ -1,5 +1,3 @@
--- 116 pages: FR, 13 regions, 5 overseas regions, 96 departments, COM; every
--- department belongs to FR and to exactly one other page
 with
     levels as (
         select
@@ -23,5 +21,4 @@ where not is_valid
 union all
 select "department pages" as failure, department_code
 from pages_by_department
--- a metropolitan department is on its page and its region's page
 where other_pages != if(length(department_code) = 3, 1, 2)

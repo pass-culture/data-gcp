@@ -17,7 +17,6 @@ class StaleTableError(ValueError):
 def read_tables(
     project: str, dataset: str, last_month: str, table_prefix: str = ""
 ) -> dict[str, list[Row]]:
-    """All rows of every table, checking that each holds the month asked for."""
     client = bigquery.Client(project=project)
     rows_by_table = {}
     for table in TABLES:
@@ -45,7 +44,6 @@ def write_folder(files: dict[str, Any], folder: Path) -> None:
 
 
 def write_bucket(files: dict[str, Any], bucket_name: str, folder: str) -> None:
-    """Upload every file under gs://<bucket>/<folder>/, never cached by browsers."""
     bucket = storage.Client().bucket(bucket_name)
     for path, content in files.items():
         blob = bucket.blob(f"{folder.strip('/')}/{path}".lstrip("/"))

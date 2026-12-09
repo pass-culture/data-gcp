@@ -1,9 +1,3 @@
-{#
-    Block beneficiary of the observatory site: young people credited
-    since 2021 and current beneficiaries at the last month, and the shares of
-    current beneficiaries living in a QPV or a rural municipality. Sums of the
-    perturbed department cells of export_base, then shares.
-#}
 {% set last_month = observatory_last_month() %}
 
 with

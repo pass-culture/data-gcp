@@ -1,8 +1,3 @@
-{#
-    Block cultural_partner_activity_by_type: the 8 partner types with the most
-    active partners at the last month, without « Autres » (a venue can have
-    several types). Label types (tag_*) overlap the main types and are left out.
-#}
 {% set last_month = observatory_last_month() %}
 
 with

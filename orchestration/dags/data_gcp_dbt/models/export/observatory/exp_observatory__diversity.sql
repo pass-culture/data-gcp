@@ -1,8 +1,3 @@
-{#
-    Block diversity: young people whose credit expired in the 12 months up to
-    the last month, and the share of them who booked in 3 categories or more.
-    Sums of the perturbed cells of export_base, then share.
-#}
 {% set last_month = observatory_last_month() %}
 
 with

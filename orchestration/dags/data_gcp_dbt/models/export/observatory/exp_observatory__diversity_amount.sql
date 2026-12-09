@@ -1,12 +1,5 @@
-{#
-    Block diversity_amount: average amount granted and spent by the young
-    people whose credit expired in the quarter, over the 9 last complete
-    quarters up to the last month (December: 2024-Q4 to 2026-Q4). Amounts of a
-    cell with fewer than 5 young people are null in the base: those cells are
-    left out of both the amounts and the number of young people.
-#}
 {% set last_month = observatory_last_month() %}
-{# first month of the last complete quarter up to the last month #}
+{# first month of the last complete quarter #}
 {% set last_quarter = (
     "date_sub(date_trunc(date_add(date('"
     ~ last_month

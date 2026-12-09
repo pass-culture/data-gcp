@@ -1,14 +1,7 @@
-{#
-    Block student_coverage: pupils who took part in at least one collective
-    project in the school year shown, and their share of the eligible pupils
-    (ADAGE). The number of eligible pupils is not ours: it is only used for the
-    share and never leaves this table. ADAGE snapshots are not monthly: the
-    page reads the last month of the year with eligible pupils in France. A
-    page without eligible pupils has no row: not_available.
-#}
 {% set year = observatory_scholar_year() %}
 
 with
+    -- ADAGE snapshots are not monthly: last month of the year with data
     snapshot as (
         select max(partition_month) as partition_month
         from {{ ref("exp_base__student_coverage") }}

@@ -9,17 +9,6 @@
     )
 }}
 
-{#- The Instagram API replaced impressions by views (transition in May 2025).
-    Old exports only have impressions, recent ones only have views. The impressions
-    column may not exist in a table created from scratch. -#}
-{%- set post_detail_columns = (
-    adapter.get_columns_in_relation(source("raw", "instagram_post_detail"))
-    | map(attribute="name")
-    | list
-    if execute
-    else []
-) -%}
-
 select
     post_detail.post_id as publication_id,
     post_detail.caption as publication_caption,

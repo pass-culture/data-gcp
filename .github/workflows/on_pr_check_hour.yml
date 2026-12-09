@@ -12,6 +12,7 @@ permissions: {}
 
 jobs:
   check_time:
+    name: check_time
     runs-on: ubuntu-latest
     steps:
       - name: Block merge if outside allowed hours (unless HF)

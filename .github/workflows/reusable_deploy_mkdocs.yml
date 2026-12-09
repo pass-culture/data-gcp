@@ -27,6 +27,7 @@ permissions: {}
 
 jobs:
   mkdocs-deploy:
+    name: mkdocs-deploy
     runs-on: ubuntu-latest
     permissions:
       id-token: write  # OIDC authentication to Google Cloud

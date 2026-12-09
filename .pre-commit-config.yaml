@@ -52,14 +52,16 @@ repos:
         language_version: python3
         stages: [pre-commit]
 
-  - repo: https://github.com/owenlamont/uv-secure
-    rev: v0.17.2
+  - repo: local
     hooks:
-      - id: uv-secure
+      - id: uv-audit
+        name: uv audit
         verbose: true
-        # uv-secure exits with non-zero code if it finds vulnerabilities but we don't want
+        language: system
+        files: (^|/)uv\.lock$
+        # uv audit exits with non-zero code if it finds vulnerabilities but we don't want
         #   to block commits in that case, so we ignore the exit code
-        entry: bash -c 'uv-secure "$@" || true' --
+        entry: bash -c 'for lock in "$@"; do uv audit --frozen --directory "$(dirname "$lock")" || true; done' --
 
   - repo: https://github.com/semgrep/pre-commit
     rev: 'v1.156.0' # keep in sync with the semgrep/semgrep image in on_pr_semgrep.yml and on_schedule_semgrep.yml

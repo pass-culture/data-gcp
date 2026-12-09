@@ -12,6 +12,7 @@ permissions: {}
 
 jobs:
   update_backend_imported_tables:
+    name: update_backend_imported_tables
     runs-on: ubuntu-latest
     permissions:
       contents: write  # commit and push the regenerated backend_imported_tables.txt

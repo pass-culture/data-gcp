@@ -6,7 +6,11 @@
     "item_logq_beta": 1.0,
     "user_logq_beta": 1.0,
     "learning_rate": 0.01,
-    "epochs": 200
+    "epochs": 200,
+    "lr_patience": 2,
+    "early_stopping_patience": 10,
+    "min_delta": 0.001,
+    "monitor": "val_epoch_loss"
   },
   "user_embedding_layers": {
     "user_id": {

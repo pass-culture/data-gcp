@@ -38,6 +38,10 @@ from two_towers_model.utils.logging import (
 N_EPOCHS = 100
 EPOCH_COUNT_PER_SHUFFLE = 5
 MIN_DELTA = 0.001
+# Epochs (each 1 / EPOCH_COUNT_PER_SHUFFLE of the data) without val_loss improvement
+# before halving the learning rate / stopping; per config in "training"
+LR_PATIENCE = 2
+EARLY_STOPPING_PATIENCE = 10
 LEARNING_RATE = 0.1
 VERBOSE = 2
 
@@ -75,6 +79,12 @@ def load_training_options(config_file_name: str) -> dict:
     1 / EPOCH_COUNT_PER_SHUFFLE of the data; early stopping may end sooner).
     Also "item_logq_beta" (default 1.0) and "loss_lambda" (weight of user -> item in
     the bidirectional loss, default 0.5).
+    Also "lr_patience" (epochs without val_loss improvement before halving the
+    learning rate, default LR_PATIENCE), "early_stopping_patience" (before stopping,
+    default EARLY_STOPPING_PATIENCE) and "min_delta" (smallest improvement counted,
+    default MIN_DELTA), "monitor" (metric they watch: "val_loss", the last validation
+    batch's loss as Keras logs it, the default; or "val_epoch_loss", its mean over
+    the validation batches).
     Absent keys keep the defaults (False, False, 1.0, LEARNING_RATE, N_EPOCHS)."""
     with open(
         f"{MODEL_DIR}/{CONFIGS_PATH}/{config_file_name}.json",
@@ -90,6 +100,12 @@ def load_training_options(config_file_name: str) -> dict:
         "loss_lambda": float(options.get("loss_lambda", 0.5)),
         "learning_rate": float(options.get("learning_rate", LEARNING_RATE)),
         "epochs": int(options.get("epochs", N_EPOCHS)),
+        "lr_patience": int(options.get("lr_patience", LR_PATIENCE)),
+        "early_stopping_patience": int(
+            options.get("early_stopping_patience", EARLY_STOPPING_PATIENCE)
+        ),
+        "min_delta": float(options.get("min_delta", MIN_DELTA)),
+        "monitor": str(options.get("monitor", "val_loss")),
     }
 
 
@@ -122,6 +138,17 @@ def convert_df_to_tensor_dict(df: pd.DataFrame) -> dict[str, tf.Tensor]:
     return features_dict
 
 
+def with_id_column(feature_columns: list[str], id_column: str) -> list[str]:
+    """The id column first, then the features (without the id if it is one).
+
+    >>> with_id_column(["user_age", "user_id"], "user_id")
+    ['user_id', 'user_age']
+    >>> with_id_column(["user_age"], "user_id")
+    ['user_id', 'user_age']
+    """
+    return [id_column] + [col for col in feature_columns if col != id_column]
+
+
 def load_datasets(
     training_table_name: str,
     validation_table_name: str,
@@ -132,19 +159,22 @@ def load_datasets(
     """Loads and prepares training and validation datasets."""
     logger.info("Loading & processing datasets")
 
+    # The user id is always kept, first, even when it is not a feature of the user
+    # tower: final embeddings (MatchModel), log-Q and accidental hits use it.
+    user_data_columns = with_id_column(user_columns, input_prediction_feature)
     raw_train_data = read_from_gcs(
         storage_path=STORAGE_PATH, table_name=training_table_name
     )
-    train_data = raw_train_data[user_columns + item_columns].pipe(
+    train_data = raw_train_data[user_data_columns + item_columns].pipe(
         compute_candidate_sampling_probabilities
     )
 
     validation_data = read_from_gcs(
         storage_path=STORAGE_PATH, table_name=validation_table_name
-    )[user_columns + item_columns].pipe(compute_candidate_sampling_probabilities)
+    )[user_data_columns + item_columns].pipe(compute_candidate_sampling_probabilities)
 
     train_user_data = latest_feature_rows(
-        raw_train_data, user_columns, key=input_prediction_feature
+        raw_train_data, user_data_columns, key=input_prediction_feature
     )
     train_item_data = latest_feature_rows(raw_train_data, item_columns, key="item_id")
 
@@ -292,6 +322,10 @@ def train_two_tower_model(
     run_id: int,
     learning_rate: float = LEARNING_RATE,
     epochs: int = N_EPOCHS,
+    lr_patience: int = None,
+    early_stopping_patience: int = None,
+    min_delta: float = None,
+    monitor: str = "val_loss",
 ):
     """
     Trains a two-tower model with early stopping and learning rate reduction.
@@ -331,16 +365,18 @@ def train_two_tower_model(
         validation_steps=validation_steps,
         callbacks=[
             tf.keras.callbacks.ReduceLROnPlateau(
-                monitor="val_loss",
+                monitor=monitor,
                 factor=0.5,
-                patience=2,
-                min_delta=MIN_DELTA,
+                patience=LR_PATIENCE if lr_patience is None else lr_patience,
+                min_delta=MIN_DELTA if min_delta is None else min_delta,
                 verbose=1,
             ),
             tf.keras.callbacks.EarlyStopping(
-                monitor="val_loss",
-                patience=10,
-                min_delta=MIN_DELTA,
+                monitor=monitor,
+                patience=EARLY_STOPPING_PATIENCE
+                if early_stopping_patience is None
+                else early_stopping_patience,
+                min_delta=MIN_DELTA if min_delta is None else min_delta,
                 restore_best_weights=True,
                 verbose=1,
             ),
@@ -596,6 +632,10 @@ def train(
         run_id=run_id,
         learning_rate=training_options["learning_rate"],
         epochs=training_options["epochs"],
+        lr_patience=training_options["lr_patience"],
+        early_stopping_patience=training_options["early_stopping_patience"],
+        min_delta=training_options["min_delta"],
+        monitor=training_options["monitor"],
     )
 
     logger.info("Compute embeddings and save Model")

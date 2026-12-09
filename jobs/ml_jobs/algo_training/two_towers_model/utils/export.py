@@ -322,7 +322,16 @@ def build_manifest(
     for tower_name, (tower, features_config) in towers.items():
         layout = input_layout(features_config)
         manifest["towers"][tower_name] = {
-            "id_feature": layout[0]["feature"] if layout else None,
+            # The id feature of the tower, if it has one (a user tower can be built
+            # from features only)
+            "id_feature": next(
+                (
+                    b["feature"]
+                    for b in layout
+                    if b["feature"] in ("user_id", "item_id")
+                ),
+                None,
+            ),
             "blocks": [
                 _block_manifest(
                     tower_name, block, tower._embedding_layers[block["feature"]], keys

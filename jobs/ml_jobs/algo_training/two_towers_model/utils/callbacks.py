@@ -26,12 +26,23 @@ class MLFlowLogging(tf.keras.callbacks.Callback):
         # renew http token in case train is long
         connect_remote_mlflow()
         self.total_epoch += 1
-        mlflow.log_metrics(
-            dict(
-                {
-                    "loss": logs.get("loss", 0),
-                    "val_loss": logs.get("val_loss", 0),
-                }
-            ),
-            step=self.total_epoch,
+        mlflow.log_metrics(epoch_metrics(logs, self.model), step=self.total_epoch)
+
+
+def epoch_metrics(logs, model) -> dict:
+    """Metrics logged at the end of an epoch: every numeric value of the Keras logs
+    (loss, val_loss, the loss of each direction, train and val_) and the learning rate
+    used during the epoch (before a possible ReduceLROnPlateau halving)."""
+    metrics = {
+        name: float(value)
+        for name, value in (logs or {}).items()
+        if isinstance(value, (int, float)) or hasattr(value, "__float__")
+    }
+    metrics.setdefault("loss", 0.0)
+    metrics.setdefault("val_loss", 0.0)
+    optimizer = getattr(model, "optimizer", None)
+    if optimizer is not None:
+        metrics["learning_rate"] = float(
+            tf.keras.backend.get_value(optimizer.learning_rate)
         )
+    return metrics

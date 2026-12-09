@@ -80,7 +80,13 @@ class TwoTowersModel(tfrs.models.Model):
         self._user_feature_names = user_columns
         self._item_feature_names = item_columns
         self._item_idx = self._item_feature_names.index("item_id")
-        self._user_idx = self._user_feature_names.index("user_id")
+        # Loss of each direction, logged per epoch ("user_to_item_loss",
+        # "val_user_to_item_loss", ...): the total is their weighted sum.
+        self._user_to_item_tracker = tf.keras.metrics.Mean(name="user_to_item_loss")
+        self._item_to_user_tracker = tf.keras.metrics.Mean(name="item_to_user_loss")
+        # Mean of the total loss over the epoch's batches: Keras' "loss" / "val_loss"
+        # are the last batch's value only (TFRS returns the batch loss).
+        self._loss_tracker = tf.keras.metrics.Mean(name="epoch_loss")
 
         # Define user and item models
         self.user_model = SingleTowerModel(
@@ -220,20 +226,36 @@ class TwoTowersModel(tfrs.models.Model):
             # to keep the metrics unchanged.
             candidate_ids=features["item_id"] if self._remove_accidental_hits else None,
         )
+        self._user_to_item_tracker.update_state(user_to_item_loss)
         if not self._bidirectional_loss:
+            self._loss_tracker.update_state(user_to_item_loss)
             return user_to_item_loss
 
-        return self._loss_lambda * user_to_item_loss + (1.0 - self._loss_lambda) * (
-            item_to_user_loss(
-                user_embeddings=user_embeddings,
-                item_embeddings=item_embeddings,
-                user_sampling_probability=features["user_sampling_probability"],
-                user_ids=features["user_id"] if self._remove_accidental_hits else None,
-                temperature=TEMPERATURE,
-                user_logq_beta=self._user_logq_beta,
-                loss=self.task._loss,
-            )
+        reverse_loss = item_to_user_loss(
+            user_embeddings=user_embeddings,
+            item_embeddings=item_embeddings,
+            user_sampling_probability=features["user_sampling_probability"],
+            user_ids=features["user_id"] if self._remove_accidental_hits else None,
+            temperature=TEMPERATURE,
+            user_logq_beta=self._user_logq_beta,
+            loss=self.task._loss,
         )
+        self._item_to_user_tracker.update_state(reverse_loss)
+        total_loss = (
+            self._loss_lambda * user_to_item_loss
+            + (1.0 - self._loss_lambda) * reverse_loss
+        )
+        self._loss_tracker.update_state(total_loss)
+        return total_loss
+
+    @property
+    def metrics(self):
+        # Listed here so that Keras resets them at each epoch and logs them
+        # (train and val_), next to the task's metrics.
+        trackers = [self._loss_tracker, self._user_to_item_tracker]
+        if self._bidirectional_loss:
+            trackers.append(self._item_to_user_tracker)
+        return super().metrics + trackers
 
 
 class SingleTowerModel(tf.keras.models.Model):

@@ -129,6 +129,11 @@ models:
         # perturbed base of every export (vidoc, data_gouv, external_reporting)
         +schema: export_base_{{ target.name }}
         +materialized: "{{ var('CI_MATERIALIZATION', 'table') }}"
+      observatory:
+        # Observatory site: one table per block of the JSON files
+        +schema: export_observatory_{{ target.name }}
+        +materialized: "{{ var('CI_MATERIALIZATION', 'table') }}"
+        +tags: ["observatory"]
       data_gouv:
         +schema: export_data_gouv_{{ target.name }}
         +materialized: "{{ var('CI_MATERIALIZATION', 'table') }}"

@@ -153,6 +153,7 @@ def test_accidental_hits_change_the_loss():
     # Rows 1 and 3 share item "b": with removal, each is no longer a negative of the other.
     data = make_data()
     features = convert_df_to_tensor_dict(data)
+    tf.random.set_seed(0)  # deterministic init: the masked term must not vanish
     model = make_model(data)
     losses = {}
     for remove in (False, True):  # same weights, only the task option changes

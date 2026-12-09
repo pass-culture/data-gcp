@@ -64,7 +64,9 @@ The frozen table is part of the exported item tower but not of `weights.npz` (in
 Optional `"training"` block: `remove_accidental_hits`, `bidirectional_loss`, `loss_lambda`,
 `item_logq_beta`, `user_logq_beta`, `learning_rate`, `epochs`, `lr_patience`,
 `early_stopping_patience`, `min_delta`, `monitor` (`val_loss`, the last validation batch as
-Keras logs it, or `val_epoch_loss`, its mean); see `train.load_training_options`.
+Keras logs it, or `val_epoch_loss`, its mean), `user_weight_power` (weight of each training
+click by its user's activity, n_u^-p normalised to mean 1; 0 = unweighted, 0.5 = 1/√clicks;
+validation stays unweighted); see `train.load_training_options`.
 
 ## Model Architecture
 

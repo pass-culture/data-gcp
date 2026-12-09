@@ -322,6 +322,7 @@ def _task_manifest(two_tower_model) -> Dict:
         "remove_accidental_hits": bool(getattr(task, "_remove_accidental_hits", False)),
         "bidirectional": bool(getattr(two_tower_model, "_bidirectional_loss", False)),
         "item_logq_beta": getattr(two_tower_model, "_item_logq_beta", 1.0),
+        "user_weight_power": getattr(two_tower_model, "_user_weight_power", 0.0),
         "loss_lambda": getattr(two_tower_model, "_loss_lambda", None)
         if getattr(two_tower_model, "_bidirectional_loss", False)
         else None,

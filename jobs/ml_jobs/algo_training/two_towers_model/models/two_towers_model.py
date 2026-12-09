@@ -25,6 +25,7 @@ def item_to_user_loss(
     loss: tf.keras.losses.Loss,
     user_ids: tf.Tensor = None,
     user_logq_beta: float = 1.0,
+    sample_weight: tf.Tensor = None,
 ) -> tf.Tensor:
     """Item -> user direction of the in-batch softmax (L_i->u, by column of S).
 
@@ -42,7 +43,8 @@ def item_to_user_loss(
     labels = tf.eye(tf.shape(scores)[0], tf.shape(scores)[1])
     if user_ids is not None:
         scores = tfrs.layers.loss.RemoveAccidentalHits()(labels, scores, user_ids)
-    return loss(y_true=labels, y_pred=scores)
+    # sample_weight: weight of row k (its user), as in the user -> item direction
+    return loss(y_true=labels, y_pred=scores, sample_weight=sample_weight)
 
 
 def block_input_columns(features_config: dict) -> dict:
@@ -74,9 +76,13 @@ class TwoTowersModel(tfrs.models.Model):
         item_logq_beta: float = 1.0,
         loss_lambda: float = 0.5,
         vector_tables: dict = None,
+        user_weight_power: float = 0.0,
     ):
         """vector_tables: for each "vector_lookup" feature, (ids, vectors) of its table
         (see VectorLookupLayer), e.g. the item metadata embeddings by item_id.
+        user_weight_power: recorded for the manifest; the weights themselves come with
+        the data, as a "sample_weight" column (train.user_sample_weights), used by both
+        directions of the loss when present.
         user_columns / item_columns: the data columns each tower reads (a
         "vector_lookup" feature reads its "input" column, e.g. item_id).
         remove_accidental_hits: in the in-batch softmax, ignore the other rows of the
@@ -97,6 +103,7 @@ class TwoTowersModel(tfrs.models.Model):
         self._user_logq_beta = float(user_logq_beta)
         self._item_logq_beta = float(item_logq_beta)
         self._loss_lambda = float(loss_lambda)
+        self._user_weight_power = float(user_weight_power)
         self._user_feature_names = user_columns
         self._item_feature_names = item_columns
         self._item_idx = self._item_feature_names.index("item_id")
@@ -254,6 +261,9 @@ class TwoTowersModel(tfrs.models.Model):
                 candidate_sampling_probability, self._item_logq_beta
             )
 
+        # weight of each row's user (training data with user_weight_power), else None
+        sample_weight = features.get("sample_weight")
+
         user_embeddings = self.user_model(user_features, training=training)
         item_embeddings = self.item_model(item_features, training=training)
 
@@ -266,6 +276,7 @@ class TwoTowersModel(tfrs.models.Model):
             # Item ids are only needed to remove accidental hits; not passed otherwise
             # to keep the metrics unchanged.
             candidate_ids=features["item_id"] if self._remove_accidental_hits else None,
+            sample_weight=sample_weight,
         )
         self._user_to_item_tracker.update_state(user_to_item_loss)
         if not self._bidirectional_loss:
@@ -280,6 +291,7 @@ class TwoTowersModel(tfrs.models.Model):
             temperature=TEMPERATURE,
             user_logq_beta=self._user_logq_beta,
             loss=self.task._loss,
+            sample_weight=sample_weight,
         )
         self._item_to_user_tracker.update_state(reverse_loss)
         total_loss = (

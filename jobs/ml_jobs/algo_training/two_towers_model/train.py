@@ -85,7 +85,9 @@ def load_training_options(config_file_name: str) -> dict:
     default EARLY_STOPPING_PATIENCE) and "min_delta" (smallest improvement counted,
     default MIN_DELTA), "monitor" (metric they watch: "val_loss", the last validation
     batch's loss as Keras logs it, the default; or "val_epoch_loss", its mean over
-    the validation batches).
+    the validation batches), "user_weight_power" (weight of each training click by its
+    user's activity, n_u ** -power normalised to mean 1, default 0 = unweighted; see
+    user_sample_weights).
     Absent keys keep the defaults (False, False, 1.0, LEARNING_RATE, N_EPOCHS)."""
     with open(
         f"{MODEL_DIR}/{CONFIGS_PATH}/{config_file_name}.json",
@@ -107,6 +109,7 @@ def load_training_options(config_file_name: str) -> dict:
         ),
         "min_delta": float(options.get("min_delta", MIN_DELTA)),
         "monitor": str(options.get("monitor", "val_loss")),
+        "user_weight_power": float(options.get("user_weight_power", 0.0)),
     }
 
 
@@ -213,14 +216,36 @@ def with_id_column(feature_columns: list[str], id_column: str) -> list[str]:
     return [id_column] + [col for col in feature_columns if col != id_column]
 
 
+def user_sample_weights(user_ids: pd.Series, power: float) -> np.ndarray:
+    """Weight of each row: n_u ** -power, n_u = the user's number of rows, normalised
+    so that the mean weight is 1 (same loss scale). power 0: all ones; 0.5:
+    1 / sqrt(clicks), a user with 100 clicks counts for 10 rows, not 100; 1: every
+    user counts the same in total.
+
+    >>> w = user_sample_weights(pd.Series(["a"] + ["b"] * 100), 0.5)
+    >>> round(float(w.mean()), 6), round(float(w[0] / w[1]), 6)
+    (1.0, 10.0)
+    >>> user_sample_weights(pd.Series(["a", "b", "b"]), 0.0).tolist()
+    [1.0, 1.0, 1.0]
+    """
+    counts = user_ids.map(user_ids.value_counts()).to_numpy(dtype=np.float64)
+    weights = counts ** -float(power)
+    return (weights / weights.mean()).astype(np.float32)
+
+
 def load_datasets(
     training_table_name: str,
     validation_table_name: str,
     user_columns: list[str],
     item_columns: list[str],
     input_prediction_feature: str,
+    user_weight_power: float = 0.0,
 ):
-    """Loads and prepares training and validation datasets."""
+    """Loads and prepares training and validation datasets.
+
+    user_weight_power > 0: adds a `sample_weight` column to the training data (see
+    user_sample_weights). Validation stays unweighted: its loss is the plain one,
+    comparable across configs."""
     logger.info("Loading & processing datasets")
 
     # The user id is always kept, first, even when it is not a feature of the user
@@ -232,6 +257,10 @@ def load_datasets(
     train_data = raw_train_data[user_data_columns + item_columns].pipe(
         compute_candidate_sampling_probabilities
     )
+    if user_weight_power > 0:
+        train_data["sample_weight"] = user_sample_weights(
+            train_data[input_prediction_feature], user_weight_power
+        )
 
     validation_data = read_from_gcs(
         storage_path=STORAGE_PATH, table_name=validation_table_name
@@ -660,6 +689,7 @@ def train(
         user_columns=user_columns,
         item_columns=item_columns,
         input_prediction_feature=input_prediction_feature,
+        user_weight_power=training_options["user_weight_power"],
     )
 
     train_dataset, validation_dataset, user_dataset, item_dataset = build_tf_datasets(
@@ -693,6 +723,7 @@ def train(
         item_logq_beta=training_options["item_logq_beta"],
         loss_lambda=training_options["loss_lambda"],
         vector_tables=vector_tables,
+        user_weight_power=training_options["user_weight_power"],
     )
 
     logger.info("Training Model")

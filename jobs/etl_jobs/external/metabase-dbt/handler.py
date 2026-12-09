@@ -318,7 +318,7 @@ class MetabaseDBTHandler:
         )
         try:
             storage_client = storage.Client()
-            bucket = storage_client.get_bucket(bucket_name)
+            bucket = storage_client.bucket(bucket_name)
             blob = bucket.blob(blob_name)
             blob.download_to_filename(destination_file_path)
             logger.info(f"Manifest downloaded to {destination_file_path}.")
@@ -489,7 +489,7 @@ class MetabaseDBTHandler:
         )
         try:
             storage_client = storage.Client()
-            bucket = storage_client.get_bucket(airflow_bucket_name)
+            bucket = storage_client.bucket(airflow_bucket_name)
             blob = bucket.blob(airflow_bucket_path)
             blob.upload_from_filename(exposure_local_path)
             logger.info(

@@ -44,7 +44,9 @@ select
     safe_cast(
         post_detail.total_interactions as int64
     ) as total_instagram_publication_interactions,
-    safe_cast(post_detail.impressions as int64) as instagram_publication_impressions,
+    safe_cast(
+        coalesce(post_detail.views, post_detail.impressions) as int64
+    ) as instagram_publication_impressions,
     safe_cast(post_detail.follows as int64) as instagram_publication_follows,
     safe_cast(
         post_detail.profile_visits as int64

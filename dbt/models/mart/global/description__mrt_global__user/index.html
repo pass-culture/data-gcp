@@ -19386,7 +19386,8 @@
 <p>The <code>mrt_global__user</code> table contains user-level information for all users in the system.</p>
 <p><strong>Business Rules</strong></p>
 <p>Each row represents a unique user.
-All users are included in this table — general public, beneficiaries, and 15-16 — regardless of grant or credit status.</p>
+All users are included in this table — general public, beneficiaries, and 15-16 — regardless of grant or credit status.
+Pro, admin and anonymised accounts are not: an anonymised account leaves the table, while suspended and deleted accounts stay (<code>user_is_active</code> FALSE, with their <code>user_suspension_reason</code>).</p>
 
 <h2 id="table-description">Table description</h2>
 <table>
@@ -19487,6 +19488,16 @@ All users are included in this table — general public, beneficiaries, and 15-1
 <td style="text-align: left;">user_category</td>
 <td style="text-align: left;">STRING</td>
 <td style="text-align: left;">User category derived from the user's role and age: the user's role when the user has one; otherwise an age bracket, separating users aged 15 or 16 from the other users without a role. NULL when the user has neither a role nor a known age.</td>
+</tr>
+<tr>
+<td style="text-align: left;">user_suspension_reason</td>
+<td style="text-align: left;">STRING</td>
+<td style="text-align: left;">Reason of the account's current suspension: the reason of its latest suspension action (USER_SUSPENDED in the action history). NULL when the account was never suspended, or was unsuspended since (USER_UNSUSPENDED). A suspension the user asks for, from the app or through support, is a three-step lifecycle: 'upon user request' (account suspended, still within the withdrawal period, neither deleted nor anonymised: it can be reactivated), then 'deleted' (normally set automatically at the end of the withdrawal period), then 'waiting for anonymization' before the account is anonymised. Other values are suspensions decided by pass Culture or reported by the user, e.g. 'end of eligibility', 'fraud suspicion', 'hacking fraud', 'suspicious login reported by user', 'duplicate reported by user'. An account can be active again without an unsuspension action (mostly after 'end of eligibility'): whether it can be accessed is user_is_active.</td>
+</tr>
+<tr>
+<td style="text-align: left;">user_suspension_date</td>
+<td style="text-align: left;">DATE</td>
+<td style="text-align: left;">Date of the account's current suspension (its latest USER_SUSPENDED action); NULL when the account is not suspended. With user_suspension_reason = 'upon user request', it starts the withdrawal period after which the account is deleted.</td>
 </tr>
 </tbody>
 </table>

@@ -56,6 +56,10 @@ select
             100 * safe_divide(activity.cumulative_amount_spent, activity.total_deposit)
         ) as int64
     ) as share_deposit_spent
-from {{ ref("exp_observatory__territory") }} as t
+from
+    (
+        select distinct territory_code
+        from {{ ref("exp_observatory__territory_department") }}
+    ) as t
 left join activity on t.territory_code = activity.territory_code
 left join bookings on t.territory_code = bookings.territory_code

@@ -47,5 +47,9 @@ select
             )
         ) as int64
     ) as share_active_partners_collective
-from {{ ref("exp_observatory__territory") }} as t
+from
+    (
+        select distinct territory_code
+        from {{ ref("exp_observatory__territory_department") }}
+    ) as t
 left join totals on t.territory_code = totals.territory_code

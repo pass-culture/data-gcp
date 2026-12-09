@@ -23,6 +23,11 @@ with
             user_information_created_at,
             user_postal_code,
             user_city,
+            user_iris_internal_id,
+            user_epci_code,
+            user_qpv_code,
+            user_density_label,
+            user_density_macro_level,
             date(date_trunc(user_information_created_at, month)) as change_month
         from {{ ref("int_history__user_beneficiary_information_history") }}
         where user_postal_code is not null
@@ -56,7 +61,12 @@ with
             address_period.user_information_rank,
             address_period.user_information_created_at as user_address_declared_at,
             address_period.user_postal_code,
-            address_period.user_city
+            address_period.user_city,
+            address_period.user_iris_internal_id,
+            address_period.user_epci_code,
+            address_period.user_qpv_code,
+            address_period.user_density_label,
+            address_period.user_density_macro_level
         from address_period
         cross join
             unnest(
@@ -78,21 +88,12 @@ select
     user_address_declared_at,
     user_postal_code,
     user_city,
-    case
-        when user_postal_code = "97150"
-        then "978"
-        when user_postal_code = "97133"
-        then "977"
-        when left(user_postal_code, 3) = "978"
-        then "974"
-        when left(user_postal_code, 2) in ("97", "98")
-        then left(user_postal_code, 3)
-        when left(user_postal_code, 3) in ("200", "201", "209", "205")
-        then "2A"
-        when left(user_postal_code, 3) in ("202", "206")
-        then "2B"
-        else left(user_postal_code, 2)
-    end as user_department_code
+    {{ postal_code_to_department_code("user_postal_code") }} as user_department_code,
+    user_iris_internal_id,
+    user_epci_code,
+    user_qpv_code,
+    user_density_label,
+    user_density_macro_level
 from user_month
 {% if is_incremental() %}
     where partition_month = date(date_trunc(date("{{ ds() }}"), month))

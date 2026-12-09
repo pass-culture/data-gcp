@@ -7,7 +7,8 @@ models:
       profile modification) on or before that month, from int_history__user_beneficiary_information_history.
       One row per user and month, from the month of their first declared address. The current month is
       rewritten on each run and past months are kept, so a rate by territory uses the address declared at
-      its date. The department comes from the declared postal code, not from the geocoded address.
+      its date. The department comes from the declared postal code; IRIS, EPCI, QPV and density come from the
+      geocode of that address version, or the postal code centroid while it is not geocoded yet.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -45,6 +46,26 @@ models:
 
       - name: user_department_code
         description: >-
-          Department code derived from the declared postal code (same rule as int_api_gouv__user_address,
-          including overseas collectivities and Corsica).
+          Department code derived from the declared postal code (postal_code_to_department_code macro,
+          overseas collectivities and Corsica included).
+        data_type: STRING
+
+      - name: user_iris_internal_id
+        description: Internal IRIS identifier of the address that applies to this month.
+        data_type: STRING
+
+      - name: user_epci_code
+        description: EPCI code of the address that applies to this month.
+        data_type: STRING
+
+      - name: user_qpv_code
+        description: QPV code of the address that applies to this month, null outside a QPV.
+        data_type: STRING
+
+      - name: user_density_label
+        description: Municipal density grid label of the address that applies to this month.
+        data_type: STRING
+
+      - name: user_density_macro_level
+        description: Two-class density (urbain / rural) of the address that applies to this month.
         data_type: STRING

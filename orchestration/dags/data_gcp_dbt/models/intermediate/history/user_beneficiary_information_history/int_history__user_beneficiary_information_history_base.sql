@@ -127,6 +127,8 @@ with
             -- Forward-fill: carry last non-null value forward
             last_value(activity ignore nulls) over w as current_activity,
             last_value(normalized_address ignore nulls) over w as current_address,
+            -- raw address, as sent to the geocoding job
+            last_value(address ignore nulls) over w as current_raw_address,
             last_value(city ignore nulls) over w as current_city,
             last_value(postal_code ignore nulls) over w as current_postal_code
         from raw_data
@@ -146,6 +148,7 @@ with
             action_type,
             current_activity as activity,
             current_address as address,
+            current_raw_address as raw_address,
             current_city as city,
             current_postal_code as postal_code
         from filled_data
@@ -166,6 +169,7 @@ with
             action_type,
             activity as user_activity,
             address as user_address,
+            raw_address as user_raw_address,
             city as user_city,
             postal_code as user_postal_code,
             -- Sequential rank starting at 0 for each user
@@ -205,6 +209,9 @@ with
             user_previous_address,
             user_previous_city,
             user_previous_postal_code,
+            -- geocoding key of this address version
+            {{ user_full_address("user_raw_address", "user_postal_code", "user_city") }}
+            as user_full_address,
 
             -- Flag: user confirmed their existing information (all fields unchanged)
             (
@@ -250,42 +257,14 @@ with
             on ubih.user_postal_code = pc.postal_code
     ),
 
-    -- CTE: Get user's geocoded address for precise coordinates
-    user_adresse_clean as (
-        select user_id, user_full_address, latitude, longitude
-        from {{ source("raw", "user_address") }}
-        where result_status = 'ok'
-        qualify row_number() over (partition by user_id order by updated_at desc) = 1
-    ),
-
-    -- CTE: Add precise coordinates from geocoded address when available
+    -- CTE: Add precise coordinates from the geocode of this address version
     ubih_coordinates_via_geocoded_address as (
-        select
-            ubih.*,
-            if(
-                ua.latitude != '' and ua.latitude is not null,
-                safe_cast(ua.latitude as float64),
-                null
-            ) as user_latitude,
-            if(
-                ua.longitude != '' and ua.longitude is not null,
-                safe_cast(ua.longitude as float64),
-                null
-            ) as user_longitude
+        select ubih.*, geocode.user_latitude, geocode.user_longitude
         from user_beneficiary_information_history as ubih
         left join
-            user_adresse_clean as ua
-            on ubih.user_id = ua.user_id
-            and trim(
-                concat(
-                    replace(replace(ubih.user_address, '\\r', ''), '\\n', ''),
-                    ' ',
-                    ubih.user_postal_code,
-                    ' ',
-                    ubih.user_city
-                )
-            )
-            = ua.user_full_address
+            {{ ref("int_api_gouv__user_address_geocode") }} as geocode
+            on ubih.user_id = geocode.user_id
+            and ubih.user_full_address = geocode.user_full_address
     ),
 
     -- CTE: Get user birth date for age calculation
@@ -309,6 +288,7 @@ select
     ubih_pc.user_previous_address,
     ubih_pc.user_previous_city,
     ubih_pc.user_previous_postal_code,
+    ubih_pc.user_full_address,
     ubih_pc.has_confirmed as user_has_confirmed_information,
     ubih_pc.has_modified as user_has_modified_information,
     ubih_pc.has_modified_activity as user_has_modified_activity,

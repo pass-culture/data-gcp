@@ -1,0 +1,56 @@
+version: 2
+
+models:
+  - name: int_api_gouv__user_address_geocode
+    description: >-
+      One successful geocode per user and address string, from the geocoding job output (raw.user_address).
+      The single geocoding table every user location reads: the current address (int_api_gouv__user_address)
+      and each version of the address history (int_history__user_beneficiary_information_history). Every
+      address version is queued once by int_api_gouv__user_address_candidate_queue, so an address change is
+      geocoded on its own.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - user_id
+              - user_full_address
+    columns:
+      - name: user_id
+        description: '{{ doc("column__user_id") }}'
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: user_full_address
+        description: Address string sent to the geocoding job, built with the user_full_address macro (geocoding key).
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: user_postal_code
+        description: Postal code returned by the geocoder.
+        data_type: STRING
+
+      - name: user_city_code
+        description: INSEE municipality code returned by the geocoder.
+        data_type: STRING
+
+      - name: user_city
+        description: Municipality name returned by the geocoder.
+        data_type: STRING
+
+      - name: geocode_type
+        description: Precision of the geocode returned by the geocoder (housenumber, street, municipality...).
+        data_type: STRING
+
+      - name: user_longitude
+        description: Longitude of the geocoded address.
+        data_type: FLOAT64
+
+      - name: user_latitude
+        description: Latitude of the geocoded address.
+        data_type: FLOAT64
+
+      - name: user_address_geocode_updated_at
+        description: When the geocoding job produced this result.
+        data_type: TIMESTAMP

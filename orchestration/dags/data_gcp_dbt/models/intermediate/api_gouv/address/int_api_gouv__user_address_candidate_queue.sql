@@ -1,86 +1,66 @@
+{#
+    Addresses to geocode: every address version a user ever declared (profile
+    completion or profile modification, from the beneficiary information history)
+    and the current address of every user, that was never sent to the geocoding
+    job. A string is sent once per user, whatever the result: an address change
+    makes a new string, hence a new geocode.
+#}
 with
-    profile_completion_check as (
+    -- every address version of the history (profile completion and modification)
+    history_address as (
         select
             user_id,
-            timestamp(datecreated) as user_last_modified_at,
-            json_extract(result_content, '$.city') as user_city,
-            json_extract(result_content, '$.address') as user_address,
-            json_extract(result_content, '$.postal_code') as user_postal_code
-        from {{ source("raw", "applicative_database_beneficiary_fraud_check") }}
-        where type = 'PROFILE_COMPLETION' and status = 'OK'
+            user_information_created_at as address_declared_at,
+            user_full_address
+        from {{ ref("int_history__user_beneficiary_information_history_base") }}
+        where coalesce(user_address, '') <> '' and user_postal_code is not null
     ),
 
-    profile_completion as (
+    -- current address of every user, beneficiary or not
+    current_address as (
         select
-            pcc.user_last_modified_at,
-            pcc.user_id,
-            trim(
-                concat(
-                    replace(replace(pcc.user_address, '\\r', ''), '\\n', ''),
-                    ' ',
-                    pcc.user_postal_code,
-                    ' ',
-                    pcc.user_city
-                )
-            ) as user_full_address
-        from profile_completion_check as pcc
-        where
-            -- beneficiary update should have all fields
-            coalesce(pcc.user_address, '') <> '' and pcc.user_postal_code is not null
+            user_id,
+            timestamp(user_creation_date) as address_declared_at,
+            {{ user_full_address("user_address", "user_postal_code", "user_city") }}
+            as user_full_address
+        from {{ source("raw", "applicative_database_user") }}
+        where coalesce(user_address, '') <> '' and user_postal_code is not null
     ),
 
-    applicative_database_user as (
-        select
-            adu.user_id,
-            timestamp(adu.user_creation_date) as user_last_modified_at,
-            trim(
-                concat(
-                    replace(replace(adu.user_address, '\\r', ''), '\\n', ''),
-                    ' ',
-                    adu.user_postal_code,
-                    ' ',
-                    adu.user_city
-                )
-            ) as user_full_address
-        from {{ source("raw", "applicative_database_user") }} as adu
-        where
-            -- beneficiary update should have all fields
-            coalesce(adu.user_address, '') <> '' and adu.user_postal_code is not null
-    ),
-
-    -- at least a postal code is present in the data
-    all_users as (
-        select user_id, user_last_modified_at, user_full_address
-        from applicative_database_user
+    all_address as (
+        select user_id, address_declared_at, user_full_address
+        from history_address
         union all
-        select user_id, user_last_modified_at, user_full_address
-        from profile_completion
+        select user_id, address_declared_at, user_full_address
+        from current_address
     ),
 
-    user_candidates as (
-        select user_id, user_last_modified_at, user_full_address
-        from all_users
-        qualify
-            row_number() over (partition by user_id order by user_last_modified_at desc)
-            = 1
+    candidate as (
+        select
+            user_id, user_full_address, max(address_declared_at) as address_declared_at
+        from all_address
+        group by user_id, user_full_address
     ),
 
-    user_location_update as (
-        select user_id, timestamp(max(updated_at)) as last_calculation_at
+    -- every string already sent, successful or not
+    already_sent as (
+        -- quotes stripped: older strings were built with json_extract
+        select distinct
+            user_id, replace(user_full_address, '"', '') as user_full_address
         from {{ source("raw", "user_address") }}
-        group by user_id
     )
 
 select
-    uc.user_id,
-    uc.user_full_address,
-    uc.user_last_modified_at as user_address_last_calculation_at,
+    candidate.user_id,
+    candidate.user_full_address,
+    candidate.address_declared_at as user_address_last_calculation_at,
     u.user_creation_date as user_creation_at
-
-from user_candidates as uc
-left join user_location_update as ulu on uc.user_id = ulu.user_id
+from candidate
 inner join
-    {{ source("raw", "applicative_database_user") }} as u on uc.user_id = u.user_id
-where
-    -- no location update or location update is older than last user update
-    (ulu.user_id is null or ulu.last_calculation_at < uc.user_last_modified_at)
+    {{ source("raw", "applicative_database_user") }} as u
+    on candidate.user_id = u.user_id
+left join
+    already_sent
+    on candidate.user_id = already_sent.user_id
+    and candidate.user_full_address = already_sent.user_full_address
+where already_sent.user_id is null

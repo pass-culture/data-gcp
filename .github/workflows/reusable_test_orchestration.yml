@@ -17,13 +17,15 @@ on:
         required: true
 
 
+permissions: {}
+
 jobs:
   test-orchestration:
     name: "Test Orchestration"
     runs-on: ubuntu-latest
     permissions:
-      id-token: write
-      contents: write
+      id-token: write  # OIDC authentication to Google Cloud
+      contents: read  # checkout the repository
     defaults:
      run:
        working-directory: "./orchestration/"

@@ -13,8 +13,8 @@ permissions:
 jobs:
   linter:
     permissions:
-      contents: write
-      id-token: write
+      contents: read  # checkout the repository
+      id-token: write  # OIDC authentication to Google Cloud
     uses: ./.github/workflows/reusable_linter.yml
     with:
       NOTIF_CHANNEL_ID: ${{ vars.DEFAULT_NOTIF_CHANNEL_ID }}
@@ -41,8 +41,8 @@ jobs:
     needs: find-test-jobs
     if: ${{ needs.find-test-jobs.outputs.jobs != '' && toJson(fromJson(needs.find-test-jobs.outputs.jobs)) != '[]' }}
     permissions:
-      contents: write
-      id-token: write
+      contents: read  # checkout the repository
+      id-token: write  # OIDC authentication to Google Cloud
     uses: ./.github/workflows/reusable_job_test.yml
     secrets:
       GCP_EHP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_EHP_WORKLOAD_IDENTITY_PROVIDER }}
@@ -59,8 +59,8 @@ jobs:
 
   test-orchestration:
     permissions:
-      contents: write
-      id-token: write
+      contents: read  # checkout the repository
+      id-token: write  # OIDC authentication to Google Cloud
     uses: ./.github/workflows/reusable_test_orchestration.yml
     with:
       NOTIF_CHANNEL_ID: ${{ vars.DEFAULT_NOTIF_CHANNEL_ID }}
@@ -74,8 +74,8 @@ jobs:
     # deploying new custom gke airflow on dev
     if: ${{ github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/production' }}
     permissions:
-      contents: write
-      id-token: write
+      contents: read  # checkout the repository
+      id-token: write  # OIDC authentication to Google Cloud
     uses: ./.github/workflows/reusable_deploy_airflow.yml
     needs: [test-orchestration, test-jobs, linter]
     with:
@@ -97,8 +97,8 @@ jobs:
     # deploying new custom gke airflow on stg
     if: ${{ github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/master' }}
     permissions:
-      contents: write
-      id-token: write
+      contents: read  # checkout the repository
+      id-token: write  # OIDC authentication to Google Cloud
     uses: ./.github/workflows/reusable_deploy_airflow.yml
     needs: [test-orchestration, test-jobs, linter]
     with:
@@ -119,8 +119,8 @@ jobs:
   airflow-deploy-on-prod:
     if: github.ref == 'refs/heads/production'
     permissions:
-      contents: write
-      id-token: write
+      contents: read  # checkout the repository
+      id-token: write  # OIDC authentication to Google Cloud
     uses: ./.github/workflows/reusable_deploy_airflow.yml
     needs: [test-orchestration, test-jobs, linter, airflow-deploy-on-dev]
     with:
@@ -142,8 +142,8 @@ jobs:
   mkdocs-deploy-on-prod:
     if: github.ref == 'refs/heads/production'
     permissions:
-      contents: write
-      id-token: write
+      contents: write  # push the built site to the gh-pages branch
+      id-token: write  # OIDC authentication to Google Cloud
     uses: ./.github/workflows/reusable_deploy_mkdocs.yml
     needs: [linter]
     with:
@@ -190,8 +190,8 @@ jobs:
     needs: [find-build-job]
     if: ${{ needs.find-build-job.outputs.has-changed == 'true' && ( github.ref == 'refs/heads/production' || github.event_name == 'workflow_dispatch' )}}
     permissions:
-      contents: write
-      id-token: write
+      contents: read  # checkout the repository
+      id-token: write  # OIDC authentication to Google Cloud
     uses: ./.github/workflows/reusable_build_image.yml
     with:
       GITHUB_ENV_NAME: "dev"
@@ -206,8 +206,8 @@ jobs:
     needs: [find-build-job]
     if: ${{ needs.find-build-job.outputs.has-changed == 'true' && ( github.ref == 'refs/heads/master' || github.event_name == 'workflow_dispatch' )}}
     permissions:
-      contents: write
-      id-token: write
+      contents: read  # checkout the repository
+      id-token: write  # OIDC authentication to Google Cloud
     uses: ./.github/workflows/reusable_build_image.yml
     with:
       GITHUB_ENV_NAME: "staging"
@@ -222,8 +222,8 @@ jobs:
     needs: [find-build-job]
     if: ${{ needs.find-build-job.outputs.has-changed == 'true' && ( github.ref == 'refs/heads/production' || github.event_name == 'workflow_dispatch' )}}
     permissions:
-      contents: write
-      id-token: write
+      contents: read  # checkout the repository
+      id-token: write  # OIDC authentication to Google Cloud
     uses: ./.github/workflows/reusable_build_image.yml
     with:
       GITHUB_ENV_NAME: "production"

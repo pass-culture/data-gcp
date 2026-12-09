@@ -130,7 +130,6 @@ models:
         +schema: export_base_{{ target.name }}
         +materialized: "{{ var('CI_MATERIALIZATION', 'table') }}"
       observatory:
-        # Observatory site: one table per block of the JSON files
         +schema: export_observatory_{{ target.name }}
         +materialized: "{{ var('CI_MATERIALIZATION', 'table') }}"
         +tags: ["observatory"]

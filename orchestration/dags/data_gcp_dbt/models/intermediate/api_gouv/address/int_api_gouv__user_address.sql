@@ -27,19 +27,16 @@ with
             = 1
     ),
 
-    -- geocode of the current address string
-    exact_geocode as (
-        select geocode.* except (user_id), ca.user_id
-        from current_address as ca
-        inner join
-            {{ ref("int_api_gouv__user_address_geocode") }} as geocode
-            on ca.user_id = geocode.user_id
-            and ca.user_full_address = geocode.user_full_address
-    ),
-
     -- latest earlier geocode in the same postal code, while the current string waits
     same_postal_code_geocode as (
-        select geocode.* except (user_id), ca.user_id
+        select
+            ca.user_id,
+            geocode.user_full_address,
+            geocode.user_postal_code,
+            geocode.geocode_type,
+            geocode.user_longitude,
+            geocode.user_latitude,
+            geocode.user_address_geocode_updated_at
         from current_address as ca
         inner join
             {{ ref("int_api_gouv__user_address_geocode") }} as geocode
@@ -83,7 +80,11 @@ with
                 eg.user_latitude, sg.user_latitude, pc.postal_approx_centroid_latitude
             ) as user_latitude
         from current_address as ca
-        left join exact_geocode as eg on ca.user_id = eg.user_id
+        -- geocode of the current address string
+        left join
+            {{ ref("int_api_gouv__user_address_geocode") }} as eg
+            on ca.user_id = eg.user_id
+            and ca.user_full_address = eg.user_full_address
         left join same_postal_code_geocode as sg on ca.user_id = sg.user_id
         left join
             {{ ref("int_seed__geo_postal_code") }} as pc

@@ -15,47 +15,9 @@
     by territory keeps the address of its date instead of the latest one.
 #}
 with
-    -- rows that carry an address: an activity-only change must not erase it
-    address_change as (
-        select
-            user_id,
-            user_information_rank,
-            user_information_created_at,
-            user_postal_code,
-            user_city,
-            user_iris_internal_id,
-            user_epci_code,
-            user_qpv_code,
-            user_density_label,
-            user_density_macro_level,
-            date(date_trunc(user_information_created_at, month)) as change_month
-        from {{ ref("int_history__user_beneficiary_information_history") }}
-        where user_postal_code is not null
-    ),
-
-    -- last address declared in each month
-    monthly_change as (
-        select
-            user_id,
-            user_information_rank,
-            user_information_created_at,
-            user_postal_code,
-            user_city,
-            user_iris_internal_id,
-            user_epci_code,
-            user_qpv_code,
-            user_density_label,
-            user_density_macro_level,
-            change_month
-        from address_change
-        qualify
-            row_number() over (
-                partition by user_id, change_month order by user_information_rank desc
-            )
-            = 1
-    ),
-
-    -- each address holds from its month until the month before the next change
+    -- last address declared in each month (rows without a postal code are
+    -- activity-only changes and must not erase the address). The next change
+    -- month is the month of the row that follows the last row of the month.
     address_period as (
         select
             user_id,
@@ -68,11 +30,24 @@ with
             user_qpv_code,
             user_density_label,
             user_density_macro_level,
-            change_month,
-            lead(change_month) over (
-                partition by user_id order by change_month
+            date(date_trunc(user_information_created_at, month)) as change_month,
+            date(
+                date_trunc(
+                    lead(user_information_created_at) over (
+                        partition by user_id order by user_information_rank
+                    ),
+                    month
+                )
             ) as next_change_month
-        from monthly_change
+        from {{ ref("int_history__user_beneficiary_information_history") }}
+        where user_postal_code is not null
+        qualify
+            row_number() over (
+                partition by
+                    user_id, date(date_trunc(user_information_created_at, month))
+                order by user_information_rank desc
+            )
+            = 1
     ),
 
     user_month as (

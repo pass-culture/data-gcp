@@ -106,10 +106,26 @@ with
 
     -- CTE: Union both data sources into a single raw dataset
     raw_data as (
-        select *
+        select
+            user_id,
+            creation_timestamp,
+            action_type,
+            activity,
+            address,
+            city,
+            postal_code,
+            normalized_address
         from raw_action_history
         union all
-        select *
+        select
+            user_id,
+            creation_timestamp,
+            action_type,
+            activity,
+            address,
+            city,
+            postal_code,
+            normalized_address
         from raw_fraud_check
     ),
 
@@ -242,19 +258,6 @@ with
             and info_history_rank > 0 as has_modified_postal_code
 
         from processed_data
-        order by user_id asc, creation_timestamp desc
-    ),
-
-    -- CTE: Add coordinates from postal code centroid as fallback
-    ubih_coordinates_via_postal_code as (
-        select
-            ubih.*,
-            pc.postal_approx_centroid_latitude as user_latitude,
-            pc.postal_approx_centroid_longitude as user_longitude
-        from user_beneficiary_information_history as ubih
-        left join
-            {{ ref("int_seed__geo_postal_code") }} as pc
-            on ubih.user_postal_code = pc.postal_code
     ),
 
     -- CTE: Get user birth date for age calculation
@@ -266,34 +269,42 @@ with
 
 -- Final output: prefer geocoded coordinates over postal code centroid
 select
-    ubih_pc.user_id,
-    ubih_pc.info_history_rank as user_information_rank,
-    ubih_pc.action_type as user_information_action_type,
-    ubih_pc.creation_timestamp as user_information_created_at,
-    ubih_pc.user_activity,
-    ubih_pc.user_address,
-    ubih_pc.user_city,
-    ubih_pc.user_postal_code,
-    ubih_pc.user_previous_activity,
-    ubih_pc.user_previous_address,
-    ubih_pc.user_previous_city,
-    ubih_pc.user_previous_postal_code,
-    ubih_pc.user_full_address,
-    ubih_pc.has_confirmed as user_has_confirmed_information,
-    ubih_pc.has_modified as user_has_modified_information,
-    ubih_pc.has_modified_activity as user_has_modified_activity,
-    ubih_pc.has_modified_address as user_has_modified_address,
-    ubih_pc.has_modified_city as user_has_modified_city,
-    ubih_pc.has_modified_postal_code as user_has_modified_postal_code,
-    coalesce(geocode.user_longitude, ubih_pc.user_longitude) as user_longitude,
-    coalesce(geocode.user_latitude, ubih_pc.user_latitude) as user_latitude,
+    ubih.user_id,
+    ubih.info_history_rank as user_information_rank,
+    ubih.action_type as user_information_action_type,
+    ubih.creation_timestamp as user_information_created_at,
+    ubih.user_activity,
+    ubih.user_address,
+    ubih.user_city,
+    ubih.user_postal_code,
+    ubih.user_previous_activity,
+    ubih.user_previous_address,
+    ubih.user_previous_city,
+    ubih.user_previous_postal_code,
+    ubih.user_full_address,
+    ubih.has_confirmed as user_has_confirmed_information,
+    ubih.has_modified as user_has_modified_information,
+    ubih.has_modified_activity as user_has_modified_activity,
+    ubih.has_modified_address as user_has_modified_address,
+    ubih.has_modified_city as user_has_modified_city,
+    ubih.has_modified_postal_code as user_has_modified_postal_code,
+    coalesce(
+        geocode.user_longitude, pc.postal_approx_centroid_longitude
+    ) as user_longitude,
+    coalesce(
+        geocode.user_latitude, pc.postal_approx_centroid_latitude
+    ) as user_latitude,
     -- User age at information creation (using exact age calculation)
-    {{ calculate_exact_age("date(ubih_pc.creation_timestamp)", "ubd.user_birth_date") }}
+    {{ calculate_exact_age("date(ubih.creation_timestamp)", "ubd.user_birth_date") }}
     as user_age_at_information_creation
-from ubih_coordinates_via_postal_code as ubih_pc
+from user_beneficiary_information_history as ubih
 -- precise coordinates from the geocode of this address version
 left join
     {{ ref("int_api_gouv__user_address_geocode") }} as geocode
-    on ubih_pc.user_id = geocode.user_id
-    and ubih_pc.user_full_address = geocode.user_full_address
-left join user_birth_dates as ubd on ubih_pc.user_id = ubd.user_id
+    on ubih.user_id = geocode.user_id
+    and ubih.user_full_address = geocode.user_full_address
+-- fallback: postal code centroid
+left join
+    {{ ref("int_seed__geo_postal_code") }} as pc
+    on ubih.user_postal_code = pc.postal_code
+left join user_birth_dates as ubd on ubih.user_id = ubd.user_id

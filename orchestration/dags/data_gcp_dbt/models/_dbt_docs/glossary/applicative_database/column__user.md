@@ -90,3 +90,10 @@
 {% docs column__has_modified_address %} Boolean flag indicating if user address changed compared to previous record (normalized comparison). {% enddocs %}
 {% docs column__has_modified_city %} Boolean flag indicating if user city changed compared to previous record. {% enddocs %}
 {% docs column__has_modified_postal_code %} Boolean flag indicating if user postal code changed compared to previous record. {% enddocs %}
+{% docs column__user_address_month %} First day of the month the address applies to (state at the end of that month). {% enddocs %}
+{% docs column__user_address_declared_at %} When the address that applies to this month was declared (profile completion or profile modification). {% enddocs %}
+{% docs column__user_postal_code_department_code %} Department code derived from the declared postal code (postal_code_to_department_code macro, overseas collectivities and Corsica included). {% enddocs %}
+{% docs column__user_full_address %} Address string sent to the geocoding job, built with the user_full_address macro from the address, postal code and city. Key of the geocode of an address version. {% enddocs %}
+{% docs column__user_geocode_longitude %} Longitude returned by the geocoder for this address string. {% enddocs %}
+{% docs column__user_geocode_latitude %} Latitude returned by the geocoder for this address string. {% enddocs %}
+{% docs column__user_address_geocode_updated_at %} When the geocoding job produced this result. {% enddocs %}

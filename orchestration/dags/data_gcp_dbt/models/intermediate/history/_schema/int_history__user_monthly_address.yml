@@ -2,16 +2,10 @@ version: 2
 
 models:
   - name: int_history__user_monthly_address
-    description: >-
-      Address of each beneficiary at the end of each month: the last address declared (profile completion or
-      profile modification) on or before that month, from int_history__user_beneficiary_information_history.
-      One row per user and month, from the month of their first declared address. The current month is
-      rewritten on each run and past months are kept, so a rate by territory uses the address declared at
-      its date. The department comes from the declared postal code; IRIS, EPCI, QPV and density come from the
-      geocode of that address version, or the postal code centroid while it is not geocoded yet.
+    description: '{{ doc("description__int_history__user_monthly_address") }}'
     columns:
       - name: partition_month
-        description: First day of the month the address applies to (end-of-month state).
+        description: '{{ doc("column__user_address_month") }}'
         data_type: DATE
 
       - name: user_id
@@ -23,7 +17,7 @@ models:
         data_type: INT64
 
       - name: user_address_declared_at
-        description: When the address that applies to this month was declared.
+        description: '{{ doc("column__user_address_declared_at") }}'
         data_type: TIMESTAMP
 
       - name: user_postal_code
@@ -35,27 +29,25 @@ models:
         data_type: STRING
 
       - name: user_department_code
-        description: >-
-          Department code derived from the declared postal code (postal_code_to_department_code macro,
-          overseas collectivities and Corsica included).
+        description: '{{ doc("column__user_postal_code_department_code") }}'
         data_type: STRING
 
       - name: user_iris_internal_id
-        description: Internal IRIS identifier of the address that applies to this month.
+        description: '{{ doc("column__user_iris_internal_id") }}'
         data_type: STRING
 
       - name: user_epci_code
-        description: EPCI code of the address that applies to this month.
+        description: '{{ doc("column__user_epci_code") }}'
         data_type: STRING
 
       - name: user_qpv_code
-        description: QPV code of the address that applies to this month, null outside a QPV.
+        description: '{{ doc("column__user_qpv_code") }}'
         data_type: STRING
 
       - name: user_density_label
-        description: Municipal density grid label of the address that applies to this month.
+        description: '{{ doc("column__user_history_density_label") }}'
         data_type: STRING
 
       - name: user_density_macro_level
-        description: Two-class density (urbain / rural) of the address that applies to this month.
+        description: '{{ doc("column__user_density_macro_level") }}'
         data_type: STRING

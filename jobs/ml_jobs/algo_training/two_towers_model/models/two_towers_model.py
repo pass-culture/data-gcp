@@ -38,6 +38,8 @@ class TwoTowersModel(tfrs.models.Model):
         item_columns: list,
         embedding_size: int,
         pretrained_vectors: dict[str, dict] | None = None,
+        temperature: float = TEMPERATURE,
+        remove_accidental_hits: bool = False,
     ):
         super().__init__()
         pretrained_vectors = pretrained_vectors or {}
@@ -45,6 +47,11 @@ class TwoTowersModel(tfrs.models.Model):
         self._item_feature_names = item_columns
         self._item_idx = self._item_feature_names.index("item_id")
         self._user_idx = self._user_feature_names.index("user_id")
+        self._temperature = temperature
+        self._remove_accidental_hits = remove_accidental_hits
+        # Keras' "loss" / "val_loss" are the last batch's loss only (TFRS returns the
+        # batch loss): "epoch_loss" / "val_epoch_loss" are the means over the epoch.
+        self._epoch_loss = tf.keras.metrics.Mean(name="epoch_loss")
 
         # Define user and item models
         self.user_model = SingleTowerModel(
@@ -84,8 +91,14 @@ class TwoTowersModel(tfrs.models.Model):
                 reduction=tf.keras.losses.Reduction.SUM_OVER_BATCH_SIZE,
             ),
             metrics=self.get_metrics(item_dataset) if item_dataset else None,
-            temperature=TEMPERATURE,
+            temperature=self._temperature,
+            remove_accidental_hits=self._remove_accidental_hits,
         )
+
+    @property
+    def metrics(self):
+        # Listed here so that Keras resets the epoch mean and logs it (train and val_)
+        return super().metrics + [self._epoch_loss]
 
     def get_metrics(self, item_dataset):
         index_top_k = tfrs.layers.factorized_top_k.BruteForce()
@@ -135,13 +148,16 @@ class TwoTowersModel(tfrs.models.Model):
         user_embeddings = self.user_model(user_features, training=training)
         item_embeddings = self.item_model(item_features, training=training)
 
-        return self.task(
+        loss = self.task(
             query_embeddings=user_embeddings,
             candidate_embeddings=item_embeddings,
             compute_metrics=not training,
             compute_batch_metrics=not training,
             candidate_sampling_probability=candidate_sampling_probability,
+            candidate_ids=features["item_id"] if self._remove_accidental_hits else None,
         )
+        self._epoch_loss.update_state(loss)
+        return loss
 
 
 class SingleTowerModel(tf.keras.models.Model):

@@ -30,14 +30,28 @@ from two_towers_model.models.two_towers_model import (
     TwoTowersModel,
     get_input_columns,
 )
-from two_towers_model.utils.callbacks import MLFlowLogging
+from two_towers_model.utils.callbacks import MLFlowLogging, ValidationRecall
 from two_towers_model.utils.logging import get_git_current_branch
 
-N_EPOCHS = 100
-EPOCH_COUNT_PER_SHUFFLE = 5
-MIN_DELTA = 0.001
-LEARNING_RATE = 0.1
 VERBOSE = 2
+RECALL_K = 50
+VALIDATION_SEED = 0
+# Defaults of the optional "training" block of a features config (see
+# get_training_options)
+DEFAULT_TRAINING_OPTIONS = {
+    "learning_rate": 0.1,
+    "epochs": 100,
+    "epoch_count_per_shuffle": 5,
+    "lr_schedule": "plateau",
+    "warmup_ratio": 0.0,
+    "lr_patience": 2,
+    "early_stopping_patience": 10,
+    "min_delta": 0.001,
+    "monitor": "val_epoch_loss",
+    "temperature": 0.05,
+    "remove_accidental_hits": False,
+    "recall_user_count": 5000,
+}
 
 
 def setup_gpu_environment():
@@ -52,7 +66,7 @@ def setup_gpu_environment():
 
 
 def load_features(config_file_name: str):
-    """Loads feature configurations from the specified JSON file."""
+    """Loads feature configurations and training options from the specified JSON file."""
     with open(
         f"{MODEL_DIR}/{CONFIGS_PATH}/{config_file_name}.json",
         mode="r",
@@ -63,7 +77,34 @@ def load_features(config_file_name: str):
         features["user_embedding_layers"],
         features["item_embedding_layers"],
         features.get("input_prediction_feature", "user_id"),
+        get_training_options(features.get("training", {})),
     )
+
+
+def get_training_options(options: dict) -> dict:
+    """The training hyperparameters: the optional "training" block of a config, with
+    DEFAULT_TRAINING_OPTIONS for the absent keys.
+
+    An epoch is 1 / epoch_count_per_shuffle of the training data. lr_schedule
+    "plateau" halves the learning rate when `monitor` has not improved for lr_patience
+    epochs; "cosine" decays it to 0 over all the epochs, after a linear warmup over
+    warmup_ratio of the steps. monitor: val_epoch_loss, or val_recall_at_50 (computed
+    on recall_user_count validation users)."""
+    unknown_options = set(options) - set(DEFAULT_TRAINING_OPTIONS)
+    if unknown_options:
+        raise ValueError(f"Unknown training options: {sorted(unknown_options)}")
+    training_options = {**DEFAULT_TRAINING_OPTIONS, **options}
+    if training_options["lr_schedule"] not in ("plateau", "cosine"):
+        raise ValueError(
+            f"lr_schedule must be plateau or cosine, not {training_options['lr_schedule']}"
+        )
+    return training_options
+
+
+def with_id_column(columns: list[str], id_column: str) -> list[str]:
+    """The id column first, then the others: the final embeddings (MatchModel) take
+    the first user column as the user id, also when the id is not a feature."""
+    return [id_column] + [column for column in columns if column != id_column]
 
 
 def convert_df_to_tensor_dict(df: pd.DataFrame) -> dict[str, tf.Tensor]:
@@ -91,9 +132,15 @@ def load_datasets(
         storage_path=STORAGE_PATH, table_name=training_table_name
     )[user_columns + item_columns].pipe(compute_candidate_sampling_probabilities)
 
-    validation_data = read_from_gcs(
-        storage_path=STORAGE_PATH, table_name=validation_table_name
-    )[user_columns + item_columns].pipe(compute_candidate_sampling_probabilities)
+    # Shuffled once: the batches of the validation loss mix users and dates
+    validation_data = (
+        read_from_gcs(storage_path=STORAGE_PATH, table_name=validation_table_name)[
+            user_columns + item_columns
+        ]
+        .pipe(compute_candidate_sampling_probabilities)
+        .sample(frac=1, random_state=VALIDATION_SEED)
+        .reset_index(drop=True)
+    )
 
     train_user_data = (
         train_data[user_columns]
@@ -210,20 +257,81 @@ def initialize_mlflow(experiment_name: str, run_name: str):
 
 def log_mlflow_params(
     config_file_name: str,
+    training_options: dict,
     extra_params: dict,
 ) -> None:
     """Logs parameters and additional information to MLFlow."""
     mlflow.log_params(
         {
             "environment": ENV_SHORT_NAME,
-            "learning_rate": LEARNING_RATE,
-            "epoch_number": N_EPOCHS,
             "git_branch": get_git_current_branch(),
+            **training_options,
             **extra_params,
         }
     )
     mlflow.log_artifact(
         f"{MODEL_DIR}/{CONFIGS_PATH}/{config_file_name}.json", artifact_path="configs"
+    )
+
+
+def build_validation_recall(
+    train_data: pd.DataFrame,
+    validation_data: pd.DataFrame,
+    train_user_data: pd.DataFrame,
+    train_item_data: pd.DataFrame,
+    user_id_column: str,
+    user_count: int,
+) -> ValidationRecall:
+    """ValidationRecall of a fixed sample of user_count validation users, on their
+    distinct validation (user, item) pairs, against all the validation items. Their
+    features come from the training data, which holds every validation user and item."""
+    validation_users = pd.Series(validation_data[user_id_column].unique())
+    users = validation_users.sample(
+        n=min(user_count, len(validation_users)), random_state=VALIDATION_SEED
+    )
+    user_rows = train_user_data[train_user_data[user_id_column].isin(users)]
+    item_rows = train_item_data[
+        train_item_data["item_id"].isin(validation_data["item_id"].unique())
+    ]
+
+    def user_pairs(data: pd.DataFrame) -> pd.DataFrame:
+        return (
+            data.loc[data[user_id_column].isin(users), [user_id_column, "item_id"]]
+            .drop_duplicates()
+            .rename(columns={user_id_column: "user_id"})
+        )
+
+    logger.info(
+        f"Validation recall on {len(user_rows)} users and {len(item_rows)} items"
+    )
+    return ValidationRecall(
+        user_inputs=convert_df_to_tensor_dict(user_rows),
+        user_ids=user_rows[user_id_column].to_numpy(),
+        item_inputs=convert_df_to_tensor_dict(item_rows),
+        item_ids=item_rows["item_id"].to_numpy(),
+        validation_pairs=user_pairs(validation_data),
+        train_pairs=user_pairs(train_data),
+        k=RECALL_K,
+    )
+
+
+def get_learning_rate(training_options: dict, steps_per_epoch: int):
+    """The initial Adam learning rate with the plateau schedule, else a cosine decay
+    to 0 over all the steps, after a linear warmup from 0."""
+    learning_rate = training_options["learning_rate"]
+    if training_options["lr_schedule"] == "plateau":
+        return learning_rate
+    total_steps = training_options["epochs"] * steps_per_epoch
+    warmup_steps = int(training_options["warmup_ratio"] * total_steps)
+    if warmup_steps == 0:
+        return tf.keras.optimizers.schedules.CosineDecay(
+            initial_learning_rate=learning_rate, decay_steps=total_steps
+        )
+    return tf.keras.optimizers.schedules.CosineDecay(
+        initial_learning_rate=0.0,
+        decay_steps=max(total_steps - warmup_steps, 1),
+        warmup_target=learning_rate,
+        warmup_steps=warmup_steps,
     )
 
 
@@ -234,13 +342,12 @@ def train_two_tower_model(
     training_steps: int,
     validation_steps: int,
     run_id: int,
+    training_options: dict,
+    validation_recall: ValidationRecall,
 ):
     """
-    Trains a two-tower model with early stopping and learning rate reduction.
-
-    This function compiles and fits a two-tower model using the provided datasets.
-    It configures the model with Adam optimizer and sets up callbacks for
-    learning rate reduction, early stopping, and MLFlow logging.
+    Trains a two-tower model with early stopping and, with the plateau schedule,
+    learning rate reduction.
 
     Args:
         train_dataset (tf.data.Dataset): TensorFlow dataset for training.
@@ -249,47 +356,63 @@ def train_two_tower_model(
         training_steps (int): Number of steps per epoch during training.
         validation_steps (int): Number of steps for validation.
         run_id (str): Unique identifier for the training run, used for logging.
+        training_options (dict): See get_training_options.
+        validation_recall (ValidationRecall): Callback adding val_recall_at_k to the
+            logs, first so that the other callbacks can monitor it.
 
     Returns:
-        None: The model is trained in-place.
+        tf.keras.callbacks.History: The logs of each epoch. The model is trained
+            in-place, with the weights of its best epoch.
 
     Note:
-        In this training, we shuffle the training data every EPOCH_COUNT_PER_SHUFFLE epochs. This is done
-            in order to activate the optimizer's learning rate reduction and early stopping callbacks.
+        An epoch is 1 / epoch_count_per_shuffle of the training data, so that the
+        callbacks act several times per pass on the data.
     """
 
     # No validation on metrics during training
     two_tower_model.set_task(item_dataset=None)
     two_tower_model.compile(
-        optimizer=tf.keras.optimizers.Adam(learning_rate=LEARNING_RATE)
+        optimizer=tf.keras.optimizers.Adam(
+            learning_rate=get_learning_rate(training_options, training_steps)
+        )
+    )
+
+    monitor = training_options["monitor"]
+    mode = "max" if "recall" in monitor else "min"
+    callbacks = [
+        validation_recall,
+        MLFlowLogging(export_path=f"{TRAIN_DIR}/{ENV_SHORT_NAME}/{run_id}/"),
+    ]
+    if training_options["lr_schedule"] == "plateau":
+        callbacks.append(
+            tf.keras.callbacks.ReduceLROnPlateau(
+                monitor=monitor,
+                mode=mode,
+                factor=0.5,
+                patience=training_options["lr_patience"],
+                min_delta=training_options["min_delta"],
+                verbose=1,
+            )
+        )
+    callbacks.append(
+        tf.keras.callbacks.EarlyStopping(
+            monitor=monitor,
+            mode=mode,
+            patience=training_options["early_stopping_patience"],
+            min_delta=training_options["min_delta"],
+            restore_best_weights=True,
+            verbose=1,
+        )
     )
 
     repeated_train_dataset = train_dataset.repeat()
-    two_tower_model.fit(
+    return two_tower_model.fit(
         repeated_train_dataset,
-        epochs=N_EPOCHS,
+        epochs=training_options["epochs"],
         steps_per_epoch=training_steps,
         validation_data=validation_dataset,
         validation_steps=validation_steps,
-        callbacks=[
-            tf.keras.callbacks.ReduceLROnPlateau(
-                monitor="val_loss",
-                factor=0.5,
-                patience=2,
-                min_delta=MIN_DELTA,
-                verbose=1,
-            ),
-            tf.keras.callbacks.EarlyStopping(
-                monitor="val_loss",
-                patience=10,
-                min_delta=MIN_DELTA,
-                restore_best_weights=True,
-                verbose=1,
-            ),
-            MLFlowLogging(
-                export_path=f"{TRAIN_DIR}/{ENV_SHORT_NAME}/{run_id}/",
-            ),
-        ],
+        callbacks=callbacks,
         verbose=VERBOSE,
     )
 
@@ -347,11 +470,16 @@ def train(
     tf.random.set_seed(seed)
     run_id = initialize_mlflow(experiment_name, run_name)
 
-    user_features_config, item_features_config, input_prediction_feature = (
-        load_features(config_file_name)
-    )
+    (
+        user_features_config,
+        item_features_config,
+        input_prediction_feature,
+        training_options,
+    ) = load_features(config_file_name)
 
-    user_columns = get_input_columns(user_features_config)
+    user_columns = with_id_column(
+        get_input_columns(user_features_config), input_prediction_feature
+    )
     item_columns = get_input_columns(item_features_config)
 
     train_data, validation_data, train_user_data, train_item_data = load_datasets(
@@ -367,6 +495,7 @@ def train(
     )
     log_mlflow_params(
         config_file_name=config_file_name,
+        training_options=training_options,
         extra_params={
             "embedding_size": embedding_size,
             "batch_size": batch_size,
@@ -374,7 +503,6 @@ def train(
             "user_feature_count": len(user_features_config.keys()),
             "item_count": len(train_item_data),
             "item_feature_count": len(item_features_config.keys()),
-            "epoch_count_per_shuffle": EPOCH_COUNT_PER_SHUFFLE,
         },
     )
 
@@ -391,10 +519,15 @@ def train(
         item_columns=item_columns,
         embedding_size=embedding_size,
         pretrained_vectors=pretrained_vectors,
+        temperature=training_options["temperature"],
+        remove_accidental_hits=training_options["remove_accidental_hits"],
     )
 
     logger.info("Training Model")
-    training_steps = max((len(train_data) // EPOCH_COUNT_PER_SHUFFLE) // batch_size, 1)
+    training_steps = max(
+        (len(train_data) // training_options["epoch_count_per_shuffle"]) // batch_size,
+        1,
+    )
     validation_steps = max(len(validation_data) // batch_size, 1)
     train_two_tower_model(
         train_dataset,
@@ -403,6 +536,15 @@ def train(
         training_steps=training_steps,
         validation_steps=validation_steps,
         run_id=run_id,
+        training_options=training_options,
+        validation_recall=build_validation_recall(
+            train_data,
+            validation_data,
+            train_user_data,
+            train_item_data,
+            user_id_column=input_prediction_feature,
+            user_count=training_options["recall_user_count"],
+        ),
     )
 
     logger.info("Compute embeddings and save Model")

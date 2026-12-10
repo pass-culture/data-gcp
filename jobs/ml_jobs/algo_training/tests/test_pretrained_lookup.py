@@ -166,6 +166,7 @@ def test_load_pretrained_vectors_handles_empty_table(gemma_config):
         "gemma-item-id-16",
         "gemma-no-item-id",
         "gemma-user-history-features",
+        "gemma-user-history-no-uid-p64",
     ],
 )
 def test_two_towers_model_with_pretrained_lookup(config_name, vectors, training_data):

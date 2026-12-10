@@ -44,6 +44,28 @@ Example structure of a feature configuration file (`config.json`):
 }
 ```
 
+### Training options
+
+A config can also hold an optional `"training"` block; absent keys keep the defaults of `DEFAULT_TRAINING_OPTIONS` in `train.py`:
+
+```
+"training": {
+    "learning_rate": 0.01,
+    "epochs": 5,
+    "epoch_count_per_shuffle": 5,
+    "lr_schedule": "cosine",
+    "warmup_ratio": 0.05,
+    "monitor": "val_recall_at_50"
+}
+```
+
+-   An epoch is `1 / epoch_count_per_shuffle` of the training data: with the default of 5, epochs 1-5 are the first pass on the data.
+-   `lr_schedule`: `"plateau"` (default) halves the learning rate when `monitor` has not improved for `lr_patience` epochs; `"cosine"` decays it to 0 over all the epochs, after a linear warmup over `warmup_ratio` of the steps.
+-   `monitor` (early stopping, plateau and best weights): `"val_epoch_loss"` (default), the mean validation loss, or `"val_recall_at_50"`, the recall@50 of `recall_user_count` validation users with the protocol of the final evaluation, logged at each epoch.
+-   Also: `lr_patience`, `early_stopping_patience`, `min_delta`, `temperature`, `remove_accidental_hits`.
+
+Keras' `loss` / `val_loss` are the loss of the last batch only (TFRS returns the batch loss): `epoch_loss` / `val_epoch_loss` are the means over the epoch.
+
 ## Model Architecture
 
 The two-tower model consists of two separate neural networks: a user single tower and an item single tower. Each tower processes the features associated with users and items (the ones defined in the json file), respectively, and generates embeddings for the users and the items of the same size defined by the parameter `embedding_size`* . The model then leverages these embeddings to compute the similarity between user and item embeddings to predict the likelihood of a user interacting with an item by doing a dot product between item and user embedding.

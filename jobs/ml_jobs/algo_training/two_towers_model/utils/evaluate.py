@@ -267,6 +267,62 @@ def compute_metrics(
     return metrics
 
 
+POPULARITY_SEGMENT_BOUNDS = {"head": 0.5, "mid": 0.8, "tail": 1.0}
+
+
+def get_item_popularity_segments(train_data: pd.DataFrame) -> pd.Series:
+    """Labels each training item head, mid or tail.
+
+    Items are sorted by decreasing number of training interactions. Head items
+    make up the first 50% of interactions, mid items the next 30% and tail items
+    the last 20%. An item belongs to the segment where its interactions start.
+
+    Returns:
+        pd.Series: Segment of each item, indexed by item_id.
+    """
+    counts = train_data["item_id"].value_counts()
+    start_share = (counts.cumsum() - counts) / counts.sum()
+    return pd.Series(
+        np.select(
+            [start_share < 0.5, start_share < 0.8], ["head", "mid"], default="tail"
+        ),
+        index=counts.index,
+    )
+
+
+def compute_segment_metrics(
+    test_data: pd.DataFrame,
+    df_predictions: pd.DataFrame,
+    item_segments: pd.Series,
+    k: int,
+    prefix: Optional[str] = "",
+) -> Dict[str, float]:
+    """Computes recall at top-k on the test interactions of each popularity segment.
+
+    Predictions are not filtered, so a tail recall measures how well the full
+    ranking finds the tail items users interact with.
+
+    Returns:
+        Dict[str, float]: {prefix}{segment}_recall_at_{k} for each non-empty segment.
+    """
+    test_segments = test_data["item_id"].map(item_segments)
+    metrics = {}
+    for segment in POPULARITY_SEGMENT_BOUNDS:
+        segment_test_data = test_data[test_segments == segment]
+        if segment_test_data.empty:
+            continue
+        metrics[f"{prefix}{segment}_recall_at_{k}"] = recall_at_k(
+            segment_test_data,
+            df_predictions,
+            col_user="user_id",
+            col_item="item_id",
+            col_prediction="score",
+            relevancy_method="top_k",
+            k=k,
+        )
+    return metrics
+
+
 def evaluate(
     model: tf.keras.models.Model,
     storage_path: str,
@@ -353,6 +409,7 @@ def evaluate(
         )
 
     logger.info("Computing metrics")
+    item_segments = get_item_popularity_segments(data_dict["train"])
     metrics = {}
     for predictions in list_predictions_to_evaluate:
         for k in LIST_K:
@@ -361,6 +418,15 @@ def evaluate(
                     test_data=data_dict["test"],
                     df_predictions=predictions["predictions"],
                     train_data=data_dict["train"],
+                    k=k,
+                    prefix=predictions["prefix"],
+                )
+            )
+            metrics.update(
+                compute_segment_metrics(
+                    test_data=data_dict["test"],
+                    df_predictions=predictions["predictions"],
+                    item_segments=item_segments,
                     k=k,
                     prefix=predictions["prefix"],
                 )

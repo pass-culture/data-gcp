@@ -36,7 +36,7 @@ models:
 
       - name: user_information_created_at
         description: Timestamp when the user information was modified (partitioning key with daily granularity)
-        data_type: TIMESTAMP
+        data_type: DATETIME
         data_tests:
           - not_null
 

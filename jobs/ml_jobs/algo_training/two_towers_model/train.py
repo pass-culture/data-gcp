@@ -27,7 +27,11 @@ from commons.mlflow_tools import connect_remote_mlflow, get_mlflow_experiment
 from two_towers_model.models.match_model import MatchModel
 from two_towers_model.models.two_towers_model import TwoTowersModel
 from two_towers_model.utils.callbacks import MLFlowLogging
-from two_towers_model.utils.logging import get_git_current_branch
+from two_towers_model.utils.export import export_tower, export_weights
+from two_towers_model.utils.logging import (
+    get_git_current_branch,
+    get_git_current_commit,
+)
 
 N_EPOCHS = 100
 EPOCH_COUNT_PER_SHUFFLE = 5
@@ -295,6 +299,46 @@ def save_model_and_embeddings(
     logger.info(f"Model and embeddings saved at {export_path}")
 
 
+def save_weights(
+    two_tower_model,
+    user_features_config,
+    item_features_config,
+    run_id,
+    run_metadata=None,
+):
+    """Saves every weight of both towers (the MatchModel only keeps the final vectors), and
+    model_manifest.json describing the model and the run (`run_metadata`)."""
+    weights_path = f"{TRAIN_DIR}/{ENV_SHORT_NAME}/{run_id}/weights"
+    export_weights(
+        two_tower_model,
+        user_features_config=user_features_config,
+        item_features_config=item_features_config,
+        output_dir=weights_path,
+        run_metadata=run_metadata,
+    )
+    mlflow.log_artifacts(weights_path, "weights")
+    logger.info(f"Weights, vocabularies and input layout saved at {weights_path}")
+
+
+def save_towers(
+    two_tower_model,
+    user_features_config,
+    item_features_config,
+    run_id,
+):
+    """Saves each tower as a standalone SavedModel (serving_default + intermediates), so
+    that unknown ids can be encoded and activations inspected after training."""
+    towers = {
+        "user_tower": (two_tower_model.user_model, user_features_config),
+        "item_tower": (two_tower_model.item_model, item_features_config),
+    }
+    for tower_name, (tower, features_config) in towers.items():
+        tower_path = f"{TRAIN_DIR}/{ENV_SHORT_NAME}/{run_id}/{tower_name}"
+        export_tower(tower, features_config, tower_path)
+        mlflow.log_artifacts(tower_path, tower_name)
+        logger.info(f"{tower_name} saved at {tower_path}")
+
+
 def train(
     experiment_name: str = typer.Option(..., help="MLFlow experiment name"),
     config_file_name: str = typer.Option(
@@ -311,6 +355,18 @@ def train(
         help="BigQuery table containing validation data",
     ),
     run_name: str = typer.Option(None, help="Name of the MLflow run if set"),
+    export_weights_to_mlflow: bool = typer.Option(
+        True,
+        "--export-weights/--no-export-weights",
+        help="Also log every weight of both towers, their vocabularies and the input "
+        "layout to MLflow (weights/, ~340 MB for the prod model)",
+    ),
+    export_towers_to_mlflow: bool = typer.Option(
+        True,
+        "--export-towers/--no-export-towers",
+        help="Also log each tower as a standalone SavedModel to MLflow (user_tower/, "
+        "item_tower/), with an `intermediates` signature exposing every layer's output",
+    ),
 ):
     setup_gpu_environment()
     tf.random.set_seed(seed)
@@ -379,6 +435,36 @@ def train(
         embedding_size,
         run_id,
     )
+    if export_weights_to_mlflow:
+        logger.info("Save weights")
+        save_weights(
+            two_tower_model,
+            user_features_config,
+            item_features_config,
+            run_id,
+            run_metadata={
+                "training": {
+                    "batch_size": batch_size,
+                    "embedding_size": embedding_size,
+                    "optimizer": "adam",
+                    "learning_rate": LEARNING_RATE,
+                    "epochs": N_EPOCHS,
+                    "epoch_count_per_shuffle": EPOCH_COUNT_PER_SHUFFLE,
+                },
+                "provenance": {
+                    "run_id": run_id,
+                    "env": ENV_SHORT_NAME,
+                    "experiment_name": experiment_name,
+                    "config_file": config_file_name,
+                    "git_branch": get_git_current_branch(),
+                    "git_commit": get_git_current_commit(),
+                    "training_data_uri": f"{STORAGE_PATH}/{training_table_name}",
+                },
+            },
+        )
+    if export_towers_to_mlflow:
+        logger.info("Save towers")
+        save_towers(two_tower_model, user_features_config, item_features_config, run_id)
 
 
 if __name__ == "__main__":

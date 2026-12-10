@@ -516,7 +516,7 @@ models:
           - not_null
       - name: scholar_year
         data_type: STRING
-        description: "School year shown (observatory_scholar_year): the closed year in January, the current one in July."
+        description: "School year shown (export_scholar_year): the closed year in January, the current one in July."
         data_tests:
           - not_null
       - name: scholar_year_last_month

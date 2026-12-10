@@ -6,6 +6,7 @@ import re
 import shlex
 import time
 import typing as t
+import weakref
 from base64 import b64encode
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -31,6 +32,26 @@ from common.hooks.image import CPUImage
 from common.hooks.network import BASE_NETWORK_LIST, VPCNetwork
 from googleapiclient.errors import HttpError
 from paramiko import SSHException
+
+# At most this many SSH commands from deferrable job monitors run at the same time in the
+# triggerer: through IAP, each one starts a gcloud tunnel process, and all monitored jobs
+# check at once when the triggerer restarts (it was OOMKilled with 4). The others wait
+# their turn; polls are minutes apart, so the delay does not matter.
+_SSH_CHECK_SEMAPHORES: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore]" = weakref.WeakKeyDictionary()
+
+
+def ssh_check_semaphore() -> asyncio.Semaphore:
+    """Semaphore shared by every trigger of the running event loop (one per loop),
+    sized by TRIGGERER_MAX_CONCURRENT_SSH (default 2)."""
+    loop = asyncio.get_running_loop()
+    semaphore = _SSH_CHECK_SEMAPHORES.get(loop)
+    if semaphore is None:
+        semaphore = asyncio.Semaphore(
+            int(os.environ.get("TRIGGERER_MAX_CONCURRENT_SSH", "2"))
+        )
+        _SSH_CHECK_SEMAPHORES[loop] = semaphore
+    return semaphore
+
 
 DEFAULT_LABELS = {
     "env": ENV_SHORT_NAME,
@@ -367,9 +388,10 @@ class DeferrableSSHGCEJobManager(SSHGCEJobManager):
             )
 
         loop = asyncio.get_event_loop()
-        agg_output = await loop.run_in_executor(
-            self._ssh_executor, super().run_ssh_client_command, command, retry
-        )
+        async with ssh_check_semaphore():
+            agg_output = await loop.run_in_executor(
+                self._ssh_executor, super().run_ssh_client_command, command, retry
+            )
         return self._parse_check_command_output(agg_output)
 
     async def run_ssh_cleanup_command(self, retry=1) -> str:
@@ -398,9 +420,10 @@ class DeferrableSSHGCEJobManager(SSHGCEJobManager):
             )
 
         loop = asyncio.get_event_loop()
-        return await loop.run_in_executor(
-            self._ssh_executor, super().run_ssh_client_command, command, retry
-        )
+        async with ssh_check_semaphore():
+            return await loop.run_in_executor(
+                self._ssh_executor, super().run_ssh_client_command, command, retry
+            )
 
     def __del__(self):
         """Cleanup thread pool on instance destruction to prevent memory leak."""
@@ -953,7 +976,9 @@ def on_failure_callback_stop_vm(context: Context):
 
         failing_task.log.info(f"Stopping VM {instance_name} due to task failure.")
 
-        with GCEHook() as hook:
+        # the zone the failing task's VM is in (default GCE_ZONE)
+        gce_zone = getattr(failing_task, "gce_zone", None) or GCE_ZONE
+        with GCEHook(gce_zone=gce_zone) as hook:
             instance_details = hook.get_instance(instance_name)
             if instance_details:
                 labels = instance_details.get("labels", {})

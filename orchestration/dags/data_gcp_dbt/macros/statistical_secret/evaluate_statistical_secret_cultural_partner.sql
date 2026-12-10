@@ -12,7 +12,7 @@
         calendar_months as (
             select distinct date_trunc({{ date_column }}, month) as partition_month
             from {{ booking_ref }}
-            where {{ date_column }} >= '2022-01-01'
+            where {{ date_column }} >= '{{ var("EXPORT_START_DATE") }}'
         ),
 
         base_venue_revenue as (

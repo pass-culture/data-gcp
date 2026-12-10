@@ -1,39 +1,31 @@
 {% set last_month = export_last_month() %}
 
 with
-    pages as (
-        select
-            territory_code,
-            count(*) as total_departments,
-            any_value(department_code) as department_code
-        from {{ ref("exp_observatory__territory_department") }}
-        group by territory_code
-    ),
-
     levels as (
-        select
-            territory_code,
+        select distinct
+            td.territory_code,
             case
-                when territory_code = "FR"
+                when td.territory_code = "FR"
                 then "NAT"
-                when territory_code = "COM"
+                when td.territory_code = "COM"
                 then "GROUP"
-                when territory_code like "R%" and total_departments > 1
+                when td.territory_code like "R%" and rd.territory_group = "METRO"
                 then "REG"
                 else "DEP"
             end as venue_level,
             case
-                when territory_code = "FR"
+                when td.territory_code = "FR"
                 then "NAT"
-                when territory_code = "COM"
+                when td.territory_code = "COM"
                 then "COM"
-                when territory_code like "R%" and total_departments > 1
-                then cast(cast(substr(territory_code, 2) as int64) as string)
-                when territory_code like "R%"
-                then department_code
-                else substr(territory_code, 2)
+                when td.territory_code like "R%" and rd.territory_group = "METRO"
+                then rd.region_code
+                else td.department_code
             end as venue_code
-        from pages
+        from {{ ref("exp_observatory__territory_department") }} as td
+        inner join
+            {{ ref("int_seed__region_department") }} as rd
+            on td.department_code = rd.department_code
     ),
 
     individual as (
@@ -44,7 +36,9 @@ with
             sum(total_bookings) as total_bookings,
             sum(total_revenue_amount) as total_revenue_amount
         from {{ ref("exp_base__cultural_partner_booking_individual") }}
-        where partition_month between "2022-01-01" and date("{{ last_month }}")
+        where
+            partition_month
+            between date("{{ var('EXPORT_START_DATE') }}") and date("{{ last_month }}")
         group by territory_level, territory_code
     ),
 
@@ -56,7 +50,9 @@ with
             sum(total_collective_bookings) as total_collective_bookings,
             sum(total_collective_amount_spent) as total_collective_amount_spent
         from {{ ref("exp_base__cultural_partner_booking_collective") }}
-        where partition_month between "2022-01-01" and date("{{ last_month }}")
+        where
+            partition_month
+            between date("{{ var('EXPORT_START_DATE') }}") and date("{{ last_month }}")
         group by territory_level, territory_code
     )
 

@@ -17,7 +17,8 @@ with
             {{ ref("exp_base__label_offer_category") }} as l
             on b.offer_category_id = l.offer_category_id
         where
-            b.partition_month between "2022-01-01" and date("{{ last_month }}")
+            b.partition_month
+            between date("{{ var('EXPORT_START_DATE') }}") and date("{{ last_month }}")
             and b.total_used_bookings is not null
         group by td.territory_code, b.offer_category_id
     ),

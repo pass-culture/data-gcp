@@ -1,8 +1,8 @@
-{% set year = observatory_scholar_year() %}
+{% set year = export_scholar_year() %}
 
 select
     td.territory_code,
-    date("{{ observatory_last_month() }}") as last_month,
+    date("{{ export_last_month() }}") as last_month,
     a.scholar_year as series_code,
     a.partition_month,
     round(

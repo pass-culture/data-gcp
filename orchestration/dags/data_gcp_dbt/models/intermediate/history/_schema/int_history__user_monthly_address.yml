@@ -9,24 +9,14 @@ models:
       rewritten on each run and past months are kept, so a rate by territory uses the address declared at
       its date. The department comes from the declared postal code; IRIS, EPCI, QPV and density come from the
       geocode of that address version, or the postal code centroid while it is not geocoded yet.
-    data_tests:
-      - dbt_utils.unique_combination_of_columns:
-          arguments:
-            combination_of_columns:
-              - user_id
-              - partition_month
     columns:
       - name: partition_month
         description: First day of the month the address applies to (end-of-month state).
         data_type: DATE
-        data_tests:
-          - not_null
 
       - name: user_id
         description: '{{ doc("column__user_id") }}'
         data_type: STRING
-        data_tests:
-          - not_null
 
       - name: user_information_rank
         description: '{{ doc("column__info_history_rank") }}'

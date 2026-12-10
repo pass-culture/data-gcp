@@ -35,7 +35,18 @@ with
 
     -- last address declared in each month
     monthly_change as (
-        select *
+        select
+            user_id,
+            user_information_rank,
+            user_information_created_at,
+            user_postal_code,
+            user_city,
+            user_iris_internal_id,
+            user_epci_code,
+            user_qpv_code,
+            user_density_label,
+            user_density_macro_level,
+            change_month
         from address_change
         qualify
             row_number() over (
@@ -47,7 +58,17 @@ with
     -- each address holds from its month until the month before the next change
     address_period as (
         select
-            *,
+            user_id,
+            user_information_rank,
+            user_information_created_at,
+            user_postal_code,
+            user_city,
+            user_iris_internal_id,
+            user_epci_code,
+            user_qpv_code,
+            user_density_label,
+            user_density_macro_level,
+            change_month,
             lead(change_month) over (
                 partition by user_id order by change_month
             ) as next_change_month

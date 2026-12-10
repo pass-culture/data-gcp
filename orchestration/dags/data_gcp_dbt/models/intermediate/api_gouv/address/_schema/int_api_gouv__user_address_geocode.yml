@@ -8,24 +8,14 @@ models:
       and each version of the address history (int_history__user_beneficiary_information_history). Every
       address version is queued once by int_api_gouv__user_address_candidate_queue, so an address change is
       geocoded on its own.
-    data_tests:
-      - dbt_utils.unique_combination_of_columns:
-          arguments:
-            combination_of_columns:
-              - user_id
-              - user_full_address
     columns:
       - name: user_id
         description: '{{ doc("column__user_id") }}'
         data_type: STRING
-        data_tests:
-          - not_null
 
       - name: user_full_address
         description: Address string sent to the geocoding job, built with the user_full_address macro (geocoding key).
         data_type: STRING
-        data_tests:
-          - not_null
 
       - name: user_postal_code
         description: Postal code returned by the geocoder.

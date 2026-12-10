@@ -257,16 +257,6 @@ with
             on ubih.user_postal_code = pc.postal_code
     ),
 
-    -- CTE: Add precise coordinates from the geocode of this address version
-    ubih_coordinates_via_geocoded_address as (
-        select ubih.*, geocode.user_latitude, geocode.user_longitude
-        from user_beneficiary_information_history as ubih
-        left join
-            {{ ref("int_api_gouv__user_address_geocode") }} as geocode
-            on ubih.user_id = geocode.user_id
-            and ubih.user_full_address = geocode.user_full_address
-    ),
-
     -- CTE: Get user birth date for age calculation
     user_birth_dates as (
         select user_id, user_birth_date
@@ -295,14 +285,15 @@ select
     ubih_pc.has_modified_address as user_has_modified_address,
     ubih_pc.has_modified_city as user_has_modified_city,
     ubih_pc.has_modified_postal_code as user_has_modified_postal_code,
-    coalesce(ubih_ga.user_longitude, ubih_pc.user_longitude) as user_longitude,
-    coalesce(ubih_ga.user_latitude, ubih_pc.user_latitude) as user_latitude,
+    coalesce(geocode.user_longitude, ubih_pc.user_longitude) as user_longitude,
+    coalesce(geocode.user_latitude, ubih_pc.user_latitude) as user_latitude,
     -- User age at information creation (using exact age calculation)
     {{ calculate_exact_age("date(ubih_pc.creation_timestamp)", "ubd.user_birth_date") }}
     as user_age_at_information_creation
 from ubih_coordinates_via_postal_code as ubih_pc
+-- precise coordinates from the geocode of this address version
 left join
-    ubih_coordinates_via_geocoded_address as ubih_ga
-    on ubih_pc.user_id = ubih_ga.user_id
-    and ubih_pc.info_history_rank = ubih_ga.info_history_rank
+    {{ ref("int_api_gouv__user_address_geocode") }} as geocode
+    on ubih_pc.user_id = geocode.user_id
+    and ubih_pc.user_full_address = geocode.user_full_address
 left join user_birth_dates as ubd on ubih_pc.user_id = ubd.user_id

@@ -8,6 +8,7 @@ from airflow.exceptions import AirflowException
 from airflow.models import BaseOperator
 from airflow.providers.google.cloud.hooks.compute_ssh import ComputeEngineSSHHook
 from common.config import (
+    DEFERRABLE_MONITOR,
     ENV_SHORT_NAME,
     ENVIRONMENT_NAME,
     GCE_BASE_PREFIX,
@@ -18,11 +19,18 @@ from common.config import (
     SSH_USER,
     USE_INTERNAL_IP,
     UV_VERSION,
+    VM_JOBS_BASE_URI,
 )
-from common.hooks.gce import DeferrableSSHGCEJobManager, GCEHook, SSHGCEJobManager
+from common.hooks.gce import (
+    DeferrableSSHGCEJobManager,
+    GCEHook,
+    SSHGCEJobManager,
+    vm_job_status_uri,
+)
 from common.hooks.image import MACHINE_TYPE
 from common.hooks.network import BASE_NETWORK_LIST, GKE_NETWORK_LIST
 from common.triggers.gce import (
+    DeferrableGCSJobMonitorTrigger,
     DeferrableSSHJobMonitorTrigger,
     GCEInstanceRunningTrigger,
 )
@@ -290,15 +298,25 @@ class BaseSSHGCEOperator(BaseOperator):
         gce_zone=GCE_ZONE,
         deferrable: bool = False,
         poll_interval: int = 300,
+        deferrable_monitor: t.Optional[str] = None,
         *args,
         **kwargs,
     ):
+        """deferrable_monitor (deferrable mode only): how the triggerer follows the job.
+        "ssh": reads its status over SSH (IAP tunnel) at each poll; "gcs": the VM
+        publishes its status to VM_JOBS_BASE_URI and the triggerer reads it from GCS
+        (no SSH from the triggerer). Default: DEFERRABLE_MONITOR ("ssh")."""
         self.instance_name = f"{GCE_BASE_PREFIX}-{instance_name}"
         self.command = command
         self.environment = environment
         self.gce_zone = gce_zone
         self.deferrable = deferrable
         self.poll_interval = poll_interval
+        self.deferrable_monitor = deferrable_monitor or DEFERRABLE_MONITOR
+        if self.deferrable_monitor not in ("ssh", "gcs"):
+            raise ValueError(
+                f"deferrable_monitor must be 'ssh' or 'gcs', got {self.deferrable_monitor!r}"
+            )
         super(BaseSSHGCEOperator, self).__init__(*args, **kwargs)
 
     def execute(self, context):
@@ -398,14 +416,29 @@ class BaseSSHGCEOperator(BaseOperator):
         self.log.info(f"Running command: {self.command}")
         return job_manager.run_ssh_client_command(self.command)
 
+    def _status_uri(self, run_id: str) -> t.Optional[str]:
+        """gs:// folder where the VM publishes the job state ("gcs" monitor), else None."""
+        if self.deferrable_monitor != "gcs":
+            return None
+        if not VM_JOBS_BASE_URI:
+            raise AirflowException(
+                "deferrable_monitor='gcs' needs VM_JOBS_BASE_URI (Airflow remote logs "
+                "bucket or VM_JOBS_BASE_URI env var)"
+            )
+        return vm_job_status_uri(
+            VM_JOBS_BASE_URI, self.dag_id, f"{self.task_id}_{run_id}"
+        )
+
     def run_deferrable(self, context, ssh_hook: ComputeEngineSSHHook):
         run_id = str(context.get("run_id", datetime.now().strftime("%Y%m%d%H%M%S")))
+        status_uri = self._status_uri(run_id)
         job_manager = DeferrableSSHGCEJobManager(
             task_id=self.task_id,
             run_id=run_id,
             task_instance=context["task_instance"],
             hook=ssh_hook,
             environment=self.environment,
+            status_uri=status_uri,
         )
         self.log.info(f"Running command: {self.command}")
         result = job_manager.run_ssh_client_command(self.command)
@@ -416,16 +449,25 @@ class BaseSSHGCEOperator(BaseOperator):
 
         # Defer to trigger for monitoring
         self.log.info(f"Job {job_id} submitted, deferring to trigger for monitoring")
-        self.defer(
-            trigger=DeferrableSSHJobMonitorTrigger(
+        if status_uri:
+            self.log.info(f"Job state published to {status_uri}")
+            trigger = DeferrableGCSJobMonitorTrigger(
+                task_id=self.task_id,
+                instance_name=self.instance_name,
+                zone=self.gce_zone,
+                run_id=run_id,
+                status_uri=status_uri,
+                poll_interval=self.poll_interval,
+            )
+        else:
+            trigger = DeferrableSSHJobMonitorTrigger(
                 task_id=self.task_id,
                 instance_name=self.instance_name,
                 zone=self.gce_zone,
                 run_id=run_id,
                 poll_interval=self.poll_interval,
-            ),
-            method_name="execute_complete",
-        )
+            )
+        self.defer(trigger=trigger, method_name="execute_complete")
 
     def execute_complete(
         self, context: t.Dict[str, t.Any], event: t.Optional[t.Dict[str, t.Any]] = None

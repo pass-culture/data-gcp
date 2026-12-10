@@ -2,12 +2,7 @@ version: 2
 
 models:
   - name: exp_observatory__territory_department
-    description: |
-      Departments summed into each page of the observatory site: FR (every
-      department), R<region> (its departments; an overseas region is its own
-      department), D<department> (metropolitan departments) and COM (the
-      overseas collectivities). Page names and slugs live in the export job
-      (static/territories.json).
+    description: "{{ doc('description__exp_observatory__territory_department') }}"
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -17,11 +12,11 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code: FR, R84, R01, D69, D2A, COM."
+        description: "{{ doc('column__observatory__territory_code') }}"
         data_tests:
           - not_null
       - name: department_code
         data_type: STRING
-        description: "Department code of export_base (01, 2A, 971)."
+        description: "{{ doc('column__department_code') }}"
         data_tests:
           - not_null

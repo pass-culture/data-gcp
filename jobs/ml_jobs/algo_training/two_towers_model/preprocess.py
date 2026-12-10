@@ -54,10 +54,40 @@ def needed_columns(feature_layers: list, available: list) -> list:
     return [col for col in available if col in wanted]
 
 
+def as_category(column: pd.Series) -> pd.Series:
+    """A string / categorical feature as strings, nulls to "none". A numeric column
+    declared as a category (e.g. a deposit amount) becomes its integer values as text,
+    "150" rather than "150.0" (pandas reads an int column with nulls as floats), value
+    by value. This includes BigQuery NUMERIC columns, which pandas reads as Decimal
+    objects.
+
+    >>> as_category(pd.Series([150.0, None, 20.0])).tolist()
+    ['150', 'none', '20']
+    >>> from decimal import Decimal
+    >>> as_category(pd.Series([Decimal("150"), None, Decimal("20.50")])).tolist()
+    ['150', 'none', '20.5']
+    >>> as_category(pd.Series(["a", None])).tolist()
+    ['a', 'none']
+    """
+    values = column.dropna()
+    if column.dtype == object and len(values) and not isinstance(values.iloc[0], str):
+        column = pd.to_numeric(column)  # Decimal (BigQuery NUMERIC) -> float
+    if pd.api.types.is_numeric_dtype(column) and not pd.api.types.is_bool_dtype(column):
+        # value by value, so a value gets the same text in every file (preprocessed
+        # one by one): whole numbers without ".0", others as they are
+        numbers = column.astype("float64")
+        whole = numbers == numbers.round()
+        text = numbers.astype(str)
+        text[whole] = numbers[whole].astype("int64").astype(str)
+        return text.where(numbers.notna(), "none")
+    return column.fillna("none")
+
+
 def clean_features(raw_data: pd.DataFrame, feature_layers: list) -> pd.DataFrame:
     """Keeps and cleans the features of the given towers' configs.
 
-    Integers: nulls to 0, cast to int; strings and texts: nulls to "none"; vectors:
+    Integers: nulls to 0, cast to int; strings and texts: nulls to "none", numeric
+    columns declared as strings turned into text categories (as_category); vectors:
     missing ones to zeros. Also keeps user_id (evaluation) when there are user
     features, and event_date when present (features at the date of each event).
 
@@ -103,7 +133,9 @@ def clean_features(raw_data: pd.DataFrame, feature_layers: list) -> pd.DataFrame
     date_columns = ["event_date"] if "event_date" in raw_data.columns else []
     return (
         raw_data[integer_features + string_features + list(vector_sizes) + date_columns]
-        .fillna({col: "none" for col in string_features})
+        .assign(
+            **{col: lambda df, col=col: as_category(df[col]) for col in string_features}
+        )
         .fillna({col: 0 for col in integer_features})
         .astype({col: "int" for col in integer_features})
         .assign(

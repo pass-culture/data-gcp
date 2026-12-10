@@ -87,7 +87,8 @@ def load_training_options(config_file_name: str) -> dict:
     batch's loss as Keras logs it, the default; or "val_epoch_loss", its mean over
     the validation batches), "user_weight_power" (weight of each training click by its
     user's activity, n_u ** -power normalised to mean 1, default 0 = unweighted; see
-    user_sample_weights).
+    user_sample_weights), "share_last_dense" (both towers end with the same Dense
+    layer, default False; see TwoTowersModel).
     Absent keys keep the defaults (False, False, 1.0, LEARNING_RATE, N_EPOCHS)."""
     with open(
         f"{MODEL_DIR}/{CONFIGS_PATH}/{config_file_name}.json",
@@ -110,6 +111,7 @@ def load_training_options(config_file_name: str) -> dict:
         "min_delta": float(options.get("min_delta", MIN_DELTA)),
         "monitor": str(options.get("monitor", "val_loss")),
         "user_weight_power": float(options.get("user_weight_power", 0.0)),
+        "share_last_dense": bool(options.get("share_last_dense", False)),
     }
 
 
@@ -731,6 +733,7 @@ def train(
         loss_lambda=training_options["loss_lambda"],
         vector_tables=vector_tables,
         user_weight_power=training_options["user_weight_power"],
+        share_last_dense=training_options["share_last_dense"],
     )
 
     logger.info("Training Model")

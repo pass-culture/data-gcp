@@ -77,8 +77,13 @@ class TwoTowersModel(tfrs.models.Model):
         loss_lambda: float = 0.5,
         vector_tables: dict = None,
         user_weight_power: float = 0.0,
+        share_last_dense: bool = False,
     ):
-        """vector_tables: for each "vector_lookup" feature, (ids, vectors) of its table
+        """share_last_dense: both towers end with the same Dense(embedding_size) layer
+        (one kernel and bias, trained by both towers), so user and item embeddings are
+        projected into the output space by the same map; each tower keeps its own
+        Dense(2 * embedding_size, relu) before it.
+        vector_tables: for each "vector_lookup" feature, (ids, vectors) of its table
         (see VectorLookupLayer), e.g. the item metadata embeddings by item_id.
         user_weight_power: recorded for the manifest; the weights themselves come with
         the data, as a "sample_weight" column (train.user_sample_weights), used by both
@@ -104,6 +109,7 @@ class TwoTowersModel(tfrs.models.Model):
         self._item_logq_beta = float(item_logq_beta)
         self._loss_lambda = float(loss_lambda)
         self._user_weight_power = float(user_weight_power)
+        self._share_last_dense = bool(share_last_dense)
         self._user_feature_names = user_columns
         self._item_feature_names = item_columns
         self._item_idx = self._item_feature_names.index("item_id")
@@ -116,6 +122,13 @@ class TwoTowersModel(tfrs.models.Model):
         self._loss_tracker = tf.keras.metrics.Mean(name="epoch_loss")
 
         vector_tables = vector_tables or {}
+        # One layer object passed to both towers: Keras tracks it once (one kernel, one
+        # bias in model.variables) and both towers' gradients update it.
+        shared_dense = (
+            tf.keras.layers.Dense(embedding_size, name="shared_dense_2")
+            if self._share_last_dense
+            else None
+        )
 
         # Define user and item models
         self.user_model = SingleTowerModel(
@@ -136,6 +149,7 @@ class TwoTowersModel(tfrs.models.Model):
             },
             input_columns=block_input_columns(user_features_config),
             embedding_size=embedding_size,
+            output_dense=shared_dense,
             name="user_tower",
         )
 
@@ -162,6 +176,7 @@ class TwoTowersModel(tfrs.models.Model):
             },
             input_columns=block_input_columns(item_features_config),
             embedding_size=embedding_size,
+            output_dense=shared_dense,
             name="item_tower",
         )
 
@@ -319,8 +334,11 @@ class SingleTowerModel(tf.keras.models.Model):
         embedding_size: int,
         name: str = None,
         input_columns: dict = None,
+        output_dense: tf.keras.layers.Dense = None,
     ):
-        """input_columns: data column read by each block (default: its name)."""
+        """input_columns: data column read by each block (default: its name).
+        output_dense: last Dense layer, given when it is shared with the other tower
+        (TwoTowersModel share_last_dense); default: the tower's own."""
         super().__init__(name=name)
 
         self.data = data
@@ -346,7 +364,9 @@ class SingleTowerModel(tf.keras.models.Model):
         self._dense1 = tf.keras.layers.Dense(
             embedding_size * 2, activation="relu", name=layer_name("dense_1")
         )
-        self._dense2 = tf.keras.layers.Dense(embedding_size, name=layer_name("dense_2"))
+        self._dense2 = output_dense or tf.keras.layers.Dense(
+            embedding_size, name=layer_name("dense_2")
+        )
 
         self._norm = tf.keras.layers.UnitNormalization(axis=-1, name="l2_normalize")
 

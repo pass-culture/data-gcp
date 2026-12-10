@@ -296,11 +296,15 @@ def _block_manifest(
     return out
 
 
-def _dense_manifest(layer: tf.keras.layers.Dense, keys: Dict) -> Dict:
+def _dense_manifest(
+    layer: tf.keras.layers.Dense, keys: Dict, shared: bool = False
+) -> Dict:
+    """shared: the same layer (same weights keys) ends both towers."""
     config = layer.get_config()
     return {
         "name": layer.name,
         "kind": "dense",
+        "shared": shared,
         "units": int(config["units"]),
         "activation": config.get("activation", "linear"),
         "weights": {
@@ -323,6 +327,7 @@ def _task_manifest(two_tower_model) -> Dict:
         "bidirectional": bool(getattr(two_tower_model, "_bidirectional_loss", False)),
         "item_logq_beta": getattr(two_tower_model, "_item_logq_beta", 1.0),
         "user_weight_power": getattr(two_tower_model, "_user_weight_power", 0.0),
+        "share_last_dense": getattr(two_tower_model, "_share_last_dense", False),
         "loss_lambda": getattr(two_tower_model, "_loss_lambda", None)
         if getattr(two_tower_model, "_bidirectional_loss", False)
         else None,
@@ -370,7 +375,12 @@ def build_manifest(
             ],
             "layers": [
                 _dense_manifest(tower._dense1, keys),
-                _dense_manifest(tower._dense2, keys),
+                _dense_manifest(
+                    tower._dense2,
+                    keys,
+                    shared=two_tower_model.user_model._dense2
+                    is two_tower_model.item_model._dense2,
+                ),
             ],
             "output": "l2",
         }

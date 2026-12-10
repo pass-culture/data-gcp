@@ -306,6 +306,20 @@ sources:
             data_type: STRING
           - name: choices
             data_type: STRING
+      - name: qpi_gtl_mapping
+        external:
+          location: "gs://de-bigquery-data-archive-{{var('ENV_SHORT_NAME')}}/archive/2026/11/raw_{{var('ENV_SHORT_NAME')}}/qpi_gtl_mapping_v1.csv"
+          options:
+            format: CSV
+            field_delimiter: ","
+            skip_leading_rows: 1
+        columns:
+          - name: ux_name
+            data_type: STRING
+          - name: backend_name
+            data_type: STRING
+          - name: gtl_label
+            data_type: STRING
 
   - name: ml_preproc
     schema: ml_preproc_{{ var('ENV_SHORT_NAME') }}

@@ -1,0 +1,20 @@
+version: 2
+
+models:
+  - name: exp_base__label_collective_offer_format
+    description: |
+      Public French label of each collective offer format (collective_offer_format), shared by the observatory
+      site, data.gouv.fr and VIDOC exports.
+    columns:
+      - name: collective_offer_format
+        data_type: STRING
+        description: "Internal code."
+        data_tests:
+          - unique
+          - not_null
+      - name: collective_offer_format_label
+        data_type: STRING
+        description: "Label shown to the public."
+        data_tests:
+          - unique
+          - not_null

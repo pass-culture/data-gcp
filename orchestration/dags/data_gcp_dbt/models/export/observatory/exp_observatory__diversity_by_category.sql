@@ -63,12 +63,15 @@ with
     )
 
 select
-    territory_code,
+    ranked.territory_code,
     date("{{ last_month }}") as last_month,
-    item_rank,
-    offer_category_id as item_code,
-    {{ observatory_category_label("offer_category_id") }} as item_label,
-    total_category_booked_beneficiaries as item_value,
-    item_share
+    ranked.item_rank,
+    ranked.offer_category_id as item_code,
+    coalesce(l.offer_category_label, ranked.offer_category_id) as item_label,
+    ranked.total_category_booked_beneficiaries as item_value,
+    ranked.item_share
 from ranked
-where item_rank <= 6
+left join
+    {{ ref("exp_base__label_offer_category") }} as l
+    on ranked.offer_category_id = l.offer_category_id
+where ranked.item_rank <= 6

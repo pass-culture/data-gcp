@@ -5,12 +5,17 @@ with
         select
             td.territory_code,
             b.offer_category_id as breakdown_code,
-            {{ observatory_category_label("b.offer_category_id") }} as breakdown_label,
+            coalesce(
+                any_value(l.offer_category_label), b.offer_category_id
+            ) as breakdown_label,
             sum(b.total_used_bookings) as breakdown_value
         from {{ ref("exp_base__beneficiary_booking") }} as b
         inner join
             {{ ref("exp_observatory__territory_department") }} as td
             on b.department_code = td.department_code
+        left join
+            {{ ref("exp_base__label_offer_category") }} as l
+            on b.offer_category_id = l.offer_category_id
         where
             b.partition_month between "2022-01-01" and date("{{ last_month }}")
             and b.total_used_bookings is not null

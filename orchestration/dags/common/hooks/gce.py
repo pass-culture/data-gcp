@@ -3,6 +3,7 @@ import datetime
 import json
 import os
 import re
+import shlex
 import time
 import typing as t
 from base64 import b64encode
@@ -162,6 +163,20 @@ class SSHGCEJobManager:
         return str(result)
 
 
+def vm_job_status_uri(base_uri: str, dag_id: str, job_id: str) -> str:
+    """gs:// folder of a VM job's published state: <base_uri>/<dag_id>/<job_id>, with
+    characters outside [A-Za-z0-9._=-] (e.g. ':' and '+' of run ids) replaced by '_'.
+
+    >>> vm_job_status_uri("gs://logs/vm_jobs/", "my_dag", "train_manual__2026-12-10T08:55:06+00:00")
+    'gs://logs/vm_jobs/my_dag/train_manual__2026-12-10T08_55_06_00_00'
+    """
+
+    def safe(part: str) -> str:
+        return re.sub(r"[^A-Za-z0-9._=-]", "_", part)
+
+    return f"{base_uri.rstrip('/')}/{safe(dag_id)}/{safe(job_id)}"
+
+
 class DeferrableSSHGCEJobManager(SSHGCEJobManager):
     """Handles remote job management operations"""
 
@@ -174,10 +189,17 @@ class DeferrableSSHGCEJobManager(SSHGCEJobManager):
         run_id: str,
         do_xcom_push: bool = True,
         *args,
+        status_uri: t.Optional[str] = None,
+        heartbeat_interval: int = 60,
         **kwargs,
     ):
+        """status_uri: gs:// folder where the VM publishes the job state (status,
+        heartbeat, output_tail, output.log) for DeferrableGCSJobMonitorTrigger; None
+        keeps the SSH-only behaviour (state read over SSH by the triggerer)."""
         self.run_id = run_id
         self.job_id = f"{task_id}_{str(run_id)}"
+        self.status_uri = status_uri
+        self.heartbeat_interval = heartbeat_interval
         self._ssh_executor = None  # Instance-level executor, not class-level
         super().__init__(
             task_id, task_instance, hook, environment, do_xcom_push, *args, **kwargs
@@ -214,6 +236,8 @@ class DeferrableSSHGCEJobManager(SSHGCEJobManager):
         """
 
     def _deferrable_command(self, command: str) -> str:
+        if self.status_uri:
+            return self._gcs_deferrable_command(command)
         return f"""
             {self._setup_script}
 
@@ -229,6 +253,62 @@ class DeferrableSSHGCEJobManager(SSHGCEJobManager):
 
             # Store the background job's PID
             echo $! > {self._job_dir}/pid
+
+            # Return the job ID for monitoring
+            echo "{self.job_id}"
+            exit 0
+        """
+
+    def _gcs_deferrable_command(self, command: str) -> str:
+        """Same job as _deferrable_command (local status / pid / output files, run in the
+        background, status set by traps), plus the job state published to
+        ``status_uri`` so the triggerer reads it from GCS instead of over SSH:
+        ``status`` (running, then completed / failed / interrupted), ``heartbeat``
+        (UTC time, every heartbeat_interval seconds while the job runs),
+        ``output_tail`` (last 1000 lines, with each heartbeat and before the final
+        status) and ``output.log`` (full output, at the end). GCS uploads never fail
+        the job. The tail is uploaded before the final status, so a reader that sees
+        the final status also gets the final tail."""
+        return f"""
+            JOB_DIR={self._job_dir}
+            STATUS_URI={shlex.quote(self.status_uri)}
+            mkdir -p {self._job_base_dir}
+            mkdir -p "$JOB_DIR"
+
+            # stdin -> $STATUS_URI/<object>; an upload error never fails the job
+            gs_put() {{ gsutil -q cp - "$STATUS_URI/$1" >/dev/null 2>&1 || true; }}
+            set_status() {{
+                tail -n 1000 "$JOB_DIR/output" 2>/dev/null | gs_put output_tail
+                echo "$1" > "$JOB_DIR/status"
+                echo "$1" | gs_put status
+            }}
+
+            : > "$JOB_DIR/output"
+            echo "running" > "$JOB_DIR/status"
+            sync
+            echo "running" | gs_put status
+
+            (
+                trap 'set_status failed; exit 1' ERR
+                trap 'set_status interrupted; exit 1' INT TERM
+
+                # Execute the command and capture output
+                {command} > "$JOB_DIR/output" 2>&1
+
+                gsutil -q cp "$JOB_DIR/output" "$STATUS_URI/output.log" >/dev/null 2>&1 || true
+                set_status completed
+            ) </dev/null >/dev/null 2>&1 &
+            JOB_PID=$!
+            echo $JOB_PID > "$JOB_DIR/pid"
+
+            # Heartbeat and log tail while the job runs
+            (
+                while kill -0 $JOB_PID 2>/dev/null; do
+                    date -u +%Y-%m-%dT%H:%M:%SZ | gs_put heartbeat
+                    tail -n 1000 "$JOB_DIR/output" 2>/dev/null | gs_put output_tail
+                    sleep {int(self.heartbeat_interval)}
+                done
+            ) </dev/null >/dev/null 2>&1 &
 
             # Return the job ID for monitoring
             echo "{self.job_id}"

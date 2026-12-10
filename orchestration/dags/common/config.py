@@ -80,6 +80,29 @@ SSH_HOOK_MAX_RETRIES = int(os.environ.get("SSH_HOOK_MAX_RETRIES", "20"))
 
 GCP_REGION = "europe-west1"
 GCE_ZONE = "europe-west1-b"
+
+
+def _vm_jobs_base_uri() -> str | None:
+    """Where VM jobs publish their status for the deferrable GCS monitor: the
+    ``vm_jobs/`` prefix of the Airflow remote logs bucket ([logging]
+    remote_base_log_folder), or the VM_JOBS_BASE_URI env var. None without remote
+    logging (local runs): the GCS monitor is then unavailable."""
+    override = os.environ.get("VM_JOBS_BASE_URI")
+    if override:
+        return override.rstrip("/")
+    try:
+        folder = configuration.get("logging", "remote_base_log_folder", fallback="")
+    except Exception:
+        folder = ""
+    if folder and folder.startswith("gs://"):
+        return f"{folder.rstrip('/')}/vm_jobs"
+    return None
+
+
+VM_JOBS_BASE_URI = _vm_jobs_base_uri()
+# Default monitor of deferrable SSHGCEOperator jobs: "ssh" (status read over SSH by the
+# triggerer) or "gcs" (status published to VM_JOBS_BASE_URI by the VM, read from GCS)
+DEFERRABLE_MONITOR = os.environ.get("DEFERRABLE_MONITOR", "ssh")
 # Region of our BigQuery datasets: the new datacenter (pc-data-* projects) is in Paris.
 BIGQUERY_LOCATION = (
     "europe-west9" if GCP_PROJECT_ID.startswith("pc-data-") else GCP_REGION

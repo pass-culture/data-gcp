@@ -10,8 +10,8 @@ with
     history_address as (
         select
             user_id,
-            user_information_created_at as address_declared_at,
-            user_full_address
+            user_full_address,
+            timestamp(user_information_created_at) as address_declared_at
         from {{ ref("int_history__user_beneficiary_information_history_base") }}
         where coalesce(user_address, '') <> '' and user_postal_code is not null
     ),

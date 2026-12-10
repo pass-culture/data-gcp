@@ -18,7 +18,7 @@ models:
 
       - name: user_address_declared_at
         description: '{{ doc("column__user_address_declared_at") }}'
-        data_type: TIMESTAMP
+        data_type: DATETIME
 
       - name: user_postal_code
         description: '{{ doc("column__user_postal_code") }}'

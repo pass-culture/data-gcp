@@ -3,7 +3,7 @@ models:
   - name: int_seed__region_department
     description: |
       French departments with their region and territory group (METRO, DROM,
-      COM), from the seed region_department. Corsica is 2A and 2B.
+      COM), from the seed region_department.
     columns:
       - name: department_code
         data_type: STRING

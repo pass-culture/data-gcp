@@ -11,7 +11,7 @@ export_observatory_<env> (BigQuery, dbt models exp_observatory__*)
 build: manifest.json, territories.json (static), territories/<code>.json (116 pages)
    │
    ▼
-check: schema/observatory.schema.json; one invalid file = nothing written
+check: schema/observatory.schema.json; an invalid file fails the run, nothing is written
    │
    ▼
 gs://de-bigquery-observatory-export-eu-<tst|stg|prd>/<period>/...

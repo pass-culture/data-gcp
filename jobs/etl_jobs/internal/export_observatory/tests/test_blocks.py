@@ -66,4 +66,5 @@ def test_both_secret_channels_make_the_block_secret():
 
 def test_no_secret_has_no_status():
     block = booking(False, False)
-    assert "field_status" not in block and "secret_status" not in block
+    assert "field_status" not in block
+    assert "secret_status" not in block

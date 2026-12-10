@@ -33,6 +33,7 @@ with
             using (collective_offer_id)
         {% if is_incremental() %}
             where partition_date = date_sub('{{ ds() }}', interval 1 day)
+        {% else %} where partition_date > date_sub('{{ ds() }}', interval 3 month)
         {% endif %}
         group by 1, 2, 3
     ),

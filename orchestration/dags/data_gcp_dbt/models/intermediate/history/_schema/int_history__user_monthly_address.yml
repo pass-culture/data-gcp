@@ -1,0 +1,53 @@
+version: 2
+
+models:
+  - name: int_history__user_monthly_address
+    description: '{{ doc("description__int_history__user_monthly_address") }}'
+    columns:
+      - name: partition_month
+        description: '{{ doc("column__user_address_month") }}'
+        data_type: DATE
+
+      - name: user_id
+        description: '{{ doc("column__user_id") }}'
+        data_type: STRING
+
+      - name: user_information_rank
+        description: '{{ doc("column__info_history_rank") }}'
+        data_type: INT64
+
+      - name: user_address_declared_at
+        description: '{{ doc("column__user_address_declared_at") }}'
+        data_type: DATETIME
+
+      - name: user_postal_code
+        description: '{{ doc("column__user_postal_code") }}'
+        data_type: STRING
+
+      - name: user_city
+        description: '{{ doc("column__user_city") }}'
+        data_type: STRING
+
+      - name: user_department_code
+        description: '{{ doc("column__user_postal_code_department_code") }}'
+        data_type: STRING
+
+      - name: user_iris_internal_id
+        description: '{{ doc("column__user_iris_internal_id") }}'
+        data_type: STRING
+
+      - name: user_epci_code
+        description: '{{ doc("column__user_epci_code") }}'
+        data_type: STRING
+
+      - name: user_qpv_code
+        description: '{{ doc("column__user_qpv_code") }}'
+        data_type: STRING
+
+      - name: user_density_label
+        description: '{{ doc("column__user_history_density_label") }}'
+        data_type: STRING
+
+      - name: user_density_macro_level
+        description: '{{ doc("column__user_density_macro_level") }}'
+        data_type: STRING

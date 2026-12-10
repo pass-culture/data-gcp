@@ -5,13 +5,17 @@ with
         select
             td.territory_code,
             b.collective_offer_format as breakdown_code,
-            {{ observatory_format_label("b.collective_offer_format") }}
-            as breakdown_label,
+            coalesce(
+                any_value(l.collective_offer_format_label), b.collective_offer_format
+            ) as breakdown_label,
             sum(b.total_collective_bookings) as breakdown_value
         from {{ ref("exp_base__institution_booking_collective_by_format") }} as b
         inner join
             {{ ref("exp_observatory__territory_department") }} as td
             on b.institution_department_code = td.department_code
+        left join
+            {{ ref("exp_base__label_collective_offer_format") }} as l
+            on b.collective_offer_format = l.collective_offer_format
         where
             b.scholar_year = "{{ year.scholar_year }}"
             and b.partition_month <= date("{{ year.last_month }}")

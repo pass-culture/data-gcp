@@ -207,4 +207,3 @@ select
         json_extract_scalar(to_json_string(jsonpayload.extra), '$.counters_since')
     ) as log_started_at
 from {{ source("raw_legacy", "stdout") }}
-where timestamp >= timestamp('2000-01-01')

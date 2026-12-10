@@ -64,6 +64,7 @@ select
     o.total_favorites,
     o.total_stock_quantity,
     o.total_first_bookings,
+    o.offer_has_activation_codes,
     v.venue_id,
     v.venue_name,
     v.venue_label,

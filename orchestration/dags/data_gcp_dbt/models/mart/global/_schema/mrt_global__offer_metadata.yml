@@ -28,6 +28,8 @@ models:
         description: "{{ doc('column__offer_name') }}"
       - name: offer_description
         description: "{{ doc('column__offer_description') }}"
+      - name: offer_has_description
+        description: "{{ doc('column__offer_has_description') }}"
       - name: image_url
         description: "{{ doc('column__image_url') }}"
       - name: offer_type_id

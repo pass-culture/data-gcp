@@ -186,6 +186,9 @@ models:
       - name: total_first_bookings
         description: '{{ doc("column__total_first_bookings") }}'
         data_type: INT64
+      - name: offer_has_activation_codes
+        description: '{{ doc("column__offer_has_activation_codes") }}'
+        data_type: BOOLEAN
       - name: venue_id
         description: '{{ doc("column__venue_id") }}'
         data_type: STRING

@@ -5,5 +5,3 @@ select
     region_name,
     {{ territory_group("num_dep") }} as territory_group
 from {{ source("seed", "region_department") }}
--- Corsica is 2A and 2B
-where num_dep != "20"

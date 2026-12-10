@@ -1,0 +1,20 @@
+version: 2
+
+models:
+  - name: exp_base__label_offer_category
+    description: |
+      Public French label of each offer category (offer_category_id), shared by the observatory
+      site, data.gouv.fr and VIDOC exports.
+    columns:
+      - name: offer_category_id
+        data_type: STRING
+        description: "Internal code."
+        data_tests:
+          - unique
+          - not_null
+      - name: offer_category_label
+        data_type: STRING
+        description: "Label shown to the public."
+        data_tests:
+          - unique
+          - not_null

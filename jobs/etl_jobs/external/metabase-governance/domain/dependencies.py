@@ -68,8 +68,6 @@ def get_query_dependencies(card_list, tables_df):
             }
         )
 
-    # Explicit columns: with no usable card the DataFrame would have none and
-    # explode("table_id") would raise a KeyError.
     dependencies_other_df = (
         pd.DataFrame(
             dependencies_other,

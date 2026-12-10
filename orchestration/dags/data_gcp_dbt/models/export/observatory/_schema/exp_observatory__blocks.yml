@@ -24,7 +24,7 @@ models:
                 field: territory_code
       - name: last_month
         data_type: DATE
-        description: "Last month of the files (observatory_last_month): the semester cut-off, 2026-12 in January."
+        description: "Last month of the files (export_last_month): the semester cut-off, 2026-12 in January."
         data_tests:
           - not_null
       - name: total_beneficiaries
@@ -79,7 +79,7 @@ models:
                 field: territory_code
       - name: last_month
         data_type: DATE
-        description: "Last month of the files (observatory_last_month): the semester cut-off, 2026-12 in January."
+        description: "Last month of the files (export_last_month): the semester cut-off, 2026-12 in January."
         data_tests:
           - not_null
       - name: series_code
@@ -128,7 +128,7 @@ models:
                 field: territory_code
       - name: last_month
         data_type: DATE
-        description: "Last month of the files (observatory_last_month): the semester cut-off, 2026-12 in January."
+        description: "Last month of the files (export_last_month): the semester cut-off, 2026-12 in January."
         data_tests:
           - not_null
       - name: total_active_partners_global
@@ -217,7 +217,7 @@ models:
                 field: territory_code
       - name: last_month
         data_type: DATE
-        description: "Last month of the files (observatory_last_month): the semester cut-off, 2026-12 in January."
+        description: "Last month of the files (export_last_month): the semester cut-off, 2026-12 in January."
         data_tests:
           - not_null
       - name: item_rank
@@ -264,7 +264,7 @@ models:
                 field: territory_code
       - name: last_month
         data_type: DATE
-        description: "Last month of the files (observatory_last_month): the semester cut-off, 2026-12 in January."
+        description: "Last month of the files (export_last_month): the semester cut-off, 2026-12 in January."
         data_tests:
           - not_null
       - name: is_individual_secret
@@ -313,7 +313,7 @@ models:
                 field: territory_code
       - name: last_month
         data_type: DATE
-        description: "Last month of the files (observatory_last_month): the semester cut-off, 2026-12 in January."
+        description: "Last month of the files (export_last_month): the semester cut-off, 2026-12 in January."
         data_tests:
           - not_null
       - name: total_used_bookings
@@ -371,7 +371,7 @@ models:
                 field: territory_code
       - name: last_month
         data_type: DATE
-        description: "Last month of the files (observatory_last_month): the semester cut-off, 2026-12 in January."
+        description: "Last month of the files (export_last_month): the semester cut-off, 2026-12 in January."
         data_tests:
           - not_null
       - name: total_expired_deposit_beneficiaries
@@ -411,7 +411,7 @@ models:
                 field: territory_code
       - name: last_month
         data_type: DATE
-        description: "Last month of the files (observatory_last_month): the semester cut-off, 2026-12 in January."
+        description: "Last month of the files (export_last_month): the semester cut-off, 2026-12 in January."
         data_tests:
           - not_null
       - name: item_rank
@@ -466,7 +466,7 @@ models:
                 field: territory_code
       - name: last_month
         data_type: DATE
-        description: "Last month of the files (observatory_last_month): the semester cut-off, 2026-12 in January."
+        description: "Last month of the files (export_last_month): the semester cut-off, 2026-12 in January."
         data_tests:
           - not_null
       - name: quarter_month
@@ -511,7 +511,7 @@ models:
                 field: territory_code
       - name: last_month
         data_type: DATE
-        description: "Last month of the files (observatory_last_month): the semester cut-off, 2026-12 in January."
+        description: "Last month of the files (export_last_month): the semester cut-off, 2026-12 in January."
         data_tests:
           - not_null
       - name: scholar_year
@@ -578,7 +578,7 @@ models:
                 field: territory_code
       - name: last_month
         data_type: DATE
-        description: "Last month of the files (observatory_last_month): the semester cut-off, 2026-12 in January."
+        description: "Last month of the files (export_last_month): the semester cut-off, 2026-12 in January."
         data_tests:
           - not_null
       - name: series_code
@@ -622,7 +622,7 @@ models:
                 field: territory_code
       - name: last_month
         data_type: DATE
-        description: "Last month of the files (observatory_last_month): the semester cut-off, 2026-12 in January."
+        description: "Last month of the files (export_last_month): the semester cut-off, 2026-12 in January."
         data_tests:
           - not_null
       - name: scholar_year
@@ -673,7 +673,7 @@ models:
                 field: territory_code
       - name: last_month
         data_type: DATE
-        description: "Last month of the files (observatory_last_month): the semester cut-off, 2026-12 in January."
+        description: "Last month of the files (export_last_month): the semester cut-off, 2026-12 in January."
         data_tests:
           - not_null
       - name: scholar_year
@@ -737,7 +737,7 @@ models:
                 field: territory_code
       - name: last_month
         data_type: DATE
-        description: "Last month of the files (observatory_last_month): the semester cut-off, 2026-12 in January."
+        description: "Last month of the files (export_last_month): the semester cut-off, 2026-12 in January."
         data_tests:
           - not_null
       - name: scholar_year

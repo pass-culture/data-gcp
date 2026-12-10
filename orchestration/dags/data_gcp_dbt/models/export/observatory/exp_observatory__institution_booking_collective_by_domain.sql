@@ -1,4 +1,4 @@
-{% set year = observatory_scholar_year() %}
+{% set year = export_scholar_year() %}
 
 with
     by_domain as (
@@ -22,7 +22,7 @@ with
 
 select
     territory_code,
-    date("{{ observatory_last_month() }}") as last_month,
+    date("{{ export_last_month() }}") as last_month,
     "{{ year.scholar_year }}" as scholar_year,
     item_rank,
     item_code,

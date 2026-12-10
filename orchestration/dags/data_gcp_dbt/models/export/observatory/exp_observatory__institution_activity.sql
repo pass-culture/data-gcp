@@ -1,4 +1,4 @@
-{% set year = observatory_scholar_year() %}
+{% set year = export_scholar_year() %}
 
 with
     activity as (
@@ -35,7 +35,7 @@ with
 
 select
     t.territory_code,
-    date("{{ observatory_last_month() }}") as last_month,
+    date("{{ export_last_month() }}") as last_month,
     "{{ year.scholar_year }}" as scholar_year,
     date("{{ year.last_month }}") as scholar_year_last_month,
     coalesce(activity.total_institutions, 0) as total_institutions,

@@ -2,11 +2,7 @@ version: 2
 
 models:
   - name: exp_observatory__beneficiary
-    description: |
-      Block beneficiary of the observatory site files: young people credited
-      since 2021, current beneficiaries, and the shares of current beneficiaries in a
-      QPV or a rural municipality, at the last month. Sums of the perturbed department
-      cells of exp_base__beneficiary.
+    description: "{{ doc('description__exp_observatory__beneficiary') }}"
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -15,7 +11,7 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code, see exp_observatory__territory_department."
+        description: "{{ doc('column__observatory__territory_code') }}"
         data_tests:
           - not_null
           - relationships:
@@ -24,22 +20,22 @@ models:
                 field: territory_code
       - name: last_month
         data_type: DATE
-        description: "Last month of the files (export_last_month): the semester cut-off, 2026-12 in January."
+        description: "{{ doc('column__observatory__last_month') }}"
         data_tests:
           - not_null
       - name: total_beneficiaries
         data_type: INT64
-        description: "Young people credited since 2021 (jeunes crédités depuis 2021)."
+        description: "{{ doc('column__metrics__total_beneficiaries') }}"
         data_tests:
           - not_null
       - name: total_actual_beneficiaries
         data_type: INT64
-        description: "Current beneficiaries: credit left and under 21 (bénéficiaires actuels)."
+        description: "{{ doc('column__metrics__total_actual_beneficiaries') }}"
         data_tests:
           - not_null
       - name: share_in_qpv
         data_type: INT64
-        description: "Current beneficiaries living in a QPV over current beneficiaries, in % (integer)."
+        description: "{{ doc('column__observatory__share_in_qpv') }}"
         data_tests:
           - dbt_utils.accepted_range:
               arguments:
@@ -47,7 +43,7 @@ models:
                 max_value: 100
       - name: share_rural
         data_type: INT64
-        description: "Current beneficiaries living in a rural municipality (INSEE density grid) over current beneficiaries, in % (integer)."
+        description: "{{ doc('column__observatory__share_rural') }}"
         data_tests:
           - dbt_utils.accepted_range:
               arguments:
@@ -55,11 +51,7 @@ models:
                 max_value: 100
 
   - name: exp_observatory__beneficiary_coverage
-    description: |
-      Series of the block beneficiary_coverage: coverage rate at 18 (series 19) and 17
-      (series 18) by month over the 24 months up to the last month. Beneficiaries over
-      12 months over the INSEE population over 12 months, on the population
-      departments, as external_reporting__coverage. Not capped.
+    description: "{{ doc('description__exp_observatory__beneficiary_coverage') }}"
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -70,7 +62,7 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code, see exp_observatory__territory_department."
+        description: "{{ doc('column__observatory__territory_code') }}"
         data_tests:
           - not_null
           - relationships:
@@ -79,12 +71,12 @@ models:
                 field: territory_code
       - name: last_month
         data_type: DATE
-        description: "Last month of the files (export_last_month): the semester cut-off, 2026-12 in January."
+        description: "{{ doc('column__observatory__last_month') }}"
         data_tests:
           - not_null
       - name: series_code
         data_type: STRING
-        description: "milestone_age: 19 = « 18 ans », 18 = « 17 ans »."
+        description: "{{ doc('column__observatory__series_code') }}"
         data_tests:
           - not_null
           - accepted_values:
@@ -92,25 +84,22 @@ models:
                 values: ["18", "19"]
       - name: series_label
         data_type: STRING
-        description: "French label of the series."
+        description: "{{ doc('column__observatory__series_label') }}"
         data_tests:
           - not_null
       - name: partition_month
         data_type: DATE
-        description: "Month of the point."
+        description: "{{ doc('column__partition_month') }}"
         data_tests:
           - not_null
       - name: coverage_rate
         data_type: FLOAT64
-        description: "Coverage rate in %, one decimal; can exceed 100 in a department."
+        description: "{{ doc('column__observatory__coverage_rate') }}"
         data_tests:
           - not_null
 
   - name: exp_observatory__cultural_partner_activity
-    description: |
-      Block cultural_partner_activity: active cultural partners at the last month (a
-      bookable offer in the last 365 days) by channel, partners that ever had a
-      bookable offer, and shares.
+    description: "{{ doc('description__exp_observatory__cultural_partner_activity') }}"
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -119,7 +108,7 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code, see exp_observatory__territory_department."
+        description: "{{ doc('column__observatory__territory_code') }}"
         data_tests:
           - not_null
           - relationships:
@@ -128,42 +117,42 @@ models:
                 field: territory_code
       - name: last_month
         data_type: DATE
-        description: "Last month of the files (export_last_month): the semester cut-off, 2026-12 in January."
+        description: "{{ doc('column__observatory__last_month') }}"
         data_tests:
           - not_null
       - name: total_active_partners_global
         data_type: INT64
-        description: "Active partners (partenaires actifs)."
+        description: "{{ doc('column__metrics__total_active_partners_global') }}"
         data_tests:
           - not_null
       - name: total_active_partners_collective
         data_type: INT64
-        description: "Active partners on the collective channel, both channels included."
+        description: "{{ doc('column__metrics__total_active_partners_collective') }}"
         data_tests:
           - not_null
       - name: total_active_partners_individual_only
         data_type: INT64
-        description: "Active on the individual channel only."
+        description: "{{ doc('column__metrics__total_active_partners_individual_only') }}"
         data_tests:
           - not_null
       - name: total_active_partners_dual_part
         data_type: INT64
-        description: "Active on both channels."
+        description: "{{ doc('column__metrics__total_active_partners_dual_part') }}"
         data_tests:
           - not_null
       - name: total_active_partners_collective_only
         data_type: INT64
-        description: "Active on the collective channel only."
+        description: "{{ doc('column__metrics__total_active_partners_collective_only') }}"
         data_tests:
           - not_null
       - name: total_cumulative_activated_partners_global
         data_type: INT64
-        description: "Partners that ever had a bookable offer (ayant déjà publié une offre)."
+        description: "{{ doc('column__metrics__total_cumulative_activated_partners_global') }}"
         data_tests:
           - not_null
       - name: share_active_partners_individual_only
         data_type: INT64
-        description: "total_active_partners_individual_only over total_active_partners_global, in % (integer)."
+        description: "{{ doc('column__observatory__share_active_partners_individual_only') }}"
         data_tests:
           - dbt_utils.accepted_range:
               arguments:
@@ -171,7 +160,7 @@ models:
                 max_value: 100
       - name: share_active_partners_dual_part
         data_type: INT64
-        description: "total_active_partners_dual_part over total_active_partners_global, in % (integer)."
+        description: "{{ doc('column__observatory__share_active_partners_dual_part') }}"
         data_tests:
           - dbt_utils.accepted_range:
               arguments:
@@ -179,7 +168,7 @@ models:
                 max_value: 100
       - name: share_active_partners_collective_only
         data_type: INT64
-        description: "total_active_partners_collective_only over total_active_partners_global, in % (integer)."
+        description: "{{ doc('column__observatory__share_active_partners_collective_only') }}"
         data_tests:
           - dbt_utils.accepted_range:
               arguments:
@@ -187,7 +176,7 @@ models:
                 max_value: 100
       - name: share_active_partners_collective
         data_type: INT64
-        description: "total_active_partners_collective over total_active_partners_global, in % (integer)."
+        description: "{{ doc('column__observatory__share_active_partners_collective') }}"
         data_tests:
           - dbt_utils.accepted_range:
               arguments:
@@ -195,10 +184,7 @@ models:
                 max_value: 100
 
   - name: exp_observatory__cultural_partner_activity_by_type
-    description: |
-      Breakdown of the block cultural_partner_activity_by_type: the 8 partner types
-      with the most active partners at the last month, without « Autres ». Label types
-      (tag_*) are left out.
+    description: "{{ doc('description__exp_observatory__cultural_partner_activity_by_type') }}"
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -208,7 +194,7 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code, see exp_observatory__territory_department."
+        description: "{{ doc('column__observatory__territory_code') }}"
         data_tests:
           - not_null
           - relationships:
@@ -217,36 +203,32 @@ models:
                 field: territory_code
       - name: last_month
         data_type: DATE
-        description: "Last month of the files (export_last_month): the semester cut-off, 2026-12 in January."
+        description: "{{ doc('column__observatory__last_month') }}"
         data_tests:
           - not_null
       - name: item_rank
         data_type: INT64
-        description: "Rank of the row, 1 = largest; « Autres » comes last."
+        description: "{{ doc('column__observatory__item_rank') }}"
         data_tests:
           - not_null
       - name: item_code
         data_type: STRING
-        description: "Our identifier of the row (stable from one file to the next); autres for « Autres »."
+        description: "{{ doc('column__observatory__item_code') }}"
         data_tests:
           - not_null
       - name: item_label
         data_type: STRING
-        description: "French label shown on the page."
+        description: "{{ doc('column__observatory__item_label') }}"
         data_tests:
           - not_null
       - name: item_value
         data_type: INT64
-        description: "Count of the row."
+        description: "{{ doc('column__observatory__item_value') }}"
         data_tests:
           - not_null
 
   - name: exp_observatory__cultural_partner_booking
-    description: |
-      Block cultural_partner_booking: bookings received by the venues of the page
-      since January 2022, individual (used) and collective. Reads the row of the page
-      level in the base (NAT, REG, DEP, GROUP COM), never a sum; a total is null when
-      one of its months is under the statistical secret of businesses.
+    description: "{{ doc('description__exp_observatory__cultural_partner_booking') }}"
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -255,7 +237,7 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code, see exp_observatory__territory_department."
+        description: "{{ doc('column__observatory__territory_code') }}"
         data_tests:
           - not_null
           - relationships:
@@ -264,37 +246,34 @@ models:
                 field: territory_code
       - name: last_month
         data_type: DATE
-        description: "Last month of the files (export_last_month): the semester cut-off, 2026-12 in January."
+        description: "{{ doc('column__observatory__last_month') }}"
         data_tests:
           - not_null
       - name: is_individual_secret
         data_type: BOOLEAN
-        description: "True when the individual totals are secret (null)."
+        description: "{{ doc('column__observatory__is_individual_secret') }}"
         data_tests:
           - not_null
       - name: total_bookings
         data_type: INT64
-        description: "Used individual bookings received by the venues; null if secret."
+        description: "{{ doc('column__observatory__total_bookings') }}"
       - name: total_revenue_amount
         data_type: INT64
-        description: "Revenue of these bookings, in euros; null if secret."
+        description: "{{ doc('column__total_revenue_amount') }}"
       - name: is_collective_secret
         data_type: BOOLEAN
-        description: "True when the collective totals are secret (null)."
+        description: "{{ doc('column__observatory__is_collective_secret') }}"
         data_tests:
           - not_null
       - name: total_collective_bookings
         data_type: INT64
-        description: "Collective bookings received by the venues; null if secret."
+        description: "{{ doc('column__observatory__total_collective_bookings') }}"
       - name: total_collective_amount_spent
         data_type: INT64
-        description: "Amount of these bookings, in euros; null if secret."
+        description: "{{ doc('column__total_collective_amount_spent') }}"
 
   - name: exp_observatory__beneficiary_booking
-    description: |
-      Breakdown of the block beneficiary_booking: used bookings of the young people
-      living in the territory since January 2022, by offer category: the 5 first and «
-      Autres ».
+    description: "{{ doc('description__exp_observatory__beneficiary_booking') }}"
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -304,7 +283,7 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code, see exp_observatory__territory_department."
+        description: "{{ doc('column__observatory__territory_code') }}"
         data_tests:
           - not_null
           - relationships:
@@ -313,37 +292,37 @@ models:
                 field: territory_code
       - name: last_month
         data_type: DATE
-        description: "Last month of the files (export_last_month): the semester cut-off, 2026-12 in January."
+        description: "{{ doc('column__observatory__last_month') }}"
         data_tests:
           - not_null
       - name: total_used_bookings
         data_type: INT64
-        description: "All used bookings of the page (block field)."
+        description: "{{ doc('column__total_used_bookings') }}"
         data_tests:
           - not_null
       - name: item_rank
         data_type: INT64
-        description: "Rank of the row, 1 = largest; « Autres » comes last."
+        description: "{{ doc('column__observatory__item_rank') }}"
         data_tests:
           - not_null
       - name: item_code
         data_type: STRING
-        description: "Our identifier of the row (stable from one file to the next); autres for « Autres »."
+        description: "{{ doc('column__observatory__item_code') }}"
         data_tests:
           - not_null
       - name: item_label
         data_type: STRING
-        description: "French label shown on the page."
+        description: "{{ doc('column__observatory__item_label') }}"
         data_tests:
           - not_null
       - name: item_value
         data_type: INT64
-        description: "Count of the row."
+        description: "{{ doc('column__observatory__item_value') }}"
         data_tests:
           - not_null
       - name: item_share
         data_type: INT64
-        description: "item_value over total_used_bookings, in % (integer)."
+        description: "{{ doc('column__observatory__item_share') }}"
         data_tests:
           - dbt_utils.accepted_range:
               arguments:
@@ -351,9 +330,7 @@ models:
                 max_value: 100
 
   - name: exp_observatory__diversity
-    description: |
-      Block diversity: young people whose credit expired in the 12 months up to the
-      last month, and the share who booked in 3 categories or more.
+    description: "{{ doc('description__exp_observatory__diversity') }}"
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -362,7 +339,7 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code, see exp_observatory__territory_department."
+        description: "{{ doc('column__observatory__territory_code') }}"
         data_tests:
           - not_null
           - relationships:
@@ -371,17 +348,17 @@ models:
                 field: territory_code
       - name: last_month
         data_type: DATE
-        description: "Last month of the files (export_last_month): the semester cut-off, 2026-12 in January."
+        description: "{{ doc('column__observatory__last_month') }}"
         data_tests:
           - not_null
       - name: total_expired_deposit_beneficiaries
         data_type: INT64
-        description: "Young people whose credit expired in the 12 months."
+        description: "{{ doc('column__metrics__total_expired_deposit_beneficiaries') }}"
         data_tests:
           - not_null
       - name: share_3plus_category_booked_beneficiaries
         data_type: INT64
-        description: "Share who booked in 3 categories or more, in % (integer)."
+        description: "{{ doc('column__observatory__share_3plus_category_booked_beneficiaries') }}"
         data_tests:
           - dbt_utils.accepted_range:
               arguments:
@@ -389,10 +366,7 @@ models:
                 max_value: 100
 
   - name: exp_observatory__diversity_by_category
-    description: |
-      Breakdown of the block diversity_by_category: share of the young people whose
-      credit expired in the 12 months who booked in the category; the 6 first
-      categories, without « Autres ».
+    description: "{{ doc('description__exp_observatory__diversity_by_category') }}"
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -402,7 +376,7 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code, see exp_observatory__territory_department."
+        description: "{{ doc('column__observatory__territory_code') }}"
         data_tests:
           - not_null
           - relationships:
@@ -411,32 +385,32 @@ models:
                 field: territory_code
       - name: last_month
         data_type: DATE
-        description: "Last month of the files (export_last_month): the semester cut-off, 2026-12 in January."
+        description: "{{ doc('column__observatory__last_month') }}"
         data_tests:
           - not_null
       - name: item_rank
         data_type: INT64
-        description: "Rank of the row, 1 = largest; « Autres » comes last."
+        description: "{{ doc('column__observatory__item_rank') }}"
         data_tests:
           - not_null
       - name: item_code
         data_type: STRING
-        description: "Our identifier of the row (stable from one file to the next); autres for « Autres »."
+        description: "{{ doc('column__observatory__item_code') }}"
         data_tests:
           - not_null
       - name: item_label
         data_type: STRING
-        description: "French label shown on the page."
+        description: "{{ doc('column__observatory__item_label') }}"
         data_tests:
           - not_null
       - name: item_value
         data_type: INT64
-        description: "Count of the row."
+        description: "{{ doc('column__observatory__item_value') }}"
         data_tests:
           - not_null
       - name: item_share
         data_type: INT64
-        description: "item_value over the young people whose credit expired, in % (integer)."
+        description: "{{ doc('column__observatory__item_share') }}"
         data_tests:
           - dbt_utils.accepted_range:
               arguments:
@@ -444,10 +418,7 @@ models:
                 max_value: 100
 
   - name: exp_observatory__diversity_amount
-    description: |
-      Series of the block diversity_amount: average amount granted and spent by the
-      young people whose credit expired in the quarter, over the 9 last complete
-      quarters.
+    description: "{{ doc('description__exp_observatory__diversity_amount') }}"
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -457,7 +428,7 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code, see exp_observatory__territory_department."
+        description: "{{ doc('column__observatory__territory_code') }}"
         data_tests:
           - not_null
           - relationships:
@@ -466,34 +437,32 @@ models:
                 field: territory_code
       - name: last_month
         data_type: DATE
-        description: "Last month of the files (export_last_month): the semester cut-off, 2026-12 in January."
+        description: "{{ doc('column__observatory__last_month') }}"
         data_tests:
           - not_null
       - name: quarter_month
         data_type: DATE
-        description: "First month of the quarter of expiration."
+        description: "{{ doc('column__observatory__quarter_month') }}"
         data_tests:
           - not_null
       - name: period
         data_type: STRING
-        description: "Quarter, YYYY-Qn (2026-Q4)."
+        description: "{{ doc('column__observatory__period') }}"
         data_tests:
           - not_null
       - name: avg_deposit_amount_at_expiration
         data_type: INT64
-        description: "Average amount granted over the whole pass Culture life, in euros (série « Octroyé »)."
+        description: "{{ doc('column__observatory__avg_deposit_amount_at_expiration') }}"
         data_tests:
           - not_null
       - name: avg_actual_amount_spent_at_expiration
         data_type: INT64
-        description: "Average amount spent, in euros (série « Dépensé »)."
+        description: "{{ doc('column__observatory__avg_actual_amount_spent_at_expiration') }}"
         data_tests:
           - not_null
 
   - name: exp_observatory__institution_activity
-    description: |
-      Block institution_activity: credited schools of the school year shown, schools
-      that booked, collective bookings and amounts, share of the credit spent.
+    description: "{{ doc('description__exp_observatory__institution_activity') }}"
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -502,7 +471,7 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code, see exp_observatory__territory_department."
+        description: "{{ doc('column__observatory__territory_code') }}"
         data_tests:
           - not_null
           - relationships:
@@ -511,32 +480,32 @@ models:
                 field: territory_code
       - name: last_month
         data_type: DATE
-        description: "Last month of the files (export_last_month): the semester cut-off, 2026-12 in January."
+        description: "{{ doc('column__observatory__last_month') }}"
         data_tests:
           - not_null
       - name: scholar_year
         data_type: STRING
-        description: "School year shown (export_scholar_year): the closed year in January, the current one in July."
+        description: "{{ doc('column__observatory__scholar_year') }}"
         data_tests:
           - not_null
       - name: scholar_year_last_month
         data_type: DATE
-        description: "Last month of the school year read."
+        description: "{{ doc('column__observatory__scholar_year_last_month') }}"
         data_tests:
           - not_null
       - name: total_institutions
         data_type: INT64
-        description: "Credited schools (établissements crédités)."
+        description: "{{ doc('column__metrics__total_institutions') }}"
         data_tests:
           - not_null
       - name: total_engaged_institutions
         data_type: INT64
-        description: "Credited schools with at least one booking (ont réservé)."
+        description: "{{ doc('column__metrics__total_engaged_institutions') }}"
         data_tests:
           - not_null
       - name: share_engaged_institutions
         data_type: INT64
-        description: "total_engaged_institutions over total_institutions, in % (integer)."
+        description: "{{ doc('column__observatory__share_engaged_institutions') }}"
         data_tests:
           - dbt_utils.accepted_range:
               arguments:
@@ -544,22 +513,20 @@ models:
                 max_value: 100
       - name: total_collective_bookings
         data_type: INT64
-        description: "Collective bookings of the schools in the year."
+        description: "{{ doc('column__observatory__total_collective_bookings') }}"
         data_tests:
           - not_null
       - name: total_collective_amount_spent
         data_type: INT64
-        description: "Amount of these bookings, in euros."
+        description: "{{ doc('column__total_collective_amount_spent') }}"
         data_tests:
           - not_null
       - name: share_deposit_spent
         data_type: INT64
-        description: "Credit spent over credit granted, in % (integer)."
+        description: "{{ doc('column__observatory__share_deposit_spent') }}"
 
   - name: exp_observatory__institution_activity_series
-    description: |
-      Series of the block institution_activity: share of the credited schools that
-      booked, by month of the school year shown.
+    description: "{{ doc('description__exp_observatory__institution_activity_series') }}"
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -569,7 +536,7 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code, see exp_observatory__territory_department."
+        description: "{{ doc('column__observatory__territory_code') }}"
         data_tests:
           - not_null
           - relationships:
@@ -578,22 +545,22 @@ models:
                 field: territory_code
       - name: last_month
         data_type: DATE
-        description: "Last month of the files (export_last_month): the semester cut-off, 2026-12 in January."
+        description: "{{ doc('column__observatory__last_month') }}"
         data_tests:
           - not_null
       - name: series_code
         data_type: STRING
-        description: "School year of the series."
+        description: "{{ doc('column__observatory__series_code') }}"
         data_tests:
           - not_null
       - name: partition_month
         data_type: DATE
-        description: "Month of the point."
+        description: "{{ doc('column__partition_month') }}"
         data_tests:
           - not_null
       - name: share_engaged_institutions
         data_type: FLOAT64
-        description: "Schools that booked over credited schools, in %, one decimal."
+        description: "{{ doc('column__observatory__share_engaged_institutions') }}"
         data_tests:
           - dbt_utils.accepted_range:
               arguments:
@@ -601,10 +568,7 @@ models:
                 max_value: 100
 
   - name: exp_observatory__student_coverage
-    description: |
-      Block student_coverage: pupils who took part in a collective project in the
-      school year shown, and their share of the eligible pupils (ADAGE). The number of
-      eligible pupils is private: only the share leaves the table.
+    description: "{{ doc('description__exp_observatory__student_coverage') }}"
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -613,7 +577,7 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code, see exp_observatory__territory_department."
+        description: "{{ doc('column__observatory__territory_code') }}"
         data_tests:
           - not_null
           - relationships:
@@ -622,27 +586,27 @@ models:
                 field: territory_code
       - name: last_month
         data_type: DATE
-        description: "Last month of the files (export_last_month): the semester cut-off, 2026-12 in January."
+        description: "{{ doc('column__observatory__last_month') }}"
         data_tests:
           - not_null
       - name: scholar_year
         data_type: STRING
-        description: "School year shown."
+        description: "{{ doc('column__observatory__scholar_year') }}"
         data_tests:
           - not_null
       - name: snapshot_month
         data_type: DATE
-        description: "Month of the ADAGE snapshot read."
+        description: "{{ doc('column__observatory__snapshot_month') }}"
         data_tests:
           - not_null
       - name: total_engaged_students
         data_type: INT64
-        description: "Pupils who took part in at least one project."
+        description: "{{ doc('column__total_engaged_students') }}"
         data_tests:
           - not_null
       - name: share_engaged_students
         data_type: INT64
-        description: "Over eligible pupils, in % (integer)."
+        description: "{{ doc('column__observatory__share_engaged_students') }}"
         data_tests:
           - dbt_utils.accepted_range:
               arguments:
@@ -650,11 +614,7 @@ models:
                 max_value: 100
 
   - name: exp_observatory__institution_booking_collective_by_domain
-    description: |
-      Breakdown of the block institution_booking_collective_by_domain: collective
-      bookings of the schools in the school year shown, by domain: the 5 first and «
-      Autres ». A booking counts in each domain of its offer: the share is over the
-      sum of the counts.
+    description: "{{ doc('description__exp_observatory__institution_booking_collective_by_domain') }}"
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -664,7 +624,7 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code, see exp_observatory__territory_department."
+        description: "{{ doc('column__observatory__territory_code') }}"
         data_tests:
           - not_null
           - relationships:
@@ -673,37 +633,37 @@ models:
                 field: territory_code
       - name: last_month
         data_type: DATE
-        description: "Last month of the files (export_last_month): the semester cut-off, 2026-12 in January."
+        description: "{{ doc('column__observatory__last_month') }}"
         data_tests:
           - not_null
       - name: scholar_year
         data_type: STRING
-        description: "School year shown."
+        description: "{{ doc('column__observatory__scholar_year') }}"
         data_tests:
           - not_null
       - name: item_rank
         data_type: INT64
-        description: "Rank of the row, 1 = largest; « Autres » comes last."
+        description: "{{ doc('column__observatory__item_rank') }}"
         data_tests:
           - not_null
       - name: item_code
         data_type: STRING
-        description: "Our identifier of the row (stable from one file to the next); autres for « Autres »."
+        description: "{{ doc('column__observatory__item_code') }}"
         data_tests:
           - not_null
       - name: item_label
         data_type: STRING
-        description: "French label shown on the page."
+        description: "{{ doc('column__observatory__item_label') }}"
         data_tests:
           - not_null
       - name: item_value
         data_type: INT64
-        description: "Count of the row."
+        description: "{{ doc('column__observatory__item_value') }}"
         data_tests:
           - not_null
       - name: item_share
         data_type: INT64
-        description: "item_value over the sum of the values of the page, in % (integer)."
+        description: "{{ doc('column__observatory__item_share') }}"
         data_tests:
           - dbt_utils.accepted_range:
               arguments:
@@ -711,14 +671,10 @@ models:
                 max_value: 100
       - name: grouped_labels
         data_type: ARRAY<STRING>
-        description: "Labels grouped in « Autres », empty on the other rows."
+        description: "{{ doc('column__observatory__grouped_labels') }}"
 
   - name: exp_observatory__institution_booking_collective_by_format
-    description: |
-      Breakdown of the block institution_booking_collective_by_format: collective
-      bookings of the schools in the school year shown, by format: the 5 first and «
-      Autres ». A booking counts in each format of its offer: the share is over the
-      sum of the counts.
+    description: "{{ doc('description__exp_observatory__institution_booking_collective_by_format') }}"
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -728,7 +684,7 @@ models:
     columns:
       - name: territory_code
         data_type: STRING
-        description: "Page code, see exp_observatory__territory_department."
+        description: "{{ doc('column__observatory__territory_code') }}"
         data_tests:
           - not_null
           - relationships:
@@ -737,37 +693,37 @@ models:
                 field: territory_code
       - name: last_month
         data_type: DATE
-        description: "Last month of the files (export_last_month): the semester cut-off, 2026-12 in January."
+        description: "{{ doc('column__observatory__last_month') }}"
         data_tests:
           - not_null
       - name: scholar_year
         data_type: STRING
-        description: "School year shown."
+        description: "{{ doc('column__observatory__scholar_year') }}"
         data_tests:
           - not_null
       - name: item_rank
         data_type: INT64
-        description: "Rank of the row, 1 = largest; « Autres » comes last."
+        description: "{{ doc('column__observatory__item_rank') }}"
         data_tests:
           - not_null
       - name: item_code
         data_type: STRING
-        description: "Our identifier of the row (stable from one file to the next); autres for « Autres »."
+        description: "{{ doc('column__observatory__item_code') }}"
         data_tests:
           - not_null
       - name: item_label
         data_type: STRING
-        description: "French label shown on the page."
+        description: "{{ doc('column__observatory__item_label') }}"
         data_tests:
           - not_null
       - name: item_value
         data_type: INT64
-        description: "Count of the row."
+        description: "{{ doc('column__observatory__item_value') }}"
         data_tests:
           - not_null
       - name: item_share
         data_type: FLOAT64
-        description: "item_value over the sum of the values of the page, in % (one decimal)."
+        description: "{{ doc('column__observatory__item_share') }}"
         data_tests:
           - dbt_utils.accepted_range:
               arguments:
@@ -775,4 +731,4 @@ models:
                 max_value: 100
       - name: grouped_labels
         data_type: ARRAY<STRING>
-        description: "Labels grouped in « Autres », empty on the other rows."
+        description: "{{ doc('column__observatory__grouped_labels') }}"

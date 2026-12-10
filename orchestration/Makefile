@@ -47,8 +47,8 @@ start:
 _start:
 	docker compose up -d
 	@echo "Waiting for Airflow to start..."
-	@timeout 60 sh -c 'until curl -s http://localhost:8080 > /dev/null; do sleep 2; done' || (echo "Airflow did not start in time. Exiting." && exit 1)
-	@echo "Airflow is ready!"
+	@curl -s -o /dev/null --retry 30 --retry-connrefused --retry-delay 2 --retry-max-time 60 --max-time 2 http://localhost:8080 || (echo "Airflow did not start in time. Exiting." && exit 1); \
+    echo "Airflow is ready!"
 	python -m webbrowser "http://localhost:8080"
 
 stop:

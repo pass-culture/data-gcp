@@ -26,7 +26,7 @@ def read_tables(
         if months and months != {last_month}:
             raise StaleTableError(
                 f"{source} is at {sorted(months)}, not {last_month}: "
-                f"run dbt with --vars '{{observatory_last_month: {last_month}}}'"
+                f"run dbt with --vars '{{export_last_month: {last_month}}}'"
             )
         rows_by_table[table] = rows
     return rows_by_table

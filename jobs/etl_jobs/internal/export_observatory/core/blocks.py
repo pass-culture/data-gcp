@@ -30,7 +30,7 @@ def fields_block(rows: list[Row], fields: list[str]) -> Block:
     block = {field: to_number(rows[0].get(field)) for field in fields}
     missing = [field for field, value in block.items() if value is None]
     if missing:
-        block["field_status"] = {field: "not_available" for field in missing}
+        block["field_status"] = dict.fromkeys(missing, "not_available")
     return block
 
 
@@ -128,7 +128,7 @@ def cultural_partner_booking(
     if len(secret) == len(block):
         return {**block, "secret_status": "secret"}
 
-    status = {field: "secret" for field in secret}
+    status = dict.fromkeys(secret, "secret")
     status |= {
         field: "not_available"
         for field, value in block.items()

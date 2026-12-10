@@ -1,4 +1,4 @@
-{% set last_month = observatory_last_month() %}
+{% set last_month = export_last_month() %}
 {# first month of the last complete quarter #}
 {% set last_quarter = (
     "date_sub(date_trunc(date_add(date('"

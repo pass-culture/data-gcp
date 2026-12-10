@@ -1,4 +1,4 @@
-{% set last_month = observatory_last_month() %}
+{% set last_month = export_last_month() %}
 
 with
     by_type as (

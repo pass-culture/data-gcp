@@ -1,4 +1,4 @@
-{% set year = observatory_scholar_year() %}
+{% set year = export_scholar_year() %}
 
 with
     -- ADAGE snapshots are not monthly: last month of the year with data
@@ -13,7 +13,7 @@ with
 
 select
     td.territory_code,
-    date("{{ observatory_last_month() }}") as last_month,
+    date("{{ export_last_month() }}") as last_month,
     s.scholar_year,
     s.partition_month as snapshot_month,
     cast(sum(s.total_engaged_students) as int64) as total_engaged_students,

@@ -2,19 +2,17 @@ version: 2
 
 models:
   - name: exp_base__label_partner_type
-    description: |
-      Public French label of each cultural partner type (partner_type; label types tag_* have none), shared by the observatory
-      site, data.gouv.fr and VIDOC exports.
+    description: "{{ doc('description__exp_base__label_partner_type') }}"
     columns:
       - name: partner_type
         data_type: STRING
-        description: "Internal code."
+        description: "{{ doc('column__partner_type') }}"
         data_tests:
           - unique
           - not_null
       - name: partner_type_label
         data_type: STRING
-        description: "Label shown to the public."
+        description: "{{ doc('column__export_base__partner_type_label') }}"
         data_tests:
           - unique
           - not_null

@@ -178,6 +178,7 @@ vars:
   disable_dbt_artifacts_autoupload: true
   ENV_SHORT_NAME: dev
   PASS_START_DATE: "2018-01-01"
+  EXPORT_START_DATE: "2022-01-01"
   INSEE_DATA_LAST_VALID_YEAR: 2026
   CI_MATERIALIZATION: none
   # BigQuery region of the project dbt writes to (new datacenter = Paris)

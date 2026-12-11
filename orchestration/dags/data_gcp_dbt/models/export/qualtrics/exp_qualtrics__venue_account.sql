@@ -1,7 +1,7 @@
 with
     previous_export as (
         select distinct email as venue_booking_email
-        from {{ source("raw", "qualtrics_exported_venue_account") }}
+        from {{ source("raw_legacy", "qualtrics_exported_venue_account") }}
         where
             calculation_month
             >= date_sub(date_trunc(date("{{ ds() }}"), month), interval 3 month)

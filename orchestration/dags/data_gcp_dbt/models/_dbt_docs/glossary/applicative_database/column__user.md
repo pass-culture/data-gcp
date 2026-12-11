@@ -82,7 +82,7 @@
 {% docs column__user_qpv_municipality %} Municipality (commune) label of the QPV containing the user's geocoded address, null if the user is not in a QPV. {% enddocs %}
 {% docs column__user_epci_code %} Code of the EPCI (Etablissement Public de Cooperation Intercommunale) where the user is located. {% enddocs %}
 {% docs column__user_density_macro_level %} Two-class density of the address of this history row: 'urbain' (municipal grid levels 1 to 4) or 'rural' (5 to 7), NULL when not located. Located like user_density_label of this table (geocoded coordinates when the address matches the latest geocoded one, else postal-code centroid). {% enddocs %}
-{% docs column__user_history_density_label %} String column. Density label of the address as entered at that point of the history. It is located from the user's geocoded coordinates when the row's address matches their latest geocoded address, otherwise from the centroid of the postal code. It often differs from user_density_label on the beneficiary tables even without a move, so do not compare the two. {% enddocs %}
+{% docs column__user_history_density_label %} String column. Density label of the address as entered at that point of the history. It is located from the geocode of that version's address, the same geocoding as user_density_label on the beneficiary tables, or from the centroid of the postal code while that address is waiting to be geocoded. {% enddocs %}
 {% docs column__info_history_rank %} Sequential rank of information changes for each user (0 = first record, 1 = second, etc.). {% enddocs %}
 {% docs column__has_confirmed %} Boolean flag indicating if the user confirmed their existing information (all fields remained the same compared to previous record). {% enddocs %}
 {% docs column__has_modified %} Boolean flag indicating if the user modified any of their information (at least one field changed compared to previous record). {% enddocs %}
@@ -90,3 +90,10 @@
 {% docs column__has_modified_address %} Boolean flag indicating if user address changed compared to previous record (normalized comparison). {% enddocs %}
 {% docs column__has_modified_city %} Boolean flag indicating if user city changed compared to previous record. {% enddocs %}
 {% docs column__has_modified_postal_code %} Boolean flag indicating if user postal code changed compared to previous record. {% enddocs %}
+{% docs column__user_address_month %} First day of the month the address applies to (state at the end of that month). {% enddocs %}
+{% docs column__user_address_declared_at %} When the address that applies to this month was declared (profile completion or profile modification). {% enddocs %}
+{% docs column__user_postal_code_department_code %} Department code derived from the declared postal code (postal_code_to_department_code macro, overseas collectivities and Corsica included). {% enddocs %}
+{% docs column__user_full_address %} Address string sent to the geocoding job, built with the user_full_address macro from the address, postal code and city. Key of the geocode of an address version. {% enddocs %}
+{% docs column__user_geocode_longitude %} Longitude returned by the geocoder for this address string. {% enddocs %}
+{% docs column__user_geocode_latitude %} Latitude returned by the geocoder for this address string. {% enddocs %}
+{% docs column__user_address_geocode_updated_at %} When the geocoding job produced this result. {% enddocs %}

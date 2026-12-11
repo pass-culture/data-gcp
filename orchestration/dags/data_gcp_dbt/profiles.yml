@@ -40,6 +40,7 @@ data_gcp_dbt:
       method: oauth
       priority: interactive
       project: "{{ env_var('GCP_PROJECT_ID', 'passculture-data-ehp') }}"
+      impersonate_service_account: "{{ 'sa-airflow-dags-rcs-stg-dbt@pc-data-stg.iam.gserviceaccount.com' if env_var('GCP_PROJECT_ID', 'passculture-data-ehp').startswith('pc-data-') else '' }}"
       threads: 1
       type: bigquery
     prod:
@@ -61,6 +62,7 @@ data_gcp_dbt:
       method: oauth
       priority: interactive
       project: pc-data-tst
+      impersonate_service_account: sa-airflow-dags-rcs-tst-dbt@pc-data-tst.iam.gserviceaccount.com
       threads: 1
       type: bigquery
     prd:
@@ -71,6 +73,7 @@ data_gcp_dbt:
       method: oauth
       priority: interactive
       project: pc-data-prd
+      impersonate_service_account: sa-airflow-dags-rcs-prd-dbt@pc-data-prd.iam.gserviceaccount.com
       threads: 1
       type: bigquery
 sandbox:

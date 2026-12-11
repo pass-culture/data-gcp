@@ -98,6 +98,8 @@ with
                 ) between date_sub(date('{{ ds() }}'), interval 10 day) and date(
                     '{{ ds() }}'
                 )  -- 3 + 7 days lag
+            {% else %}
+                and date(event_date) >= date_sub(date("{{ ds() }}"), interval 24 month)
             {% endif %}
     ),
 

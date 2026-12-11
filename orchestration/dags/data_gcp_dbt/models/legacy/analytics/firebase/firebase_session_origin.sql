@@ -75,6 +75,7 @@ with
                 between date_sub(date('{{ ds() }}'), interval 3 + 1 day) and date(
                     '{{ ds() }}'
                 )
+            {% else %} and event_date >= date_sub(date("{{ ds() }}"), interval 24 month)
             {% endif %}
     )
 

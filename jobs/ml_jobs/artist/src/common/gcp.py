@@ -21,6 +21,10 @@ def get_dates_from_bucket(gcs_path: str) -> list[str]:
     """
     Get all dates from the GCS path.
 
+    Only `<gcs_path>/YYYYMMDD/<file>` blobs count: nested files (e.g. the
+    extraction's `YYYYMMDD/raw/` dumps) are ignored, so a date folder holding
+    only those is not returned.
+
     Args:
         gcs_path (str): The GCS path to be used. (ex: gs://bucket-name/path/to/base/path)
     """
@@ -33,11 +37,7 @@ def get_dates_from_bucket(gcs_path: str) -> list[str]:
 
     dates = []
     for blob in blobs:
-        if len(blob.name.split("/")) > 3:
-            raise ValueError(
-                f"Invalid blob name {blob.name}. Expected format: {gcs_path}/YYYYMMDD/file"
-            )
-        elif len(blob.name.split("/")) == 3:
+        if len(blob.name.split("/")) == 3:
             dates.append(blob.name.split("/")[-2])
 
     return sorted(set(dates), reverse=True)

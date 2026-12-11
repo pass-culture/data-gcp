@@ -20,7 +20,7 @@ def _get_owner_slack_message(dag_tags):
     Get the slack message for the owner of the dag based on the environment and the tags.
     If the environment is prod, we ping the team, otherwise we just return the team name.
     """
-    ping = True if ENV_SHORT_NAME == "prod" else False
+    ping = ENV_SHORT_NAME in ("prod", "prd")
     if DAG_TAGS.DS.value in dag_tags:
         return SlackTeam.DS.get_slack_message(ping=ping)
     else:

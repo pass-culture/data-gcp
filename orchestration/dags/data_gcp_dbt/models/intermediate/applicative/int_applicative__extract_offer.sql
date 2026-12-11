@@ -20,7 +20,6 @@ with
             offer.offer_id_at_providers,
             offer.offer_last_provider_id,
             offer.offer_url,
-            offer.offer_duration_minutes,
             offer.offer_is_national,
             offer.offer_fields_updated,
             offer.offer_withdrawal_details,
@@ -34,12 +33,12 @@ with
             offer.booking_contact,
             offer.offerer_address_id,
             offer.offer_updated_date,
-            coalesce(product.description, offer.offer_description) as offer_description,
-            coalesce(product.product_extra_data, offer.offer_extra_data) as extra_data,
-            coalesce(product.ean, offer.offer_ean) as offer_ean,
             offer.offer_finalization_date,
             offer.offer_publication_date,
-            offer.scheduled_offer_bookability_date
+            offer.scheduled_offer_bookability_date,
+            coalesce(product.description, offer.offer_description) as offer_description,
+            coalesce(product.product_extra_data, offer.offer_extra_data) as extra_data,
+            coalesce(product.ean, offer.offer_ean) as offer_ean
         from {{ ref("int_raw__offer") }} as offer
         left join
             {{ ref("int_applicative__product") }} as product
@@ -67,7 +66,6 @@ select
     offer.offer_last_provider_id,
     offer.offer_description,
     offer.offer_url,
-    offer.offer_duration_minutes,
     offer.offer_is_national,
     offer.extra_data as offer_extra_data,
     offer.offer_ean,

@@ -7,27 +7,16 @@ on:
       - opened
       - synchronize
       - edited
-  workflow_run:
-    workflows:
-      - on_schedule_rerun_check_hour
-    types:
-      - completed
+
+permissions: {}
 
 jobs:
   check_time:
     runs-on: ubuntu-latest
     steps:
-      - name: Get current time in Paris timezone with daylight saving
-        id: get_time
-        run: |
-          # Get current Paris hour (00–23) by adjusting UTC time
-          paris_hour="$(TZ='Europe/Paris' date +'%H')"
-          echo "PARIS_HOUR=$paris_hour" >> "$GITHUB_ENV"
-
       - name: Block merge if outside allowed hours (unless HF)
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
-          PARIS_HOUR: ${{ env.PARIS_HOUR }}
         run: |
           echo "PR title: $PR_TITLE"
           # If title starts with "(HF)", allow immediately
@@ -36,6 +25,8 @@ jobs:
             exit 0
           fi
 
+          # Get current Paris hour (00–23), daylight saving included
+          PARIS_HOUR="$(TZ='Europe/Paris' date +'%H')"
           echo "Paris hour: $PARIS_HOUR"
           # Block merges outside 12:00–18:00 Europe/Paris
           if [ "$((10#$PARIS_HOUR))" -ge 18 ] || [ "$((10#$PARIS_HOUR))" -lt 12 ]; then

@@ -1,7 +1,7 @@
 """Tests for src/extraction/wikidata_extraction.py — no network calls needed.
 
 extract_query's fetch/retry behavior is exercised through
-src/extraction/qlever.py, which it calls into — see tests/utils/qlever_test.py —
+src/extraction/sparql.py, which it calls into — see tests/utils/sparql_test.py —
 and through tests/extract_from_wikidata_test.py's `extract` tests.
 """
 
@@ -48,7 +48,7 @@ class TestExtractQuery:
     def test_sharded_target_fetches_and_concatenates_every_shard(self):
         assert QUERY_CONFIGS["book"].sharded
         with patch(
-            "src.extraction.wikidata_extraction.fetch_wikidata_qlever_csv",
+            "src.extraction.wikidata_extraction.fetch_wikidata_sparql_csv",
             side_effect=_fake_fetch,
         ) as mock_fetch:
             df = extract_query("book")
@@ -56,12 +56,12 @@ class TestExtractQuery:
         assert list(df["wikidata_id"]) == [f"Q1{shard}" for shard in SHARDS]
 
     def test_unsharded_target_fetches_once(self):
-        assert not QUERY_CONFIGS["gkg"].sharded
+        assert not QUERY_CONFIGS["music_ids"].sharded
         with patch(
-            "src.extraction.wikidata_extraction.fetch_wikidata_qlever_csv",
+            "src.extraction.wikidata_extraction.fetch_wikidata_sparql_csv",
             side_effect=_fake_fetch,
         ) as mock_fetch:
-            df = extract_query("gkg")
+            df = extract_query("music_ids")
         assert mock_fetch.call_count == 1
         assert list(df["wikidata_id"]) == ["Q42"]
 

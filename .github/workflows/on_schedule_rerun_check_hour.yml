@@ -3,14 +3,14 @@ on:
   schedule:
     - cron: "0 10,11,16,17 * * 1-5" # Paris time with both daylight savings in UTC during weekdays
 
-permissions:
-  contents: write
-  pull-requests: write
-  actions: write
+permissions: {}
 
 jobs:
   re-run-worflow:
     runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read  # list the open PRs
+      actions: write  # re-run their merge window check
     steps:
       - name: List workflow open branch with associated PR
         env:

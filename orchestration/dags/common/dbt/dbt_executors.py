@@ -16,6 +16,7 @@ import yaml
 from airflow.exceptions import AirflowSkipException
 from common.access_gcp_secrets import access_secret_data
 from common.config import (
+    APPLICATIVE_EXTERNAL_CONNECTION_ID,
     ENV_SHORT_NAME,
     GCP_PROJECT_ID,
     PATH_TO_DBT_PROJECT,
@@ -77,7 +78,7 @@ def get_record_key_salt() -> str:
     salt = access_secret_data(GCP_PROJECT_ID, RECORD_KEY_SALT_SECRET_ID)
     if salt:
         return salt
-    if ENV_SHORT_NAME == "prod":
+    if ENV_SHORT_NAME in ("prod", "prd"):
         raise ValueError(f"Missing secret {RECORD_KEY_SALT_SECRET_ID} in prod")
     logging.warning(f"Secret {RECORD_KEY_SALT_SECRET_ID} not found, using no salt")
     return ""
@@ -130,6 +131,11 @@ def run_dbt_command(
     try:
         # Passed as env var rather than dbt var to keep it out of the logged command
         os.environ["DBT_RECORD_KEY_SALT"] = get_record_key_salt()
+        # dbt models read this env var directly: force the datacenter-aware value
+        # from config.py instead of the worker's (possibly old DC) env var
+        os.environ["APPLICATIVE_EXTERNAL_CONNECTION_ID"] = (
+            APPLICATIVE_EXTERNAL_CONNECTION_ID
+        )
 
         # Initialize dbt runner
         dbt = dbtRunner()

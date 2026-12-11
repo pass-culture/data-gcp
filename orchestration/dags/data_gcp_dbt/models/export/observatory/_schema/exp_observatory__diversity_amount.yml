@@ -1,0 +1,46 @@
+version: 2
+
+models:
+  - name: exp_observatory__diversity_amount
+    description: "{{ doc('description__exp_observatory__diversity_amount') }}"
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - territory_code
+              - quarter_month
+    columns:
+      - name: territory_code
+        data_type: STRING
+        description: "{{ doc('column__observatory__territory_code') }}"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('exp_observatory__territory_department')
+                field: territory_code
+      - name: last_month
+        data_type: DATE
+        description: "{{ doc('column__observatory__last_month') }}"
+        data_tests:
+          - not_null
+      - name: quarter_month
+        data_type: DATE
+        description: "{{ doc('column__observatory__quarter_month') }}"
+        data_tests:
+          - not_null
+      - name: period
+        data_type: STRING
+        description: "{{ doc('column__observatory__period') }}"
+        data_tests:
+          - not_null
+      - name: avg_deposit_amount_at_expiration
+        data_type: INT64
+        description: "{{ doc('column__observatory__avg_deposit_amount_at_expiration') }}"
+        data_tests:
+          - not_null
+      - name: avg_actual_amount_spent_at_expiration
+        data_type: INT64
+        description: "{{ doc('column__observatory__avg_actual_amount_spent_at_expiration') }}"
+        data_tests:
+          - not_null

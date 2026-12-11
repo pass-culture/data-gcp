@@ -1,0 +1,13 @@
+[project]
+name = "vm-logging-test"
+version = "0.1.0"
+description = "Dummy VM job to test deferrable VM job logging to the vm_jobs/ GCS prefix"
+requires-python = ">=3.12"
+dependencies = []
+
+[tool.ruff]
+target-version = 'py312'
+lint.select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.uv]
+exclude-newer = "7 days"

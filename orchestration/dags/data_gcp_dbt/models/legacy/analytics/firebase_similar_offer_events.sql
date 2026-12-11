@@ -44,4 +44,5 @@ where
     {% if is_incremental() %}
         and event_date
         between date_sub(date("{{ ds() }}"), interval 2 day) and date("{{ ds() }}")
+    {% else %} and event_date >= date_sub(date("{{ ds() }}"), interval 24 month)
     {% endif %}

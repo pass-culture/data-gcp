@@ -18,7 +18,7 @@ NEW_ID_COLUMNS = [
 
 
 def _make_raw_df(**kwargs) -> pd.DataFrame:
-    """Build a minimal raw DataFrame as returned by fetch_wikidata_qlever_csv (main queries)."""
+    """Build a minimal raw DataFrame as returned by fetch_wikidata_sparql_csv (main queries)."""
     defaults = {
         "wikidata_id": [
             "https://www.wikidata.org/entity/Q1",

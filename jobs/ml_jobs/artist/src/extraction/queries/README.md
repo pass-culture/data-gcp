@@ -1,7 +1,7 @@
 # Wikidata extraction query templates
 
 This folder holds the Jinja2 SPARQL templates that `cli/extraction.py` renders
-and sends to QLever (`https://qlever.cs.uni-freiburg.de/api/wikidata`).
+and sends to the Wikidata SPARQL endpoint (`https://query-next.wikidata.org/sparql`).
 `src/extraction/wikidata_config.py` is the config layer: it defines, per domain
 (`music`, `book`, `movie`, `gkg`, ...), which entity types and external-ID
 properties to match and which template to render them with — the
@@ -19,12 +19,11 @@ It isn't a template itself and is never passed to `render_query`.
 ## Templates
 
 One query per target. Targets with `sharded=True` in `QUERY_CONFIGS` (music,
-book, movie) are sent as 10 requests instead of one: `entity_filter()` takes a
+book, movie, gkg) are sent as 10 requests instead of one: `entity_filter()` takes a
 `shard` digit and keeps only Q-ids ending with it
 (`FILTER(STRENDS(STR(?wikidata_id), "<d>"))`), and `extract_query`
-concatenates the 10 results. QLever streams its results and gives up on a
-response that takes too long to send ("Operation timed out"), which these full
-queries hit. The last digit splits entities into disjoint, roughly equal
+concatenates the 10 results. The SPARQL server gives up on a response that
+takes too long to send ("Operation timed out"), which these full queries hit. The last digit splits entities into disjoint, roughly equal
 slices, with no pagination state. Because every subquery reuses
 `entity_filter()`, each of them shrinks too, not just the final join.
 
@@ -48,9 +47,8 @@ slices, with no pagination state. Because every subquery reuses
   full cross-product per entity (aliases_fr × aliases_en × professions ×
   genres × languages) before `GROUP_CONCAT(DISTINCT ...)` collapses it back
   down — for a richly-documented entity that's a real cost, and it's exactly
-  what caused the QLever HTTP 429/500 timeouts that an earlier version of
-  these queries used to hit (see git history: `fix(sparql): optimize Wikidata
-  extraction queries for QLever`). Isolating each field avoids the
+  what caused the HTTP 429/500 timeouts that an earlier version of these
+  queries used to hit (see commit `b9b03fe0c`, #5630). Isolating each field avoids the
   cross-product entirely, at the cost of re-deriving the entity filter once
   per field — a cost that's fine at this population size (movie's ~583K
   candidates complete reliably today) but does **not** scale to a

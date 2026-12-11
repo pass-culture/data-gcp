@@ -1,14 +1,22 @@
 with
     -- one row per user, month and department: a user active on several days of a
-    -- month is counted, and keyed, once
+    -- month is counted, and keyed, once. The department is the address declared at
+    -- the end of that month; the current address only for a user with none declared
     user_deposit as (
         select distinct
             dud.user_id,
-            dud.user_department_code as department_code,
+            coalesce(
+                monthly_address.user_department_code, dud.user_department_code
+            ) as department_code,
             date(date_trunc(dud.deposit_active_date, month)) as deposit_active_month,
             date_diff(dud.deposit_active_date, dud.user_birth_date, month)
             / 12.0 as user_decimal_age
         from {{ ref("int_global__daily_deposit") }} as dud
+        left join
+            {{ ref("int_history__user_monthly_address") }} as monthly_address
+            on dud.user_id = monthly_address.user_id
+            and date(date_trunc(dud.deposit_active_date, month))
+            = monthly_address.partition_month
         where dud.deposit_active_date >= date("{{ var('PASS_START_DATE') }}")
     ),
 

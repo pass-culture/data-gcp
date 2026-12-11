@@ -525,8 +525,8 @@ models:
         data_type: INT64
         description: "{{ doc('column__observatory__share_deposit_spent') }}"
 
-  - name: exp_observatory__institution_activity_series
-    description: "{{ doc('description__exp_observatory__institution_activity_series') }}"
+  - name: exp_observatory__institution_engaged_share_cumulative
+    description: "{{ doc('description__exp_observatory__institution_engaged_share_cumulative') }}"
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

@@ -7,4 +7,8 @@ description: Description of the `exp_observatory__diversity_amount` table.
 Series of the block diversity_amount: average amount granted and spent by the
 young people whose credit expired in the quarter, over the 9 last complete
 quarters.
+
+Display layer of the observatory export: values as published on the site (shares
+from 0 to 100 rounded as on screen, amounts in whole euros, public labels). The
+raw values are in export_base.
 {% enddocs %}

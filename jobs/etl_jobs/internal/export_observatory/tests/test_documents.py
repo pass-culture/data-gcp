@@ -44,6 +44,12 @@ def test_page_values(files):
     assert page["institution_activity"]["series"][0]["points"] == [["2026-06", 93.5]]
 
 
+def test_schools_series_shows_the_year_then_the_previous_one(files):
+    series = files["territories/D69.json"]["blocks"]["institution_activity"]["series"]
+    assert [s["code"] for s in series] == ["2025-2026", "2024-2025"]
+    assert series[1]["points"] == [["2025-06", 90.1]]
+
+
 def test_page_without_rows_is_all_not_available(files):
     page = files["territories/D01.json"]["blocks"]
     assert all(block == {"secret_status": "not_available"} for block in page.values())

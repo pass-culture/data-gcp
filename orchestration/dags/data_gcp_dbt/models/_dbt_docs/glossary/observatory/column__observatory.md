@@ -121,9 +121,9 @@ Month of the ADAGE snapshot read.
 {% enddocs %}
 
 {% docs column__observatory__total_bookings %}
-Used individual bookings received by the venues since January 2022; null when under the statistical secret.
+Used individual bookings received by the venues since EXPORT_START_DATE (January 2022); null when under the statistical secret.
 {% enddocs %}
 
 {% docs column__observatory__total_collective_bookings %}
-Confirmed collective bookings over the period of the block (school year, or since January 2022 for venues); null when under the statistical secret.
+Confirmed collective bookings over the period of the block (school year, or since EXPORT_START_DATE for venues); null when under the statistical secret.
 {% enddocs %}

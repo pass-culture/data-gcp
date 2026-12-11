@@ -79,8 +79,8 @@ def rows_by_table():
         ],
         "beneficiary_coverage": [
             row(
-                series_code="19",
-                series_label="18 ans",
+                milestone_age=19,
+                age_label="18 ans",
                 partition_month=dt.date(2026, month, 1),
                 coverage_rate=80.0 + month / 10,
             )
@@ -125,12 +125,12 @@ def rows_by_table():
         ],
         "institution_engaged_share_cumulative": [
             row(
-                series_code="2024-2025",
+                scholar_year="2024-2025",
                 partition_month=dt.date(2025, 6, 1),
                 share_engaged_institutions=90.1,
             ),
             row(
-                series_code="2025-2026",
+                scholar_year="2025-2026",
                 partition_month=dt.date(2026, 6, 1),
                 share_engaged_institutions=93.5,
             ),

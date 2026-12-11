@@ -4,7 +4,7 @@
 {% docs column__reco_total_bookings_last_28_days %} Total number of bookings for a given item made during the last 28 days. {% enddocs %}
 {% docs column__reco_item_is_underage_recommendable %} Indicates if the item is recommendable for underage users. {% enddocs %}
 {% docs column__reco_item_is_sensitive %} Indicates if the item is considered sensitive. {% enddocs %}
-{% docs column__reco_item_is_restrained %} Indicates if the item is restrained. {% enddocs %}
+{% docs column__reco_item_is_restrained %} Indicates if the item is restrained (excluded book GTL, see `ml_reco__restrained_item`; GTL offered in the QPI are never restrained). {% enddocs %}
 {% docs column__reco_total_offers %} Indicates the number of offers for a give item. {% enddocs %}
 {% docs column__reco_mean_semantic_embedding %} Mean value of the semantic embedding for a given item. {% enddocs %}
 {% docs column__reco_booking_trend %} Trend of bookings for a given item. {% enddocs %}

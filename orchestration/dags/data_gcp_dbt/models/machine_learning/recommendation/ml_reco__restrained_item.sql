@@ -1,9 +1,25 @@
 {{ config(materialized="view") }}
 
+{#- GTL level 2 offered in the QPI: never restrained nor blocked -#}
+{%- set qpi_gtl_prefixes = {
+    "0403": "Arts de la table / Gastronomie",
+    "0903": "Géographie",
+    "0904": "Géographie du monde",
+    "0905": "Histoire",
+    "0908": "Philosophie",
+    "0909": "Psychologie / Psychanalyse",
+    "0911": "Sciences politiques & Politique",
+    "0913": "Archéologie",
+} -%}
 select
     eod.item_id,
     max(
         case
+            -- QPI exception
+            when
+                substr(eim.titelive_gtl_id, 1, 4)
+                in ('{{ qpi_gtl_prefixes.keys() | join("', '") }}')
+            then false
             -- LVL1
             when eim.titelive_gtl_id like "07%"
             then true  -- "Religion & Esotérisme"
@@ -52,6 +68,11 @@ select
     ) as restrained,
     max(
         case
+            -- QPI exception
+            when
+                substr(eim.titelive_gtl_id, 1, 4)
+                in ('{{ qpi_gtl_prefixes.keys() | join("', '") }}')
+            then false
             -- LVL1
             when eim.titelive_gtl_id like "09%"
             then true  -- "Sciences humaines & sociales"

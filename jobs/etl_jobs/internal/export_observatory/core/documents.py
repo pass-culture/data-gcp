@@ -61,7 +61,7 @@ def page_blocks(page: dict[str, list[Row]]) -> dict[str, dict]:
         "diversity_amount": blocks.diversity_amount(page["diversity_amount"]),
         "institution_activity": blocks.institution_activity(
             page["institution_activity"],
-            page["institution_activity_series"],
+            page["institution_engaged_share_cumulative"],
             INSTITUTION_ACTIVITY_FIELDS,
         ),
         "student_coverage": blocks.fields_block(

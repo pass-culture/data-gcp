@@ -11,7 +11,7 @@ TABLES = [
     "diversity_by_category",
     "diversity_amount",
     "institution_activity",
-    "institution_activity_series",
+    "institution_engaged_share_cumulative",
     "student_coverage",
     "institution_booking_collective_by_domain",
     "institution_booking_collective_by_format",

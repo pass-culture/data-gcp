@@ -123,7 +123,7 @@ def rows_by_table():
                 share_deposit_spent=65,
             )
         ],
-        "institution_activity_series": [
+        "institution_engaged_share_cumulative": [
             row(
                 series_code="2024-2025",
                 partition_month=dt.date(2025, 6, 1),

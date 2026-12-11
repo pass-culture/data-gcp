@@ -416,8 +416,11 @@ class BaseSSHGCEOperator(BaseOperator):
         self.log.info(f"Running command: {self.command}")
         return job_manager.run_ssh_client_command(self.command)
 
-    def _status_uri(self, run_id: str) -> t.Optional[str]:
-        """gs:// folder where the VM publishes the job state ("gcs" monitor), else None."""
+    def _status_uri(
+        self, run_id: str, try_number: int = 1, map_index: int = -1
+    ) -> t.Optional[str]:
+        """gs:// folder where the VM publishes the job state ("gcs" monitor), else None.
+        One folder per task-instance attempt, laid out like Airflow task logs."""
         if self.deferrable_monitor != "gcs":
             return None
         if not VM_JOBS_BASE_URI:
@@ -426,19 +429,37 @@ class BaseSSHGCEOperator(BaseOperator):
                 "bucket or VM_JOBS_BASE_URI env var)"
             )
         return vm_job_status_uri(
-            VM_JOBS_BASE_URI, self.dag_id, f"{self.task_id}_{run_id}"
+            VM_JOBS_BASE_URI,
+            dag_id=self.dag_id,
+            run_id=run_id,
+            task_id=self.task_id,
+            try_number=try_number,
+            map_index=map_index,
         )
+
+    def _gcs_job_id(self, run_id: str, try_number: int, map_index: int) -> str:
+        """Per-attempt job folder name on the VM ("gcs" monitor only), so an older
+        attempt still running there cannot overwrite this attempt's files."""
+        job_id = f"{self.task_id}_{run_id}_try{try_number}"
+        return f"{job_id}_map{map_index}" if map_index >= 0 else job_id
 
     def run_deferrable(self, context, ssh_hook: ComputeEngineSSHHook):
         run_id = str(context.get("run_id", datetime.now().strftime("%Y%m%d%H%M%S")))
-        status_uri = self._status_uri(run_id)
+        task_instance = context["task_instance"]
+        try_number = int(getattr(task_instance, "try_number", None) or 1)
+        map_index = getattr(task_instance, "map_index", -1)
+        map_index = -1 if map_index is None else int(map_index)
+        status_uri = self._status_uri(run_id, try_number, map_index)
         job_manager = DeferrableSSHGCEJobManager(
             task_id=self.task_id,
             run_id=run_id,
-            task_instance=context["task_instance"],
+            task_instance=task_instance,
             hook=ssh_hook,
             environment=self.environment,
             status_uri=status_uri,
+            job_id=(
+                self._gcs_job_id(run_id, try_number, map_index) if status_uri else None
+            ),
         )
         self.log.info(f"Running command: {self.command}")
         result = job_manager.run_ssh_client_command(self.command)

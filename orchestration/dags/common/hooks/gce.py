@@ -184,18 +184,39 @@ class SSHGCEJobManager:
         return str(result)
 
 
-def vm_job_status_uri(base_uri: str, dag_id: str, job_id: str) -> str:
-    """gs:// folder of a VM job's published state: <base_uri>/<dag_id>/<job_id>, with
-    characters outside [A-Za-z0-9._=-] (e.g. ':' and '+' of run ids) replaced by '_'.
+def vm_job_status_uri(
+    base_uri: str,
+    dag_id: str,
+    run_id: str,
+    task_id: str,
+    try_number: int,
+    map_index: int = -1,
+) -> str:
+    """gs:// folder of one task-instance attempt's published VM job state, laid out like
+    Airflow task logs (log_filename_template):
+    <base_uri>/dag_id=<dag>/run_id=<run>/task_id=<task>/[map_index=<i>/]attempt=<n>.
+    map_index appears only for mapped tasks (>= 0). Characters outside
+    [A-Za-z0-9._:+=-] (e.g. '/', spaces, gsutil wildcards) are replaced by '_'; the ':'
+    and '+' of run ids are kept, as in Airflow log paths.
 
-    >>> vm_job_status_uri("gs://logs/vm_jobs/", "my_dag", "train_manual__2026-12-10T08:55:06+00:00")
-    'gs://logs/vm_jobs/my_dag/train_manual__2026-12-10T08_55_06_00_00'
+    >>> vm_job_status_uri("gs://logs/vm_jobs/", "my_dag", "manual__2026-12-10T08:55:06+00:00", "train", 1)
+    'gs://logs/vm_jobs/dag_id=my_dag/run_id=manual__2026-12-10T08:55:06+00:00/task_id=train/attempt=1'
+    >>> vm_job_status_uri("gs://logs/vm_jobs", "d", "my/run", "grp.t", 2, map_index=3)
+    'gs://logs/vm_jobs/dag_id=d/run_id=my_run/task_id=grp.t/map_index=3/attempt=2'
     """
 
     def safe(part: str) -> str:
-        return re.sub(r"[^A-Za-z0-9._=-]", "_", part)
+        return re.sub(r"[^A-Za-z0-9._:+=-]", "_", str(part))
 
-    return f"{base_uri.rstrip('/')}/{safe(dag_id)}/{safe(job_id)}"
+    parts = [
+        f"dag_id={safe(dag_id)}",
+        f"run_id={safe(run_id)}",
+        f"task_id={safe(task_id)}",
+    ]
+    if map_index is not None and int(map_index) >= 0:
+        parts.append(f"map_index={int(map_index)}")
+    parts.append(f"attempt={int(try_number)}")
+    return "/".join([base_uri.rstrip("/"), *parts])
 
 
 class DeferrableSSHGCEJobManager(SSHGCEJobManager):
@@ -212,13 +233,17 @@ class DeferrableSSHGCEJobManager(SSHGCEJobManager):
         *args,
         status_uri: t.Optional[str] = None,
         heartbeat_interval: int = 60,
+        job_id: t.Optional[str] = None,
         **kwargs,
     ):
         """status_uri: gs:// folder where the VM publishes the job state (status,
         heartbeat, output_tail, output.log) for DeferrableGCSJobMonitorTrigger; None
-        keeps the SSH-only behaviour (state read over SSH by the triggerer)."""
+        keeps the SSH-only behaviour (state read over SSH by the triggerer).
+        job_id: name of the job folder on the VM (~/airflow_jobs/<job_id>); defaults to
+        <task_id>_<run_id>, which DeferrableSSHJobMonitorTrigger rebuilds, so only
+        override it in GCS mode (e.g. one folder per attempt)."""
         self.run_id = run_id
-        self.job_id = f"{task_id}_{str(run_id)}"
+        self.job_id = job_id or f"{task_id}_{str(run_id)}"
         self.status_uri = status_uri
         self.heartbeat_interval = heartbeat_interval
         self._ssh_executor = None  # Instance-level executor, not class-level
@@ -287,9 +312,12 @@ class DeferrableSSHGCEJobManager(SSHGCEJobManager):
         ``status`` (running, then completed / failed / interrupted), ``heartbeat``
         (UTC time, every heartbeat_interval seconds while the job runs),
         ``output_tail`` (last 1000 lines, with each heartbeat and before the final
-        status) and ``output.log`` (full output, at the end). GCS uploads never fail
-        the job. The tail is uploaded before the final status, so a reader that sees
-        the final status also gets the final tail."""
+        status) and ``output.log`` (full output, at the end). The first ``running``
+        status upload is checked: if the VM cannot write to ``status_uri``, the
+        submission exits 1 before starting the job, instead of letting the triggerer
+        wait for a status that never comes. Later uploads never fail the job. The tail
+        is uploaded before the final status, so a reader that sees the final status
+        also gets the final tail."""
         return f"""
             JOB_DIR={self._job_dir}
             STATUS_URI={shlex.quote(self.status_uri)}
@@ -307,7 +335,14 @@ class DeferrableSSHGCEJobManager(SSHGCEJobManager):
             : > "$JOB_DIR/output"
             echo "running" > "$JOB_DIR/status"
             sync
-            echo "running" | gs_put status
+            # Checked upload: without it the triggerer would never see this job
+            if ! echo "running" | gsutil -q cp - "$STATUS_URI/status"; then
+                echo "failed" > "$JOB_DIR/status"
+                MSG="ERROR: cannot write to $STATUS_URI: check that the VM service account can write to the bucket"
+                echo "$MSG" >&2
+                echo "$MSG"
+                exit 1
+            fi
 
             (
                 trap 'set_status failed; exit 1' ERR

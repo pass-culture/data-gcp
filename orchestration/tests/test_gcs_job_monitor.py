@@ -29,25 +29,54 @@ if [ "$src" = "-" ]; then cat > "$path"; else cp "$src" "$path"; fi
 """
 
 
-def test_vm_job_status_uri_is_path_safe():
+def test_vm_job_status_uri_follows_airflow_log_layout():
     assert (
         vm_job_status_uri(
-            "gs://logs/vm_jobs/", "dag", "train_manual__2026-12-10T08:55:06+00:00"
+            "gs://logs/vm_jobs/",
+            dag_id="dag",
+            run_id="manual__2026-12-10T08:55:06+00:00",
+            task_id="grp.train",
+            try_number=1,
         )
-        == "gs://logs/vm_jobs/dag/train_manual__2026-12-10T08_55_06_00_00"
+        == "gs://logs/vm_jobs/dag_id=dag/run_id=manual__2026-12-10T08:55:06+00:00"
+        "/task_id=grp.train/attempt=1"
     )
+
+
+def test_vm_job_status_uri_mapped_task_and_unsafe_characters():
+    assert (
+        vm_job_status_uri("gs://logs/vm_jobs", "dag", "my run/*", "t", 2, map_index=3)
+        == "gs://logs/vm_jobs/dag_id=dag/run_id=my_run__/task_id=t/map_index=3/attempt=2"
+    )
+
+
+def test_each_attempt_gets_its_own_folder():
+    uris = {
+        vm_job_status_uri("gs://b/vm_jobs", "d", "r", "t", try_number)
+        for try_number in (1, 2)
+    }
+    mapped = {
+        vm_job_status_uri("gs://b/vm_jobs", "d", "r", "t", 1, map_index)
+        for map_index in (-1, 0, 1)
+    }
+    assert len(uris) == 2 and len(mapped) == 3
 
 
 # ------------------------------------------------------------------ VM side (real bash)
 
 
-def run_job(tmp_path, command, heartbeat_interval=1):
+STATUS_URI = "gs://bucket/vm_jobs/dag_id=dag/run_id=manual__run/task_id=train/attempt=1"
+JOB_ID = "train_manual__run_try1"
+
+
+def submit_job(tmp_path, command, heartbeat_interval=1, gsutil_script=FAKE_GSUTIL):
     """Run the GCS deferrable wrapper of `command` in bash, with a fake gsutil writing to
-    tmp_path/gcs and HOME in tmp_path; returns (published folder, local job folder)."""
+    tmp_path/gcs and HOME in tmp_path; returns (completed process, published folder,
+    local job folder)."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     gsutil = bin_dir / "gsutil"
-    gsutil.write_text(FAKE_GSUTIL)
+    gsutil.write_text(gsutil_script)
     gsutil.chmod(gsutil.stat().st_mode | stat.S_IEXEC)
     manager = DeferrableSSHGCEJobManager(
         task_id="train",
@@ -55,8 +84,9 @@ def run_job(tmp_path, command, heartbeat_interval=1):
         hook=MagicMock(),
         environment={},
         run_id="manual__run",
-        status_uri="gs://bucket/vm_jobs/dag/train_manual__run",
+        status_uri=STATUS_URI,
         heartbeat_interval=heartbeat_interval,
+        job_id=JOB_ID,
     )
     env = {
         **os.environ,
@@ -71,10 +101,16 @@ def run_job(tmp_path, command, heartbeat_interval=1):
         text=True,
         timeout=30,
     )
+    published = tmp_path / "gcs" / STATUS_URI.removeprefix("gs://")
+    local = tmp_path / "airflow_jobs" / JOB_ID
+    return out, published, local
+
+
+def run_job(tmp_path, command, **kwargs):
+    """submit_job that must succeed; returns (published folder, local job folder)."""
+    out, published, local = submit_job(tmp_path, command, **kwargs)
     assert out.returncode == 0, out.stderr
-    assert out.stdout.strip().endswith("train_manual__run")  # job id returned
-    published = tmp_path / "gcs" / "bucket/vm_jobs/dag/train_manual__run"
-    local = tmp_path / "airflow_jobs" / "train_manual__run"
+    assert out.stdout.strip().endswith(JOB_ID)  # job id returned
     return published, local
 
 
@@ -107,6 +143,30 @@ def test_vm_publishes_failed_with_the_log_tail(tmp_path):
     assert "boom" in (published / "output_tail").read_text()
 
 
+def test_submission_fails_when_the_vm_cannot_write_the_status(tmp_path):
+    out, published, local = submit_job(
+        tmp_path, "sh -c 'echo never'", gsutil_script="#!/bin/bash\nexit 1\n"
+    )
+    assert out.returncode == 1
+    assert "cannot write to" in out.stdout and STATUS_URI in out.stdout
+    assert (local / "status").read_text().strip() == "failed"
+    assert not (local / "pid").exists()  # the job was never started
+
+
+def test_later_upload_errors_do_not_fail_the_job(tmp_path):
+    # Only "status" uploads succeed: heartbeat, output_tail and output.log fail
+    only_status = FAKE_GSUTIL.replace(
+        "shift\nshift\n",
+        'shift\nshift\ncase "$2" in */status) ;; *) exit 1 ;; esac\n',
+    )
+    published, local = run_job(
+        tmp_path, "sh -c 'echo hello'", gsutil_script=only_status
+    )
+    assert wait_final_status(published) == "completed"
+    assert not (published / "output.log").exists()
+    assert (local / "status").read_text().strip() == "completed"
+
+
 def test_ssh_mode_command_is_unchanged_without_status_uri():
     manager = DeferrableSSHGCEJobManager(
         task_id="train",
@@ -117,6 +177,7 @@ def test_ssh_mode_command_is_unchanged_without_status_uri():
     )
     command = manager._deferrable_command("echo hi")
     assert "gsutil" not in command and "heartbeat" not in command
+    assert manager.job_id == "train_r"  # rebuilt as such by the SSH trigger
 
 
 # ------------------------------------------------------------------ triggerer side
@@ -267,8 +328,14 @@ def test_operator_monitor_selection(test_dag, monkeypatch):
         dag=test_dag,
     )
     assert (
-        gcs._status_uri("manual__r:1") == "gs://logs/vm_jobs/test_dag/train_manual__r_1"
+        gcs._status_uri("manual__r:1")
+        == "gs://logs/vm_jobs/dag_id=test_dag/run_id=manual__r:1/task_id=train/attempt=1"
     )
+    assert gcs._status_uri("r", try_number=2, map_index=0).endswith(
+        "/task_id=train/map_index=0/attempt=2"
+    )
+    assert gcs._gcs_job_id("r", 2, -1) == "train_r_try2"
+    assert gcs._gcs_job_id("r", 1, 0) == "train_r_try1_map0"
     ssh = SSHGCEOperator(
         task_id="train_ssh",
         instance_name="vm",
@@ -290,3 +357,45 @@ def test_operator_monitor_selection(test_dag, monkeypatch):
             deferrable_monitor="http",
             dag=test_dag,
         )
+
+
+def test_run_deferrable_uses_the_attempt_for_vm_and_trigger(test_dag, monkeypatch):
+    """The same per-attempt status_uri goes to the VM (job manager) and the trigger."""
+    monkeypatch.setattr(operators, "VM_JOBS_BASE_URI", "gs://logs/vm_jobs")
+    managers = []
+
+    class FakeManager:
+        def __init__(self, **kwargs):
+            managers.append(kwargs)
+
+        def run_ssh_client_command(self, command):
+            return managers[-1]["job_id"] + "\n"
+
+    monkeypatch.setattr(operators, "DeferrableSSHGCEJobManager", FakeManager)
+    op = SSHGCEOperator(
+        task_id="train",
+        instance_name="vm",
+        command="echo hi",
+        base_dir="x",
+        deferrable=True,
+        deferrable_monitor="gcs",
+        dag=test_dag,
+    )
+    deferred = []
+    monkeypatch.setattr(
+        op, "defer", lambda trigger, method_name: deferred.append(trigger)
+    )
+    for try_number in (1, 2):
+        ti = MagicMock(try_number=try_number, map_index=-1)
+        op.run_deferrable({"run_id": "manual__r", "task_instance": ti}, MagicMock())
+
+    expected = [
+        f"gs://logs/vm_jobs/dag_id=test_dag/run_id=manual__r/task_id=train/attempt={n}"
+        for n in (1, 2)
+    ]
+    assert [m["status_uri"] for m in managers] == expected
+    assert [t.status_uri for t in deferred] == expected
+    assert [m["job_id"] for m in managers] == [
+        "train_manual__r_try1",
+        "train_manual__r_try2",
+    ]

@@ -4,6 +4,30 @@
 {{ config(pre_hook="{{create_humanize_id_function()}}") }}
 
 with
+    {% if use_stg_synthetic_data() %}
+        synthetic_birth_date as ({{ stg_synthetic_birth_date() }}),
+
+        user_source as (
+            select
+                u.* replace (
+                    if(
+                        u.user_birth_date = datetime("2001-01-01"),
+                        coalesce(datetime(s.birth_date), u.user_birth_date),
+                        u.user_birth_date
+                    ) as user_birth_date,
+                    if(
+                        u.user_validated_birth_date = date("2001-01-01"),
+                        coalesce(s.birth_date, u.user_validated_birth_date),
+                        u.user_validated_birth_date
+                    ) as user_validated_birth_date
+                )
+            from {{ source("raw", "applicative_database_user") }} as u
+            left join synthetic_birth_date as s on u.user_id = s.user_id
+        ),
+    {% else %}
+        user_source as (select * from {{ source("raw", "applicative_database_user") }}),
+    {% endif %}
+
     int_applicative__user as (
         select
             u.user_id,
@@ -59,7 +83,6 @@ with
                 then u.user_birth_date
                 when u.user_role is null
                 then u.user_birth_date
-                else null
             end as user_birth_date,
             u.user_school_type,
             u.user_is_active,
@@ -74,7 +97,7 @@ with
             u.user_cultural_survey_id,
             not u.user_needs_to_fill_cultural_survey as user_has_filled_cultural_survey,
             current_date as reference_date
-        from {{ source("raw", "applicative_database_user") }} as u
+        from user_source as u
         where
             u.user_role in ("UNDERAGE_BENEFICIARY", "BENEFICIARY", "FREE_BENEFICIARY")
             or u.user_role is null  -- to include general public users (no role)

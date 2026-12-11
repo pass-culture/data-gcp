@@ -1,4 +1,8 @@
 with
+    {% if use_stg_synthetic_data() %}
+        synthetic_pupils as ({{ stg_synthetic_adage_pupils() }}),
+    {% endif %}
+
     last_day_of_month as (
         select
             date_trunc(date, month) as partition_month,
@@ -47,6 +51,41 @@ select
     coverage_aggregated.academy_name,
     coverage_aggregated.department_code,
     coverage_aggregated.department_name,
-    coverage_aggregated.total_eligible_students,
-    coverage_aggregated.total_engaged_students
-from coverage_aggregated
+{% if use_stg_synthetic_data() %}
+        synthetic_pupils.total_pupils as total_eligible_students,
+        round(
+            synthetic_pupils.total_pupils
+            * synthetic_pupils.rate_factor
+            * (
+                0.15
+                + 0.05
+                * least(
+                    10,
+                    date_diff(
+                        coverage_aggregated.partition_month,
+                        date(
+                            extract(
+                                year
+                                from
+                                    date_sub(
+                                        coverage_aggregated.partition_month,
+                                        interval 8 month
+                                    )
+                            ),
+                            9,
+                            1
+                        ),
+                        month
+                    )
+                )
+            )
+        ) as total_engaged_students
+    from coverage_aggregated
+    inner join
+        synthetic_pupils
+        on coverage_aggregated.department_code = synthetic_pupils.department_code
+{% else %}
+        coverage_aggregated.total_eligible_students,
+        coverage_aggregated.total_engaged_students
+    from coverage_aggregated
+{% endif %}

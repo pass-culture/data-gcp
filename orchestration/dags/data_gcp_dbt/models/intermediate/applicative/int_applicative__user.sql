@@ -24,8 +24,6 @@ with
             from {{ source("raw", "applicative_database_user") }} as u
             left join synthetic_birth_date as s on u.user_id = s.user_id
         ),
-    {% else %}
-        user_source as (select * from {{ source("raw", "applicative_database_user") }}),
     {% endif %}
 
     int_applicative__user as (
@@ -97,7 +95,9 @@ with
             u.user_cultural_survey_id,
             not u.user_needs_to_fill_cultural_survey as user_has_filled_cultural_survey,
             current_date as reference_date
-        from user_source as u
+        {% if use_stg_synthetic_data() %} from user_source as u
+        {% else %} from {{ source("raw", "applicative_database_user") }} as u
+        {% endif %}
         where
             u.user_role in ("UNDERAGE_BENEFICIARY", "BENEFICIARY", "FREE_BENEFICIARY")
             or u.user_role is null  -- to include general public users (no role)

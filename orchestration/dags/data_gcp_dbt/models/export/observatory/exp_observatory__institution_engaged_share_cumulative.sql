@@ -5,7 +5,7 @@
 select
     td.territory_code,
     date("{{ export_last_month() }}") as last_month,
-    a.scholar_year as series_code,
+    a.scholar_year,
     a.partition_month,
     round(
         100 * safe_divide(sum(a.total_engaged_institutions), sum(a.total_institutions)),

@@ -30,12 +30,12 @@ First month of the quarter of expiration.
 Quarter, YYYY-Qn (2026-Q4).
 {% enddocs %}
 
-{% docs column__observatory__series_code %}
-Code of the series in the block.
+{% docs column__observatory__age_label %}
+Age shown on the site: milestone_age - 1 (« 17 ans » for 18, « 18 ans » for 19).
 {% enddocs %}
 
-{% docs column__observatory__series_label %}
-French label of the series.
+{% docs column__observatory__engaged_share_scholar_year %}
+School year of the point: the year shown (export_scholar_year) or the previous one.
 {% enddocs %}
 
 {% docs column__observatory__item_rank %}

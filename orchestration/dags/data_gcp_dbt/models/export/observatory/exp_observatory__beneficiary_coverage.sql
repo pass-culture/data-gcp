@@ -27,8 +27,8 @@ with
 select
     td.territory_code,
     date("{{ last_month }}") as last_month,
-    cast(c.milestone_age as string) as series_code,
-    concat(cast(c.milestone_age - 1 as string), " ans") as series_label,
+    c.milestone_age,
+    concat(cast(c.milestone_age - 1 as string), " ans") as age_label,
     c.partition_month,
     round(
         100 * safe_divide(

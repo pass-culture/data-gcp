@@ -24,9 +24,9 @@ models:
         description: "{{ doc('column__observatory__last_month') }}"
         data_tests:
           - not_null
-      - name: series_code
+      - name: scholar_year
         data_type: STRING
-        description: "{{ doc('column__observatory__series_code') }}"
+        description: "{{ doc('column__observatory__engaged_share_scholar_year') }}"
         data_tests:
           - not_null
       - name: partition_month

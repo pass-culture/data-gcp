@@ -39,7 +39,7 @@ def extract(
 ) -> None:
     """Fetch one extraction target from Wikidata and save its raw rows.
 
-    Run once per key of QUERY_CONFIGS so a target-specific QLever failure only
+    Run once per key of QUERY_CONFIGS so a target-specific SPARQL failure only
     retries/fails that target instead of every other already-fetched target.
     """
     if query_name not in QUERY_CONFIGS:

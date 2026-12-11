@@ -7,13 +7,13 @@ on:
     tags: "**"
   pull_request:
 
-permissions:
-  id-token: write
-  contents: write
+permissions: {}
 
 jobs:
   run_actionlint:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read  # checkout the repository
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:

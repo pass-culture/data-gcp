@@ -3,7 +3,7 @@
 Used by `cli/extraction.py::merge`: `merge_data` combines the raw
 per-target dataframes into one (music's platform IDs get pre-merged into music's
 own row), and `postprocess_data` flattens the alias columns and normalizes text.
-Kept separate from src/extraction/wikidata_extraction.py and src/extraction/qlever.py,
+Kept separate from src/extraction/wikidata_extraction.py and src/extraction/sparql.py,
 which handle `extract`'s own fetch/retry logic — this is a distinct concern
 with its own inputs and outputs.
 """

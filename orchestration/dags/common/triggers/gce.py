@@ -1,9 +1,13 @@
 import asyncio
 import time
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any, Dict, Tuple
+from datetime import datetime, timezone
+from typing import Any, Dict, Optional, Tuple
 
+import aiohttp
+from airflow.providers.google.cloud.hooks.compute import ComputeEngineHook
 from airflow.providers.google.cloud.hooks.compute_ssh import ComputeEngineSSHHook
+from airflow.providers.google.cloud.hooks.gcs import GCSAsyncHook
 from airflow.triggers.base import BaseTrigger, TriggerEvent
 from common.config import (
     GCP_PROJECT_ID,
@@ -296,6 +300,189 @@ class DeferrableSSHJobMonitorTrigger(BaseTrigger):
                 self.log.warning(f"Cleanup failed in finally: {cleanup_err}")
             job_manager = None
             hook = None
+
+    @staticmethod
+    def _truncate(text: str, length: int) -> str:
+        """Return only the last `length` characters of text."""
+        return text[-length:] if len(text) > length else text
+
+
+# One thread for the rare Compute API calls of DeferrableGCSJobMonitorTrigger (only when
+# a heartbeat is stale), shared by every trigger of the triggerer.
+_VM_STATUS_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="vm_status")
+
+
+class DeferrableGCSJobMonitorTrigger(BaseTrigger):
+    """Monitors a remote job that publishes its state to GCS (see
+    DeferrableSSHGCEJobManager with ``status_uri``): reads small objects with the async
+    GCS client, without SSH, subprocess or SSH key, so a monitored job costs the
+    triggerer almost nothing. Emits the same TriggerEvent payload as
+    DeferrableSSHJobMonitorTrigger.
+
+    Each poll: final status (completed / failed / interrupted) -> event with the log
+    tail; status still "running" with a heartbeat older than ``stale_after`` seconds ->
+    asks the Compute API whether the VM still runs (error if not, or if the heartbeat is
+    older than ``stale_limit``); no status object after ``not_found_retries`` polls ->
+    error.
+    """
+
+    FINAL_STATUSES = {"completed", "failed", "interrupted"}
+
+    def __init__(
+        self,
+        task_id: str,
+        instance_name: str,
+        zone: str,
+        run_id: str,
+        status_uri: str,
+        poll_interval: int = 300,
+        stale_after: int = 900,
+        stale_limit: int = 3600,
+        not_found_retries: int = 3,
+        max_log_length: int = 5000,
+    ):
+        super().__init__()
+        self.task_id = task_id
+        self.instance_name = instance_name
+        self.zone = zone
+        self.run_id = run_id
+        self.status_uri = status_uri.rstrip("/")
+        self.poll_interval = poll_interval
+        self.stale_after = stale_after
+        self.stale_limit = stale_limit
+        self.not_found_retries = not_found_retries
+        self.max_log_length = max_log_length
+
+    def serialize(self) -> Tuple[str, Dict[str, Any]]:
+        return (
+            self.__class__.__module__ + "." + self.__class__.__name__,
+            {
+                "task_id": self.task_id,
+                "instance_name": self.instance_name,
+                "zone": self.zone,
+                "run_id": self.run_id,
+                "status_uri": self.status_uri,
+                "poll_interval": self.poll_interval,
+                "stale_after": self.stale_after,
+                "stale_limit": self.stale_limit,
+                "not_found_retries": self.not_found_retries,
+                "max_log_length": self.max_log_length,
+            },
+        )
+
+    async def read_object(self, name: str) -> Optional[str]:
+        """Text of <status_uri>/<name>, or None if it does not exist (yet)."""
+        bucket, _, prefix = self.status_uri.removeprefix("gs://").partition("/")
+        async with aiohttp.ClientSession() as session:
+            storage = await GCSAsyncHook(
+                gcp_conn_id="google_cloud_default"
+            ).get_storage_client(session)
+            try:
+                data = await storage.download(bucket, f"{prefix}/{name}")
+            except aiohttp.ClientResponseError as exc:
+                if exc.status == 404:
+                    return None
+                raise
+        return data.decode("utf-8", errors="replace")
+
+    async def instance_status(self) -> Optional[str]:
+        """Compute Engine status of the job's VM (e.g. RUNNING), None if not found."""
+
+        def get_status():
+            try:
+                info = ComputeEngineHook(
+                    gcp_conn_id="google_cloud_default"
+                ).get_instance_info(
+                    zone=self.zone,
+                    resource_id=self.instance_name,
+                    project_id=GCP_PROJECT_ID,
+                )
+            except HttpError as exc:
+                if exc.resp.status == 404:
+                    return None
+                raise
+            return info.get("status")
+
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(_VM_STATUS_EXECUTOR, get_status)
+
+    async def heartbeat_age(self) -> Optional[float]:
+        """Seconds since the VM's last heartbeat, None without a readable one."""
+        heartbeat = await self.read_object("heartbeat")
+        if not heartbeat:
+            return None
+        try:
+            last = datetime.strptime(heartbeat.strip(), "%Y-%m-%dT%H:%M:%SZ").replace(
+                tzinfo=timezone.utc
+            )
+        except ValueError:
+            return None
+        return (datetime.now(timezone.utc) - last).total_seconds()
+
+    def _event(self, status: str, logs: str = "", message: str = "") -> TriggerEvent:
+        return TriggerEvent(
+            {
+                "status": "completed" if status == "completed" else "error",
+                "run_id": self.run_id,
+                "instance": self.instance_name,
+                "logs": self._truncate(logs, self.max_log_length),
+                "message": message,
+            }
+        )
+
+    async def run(self):
+        self.log.info(
+            f"Monitoring job {self.run_id} on {self.instance_name} through {self.status_uri}"
+        )
+        missing_polls = 0
+        while True:
+            try:
+                status = (await self.read_object("status") or "").strip()
+                if not status:
+                    missing_polls += 1
+                    if missing_polls > self.not_found_retries:
+                        yield self._event(
+                            "error",
+                            message=f"No job status at {self.status_uri}/status "
+                            f"after {missing_polls} checks",
+                        )
+                        return
+                elif status in self.FINAL_STATUSES:
+                    self.log.info(f"Job {self.run_id} STATUS: {status}")
+                    logs = await self.read_object("output_tail") or ""
+                    yield self._event(
+                        status, logs=logs, message=f"Job status: {status}"
+                    )
+                    return
+                else:
+                    missing_polls = 0
+                    age = await self.heartbeat_age()
+                    self.log.info(
+                        f"Job {self.run_id} STATUS: {status}, heartbeat age: {age}"
+                    )
+                    if age is not None and age > self.stale_after:
+                        vm_status = await self.instance_status()
+                        if vm_status != "RUNNING":
+                            logs = await self.read_object("output_tail") or ""
+                            yield self._event(
+                                "error",
+                                logs=logs,
+                                message=f"VM {self.instance_name} is "
+                                f"{vm_status or 'gone'}; last heartbeat {age:.0f}s ago",
+                            )
+                            return
+                        if age > self.stale_limit:
+                            yield self._event(
+                                "error",
+                                message=f"No heartbeat for {age:.0f}s while VM "
+                                f"{self.instance_name} is RUNNING",
+                            )
+                            return
+            except Exception as exc:
+                self.log.error(f"Error monitoring job {self.run_id}: {exc}")
+                yield self._event("error", message=str(exc))
+                return
+            await asyncio.sleep(self.poll_interval)
 
     @staticmethod
     def _truncate(text: str, length: int) -> str:

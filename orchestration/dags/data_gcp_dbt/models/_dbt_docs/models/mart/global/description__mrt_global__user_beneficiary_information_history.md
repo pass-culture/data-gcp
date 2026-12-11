@@ -9,7 +9,7 @@ description: Description of the `mrt_global__user_beneficiary_information_histor
 
 The `mrt_global__user_beneficiary_information_history` table tracks historical changes to user beneficiary information over time.
 
-Built on `int_history__user_beneficiary_information_history`, whose geographic attributes (IRIS, EPCI, QPV, density, region) are localized from the city and postal code only, not the full geocoded address. Its density differs from the geocoded address's (`user_density_label` on the beneficiary tables) in about 20% of cases even without a move: do not treat the two as comparable. Getting « the address at date X » would require geocoding this history at the full address.
+Built on `int_history__user_beneficiary_information_history`: one row per version of the declared profile (profile completion or profile modification), missing fields carried forward from the previous version. Each version is located from the geocode of its own address (`int_api_gouv__user_address_geocode`, the same geocoding table as the current address on the beneficiary tables), or from the postal code centroid while that address is waiting to be geocoded. The address declared at a given date is the last version created on or before that date.
 
 {% enddocs %}
 

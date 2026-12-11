@@ -14,11 +14,14 @@ build: manifest.json, territories.json (static), territories/<code>.json (116 pa
 check: schema/observatory.schema.json; an invalid file fails the run, nothing is written
    │
    ▼
-gs://de-bigquery-observatory-export-eu-<tst|stg|prd>/<period>/...
+gs://de-bigquery-observatory-export-eu-<tst|stg|prd>/<period>/..., then latest.json
 ```
 
 `<period>` is `2026-S2` for the December cut-off, `2027-S1` for June, and the
 month itself (`2026-11`) for any other run (dev and stg samples).
+
+`latest.json`, at the root, is a copy of the manifest of the last run, written
+after its folder: the site reads it to find the latest complete period.
 
 ## Code
 

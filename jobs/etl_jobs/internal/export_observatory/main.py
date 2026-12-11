@@ -50,12 +50,15 @@ def run(
         raise typer.Exit(code=1)
 
     period = period_of(last_month)
+    latest = {"latest.json": files["manifest.json"]}
     if out_dir:
         write_folder(files, out_dir / period)
+        write_folder(latest, out_dir)
         logger.info("written to %s", out_dir / period)
     if bucket:
         folder = f"{prefix.strip('/')}/{period}".lstrip("/")
         write_bucket(files, bucket, folder)
+        write_bucket(latest, bucket, prefix)
         logger.info("written to gs://%s/%s", bucket, folder)
 
 

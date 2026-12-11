@@ -1,0 +1,62 @@
+version: 2
+
+models:
+  - name: exp_observatory__institution_booking_collective_by_format
+    description: "{{ doc('description__exp_observatory__institution_booking_collective_by_format') }}"
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - territory_code
+              - item_rank
+    columns:
+      - name: territory_code
+        data_type: STRING
+        description: "{{ doc('column__observatory__territory_code') }}"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('exp_observatory__territory_department')
+                field: territory_code
+      - name: last_month
+        data_type: DATE
+        description: "{{ doc('column__observatory__last_month') }}"
+        data_tests:
+          - not_null
+      - name: scholar_year
+        data_type: STRING
+        description: "{{ doc('column__observatory__scholar_year') }}"
+        data_tests:
+          - not_null
+      - name: item_rank
+        data_type: INT64
+        description: "{{ doc('column__observatory__item_rank') }}"
+        data_tests:
+          - not_null
+      - name: item_code
+        data_type: STRING
+        description: "{{ doc('column__observatory__item_code') }}"
+        data_tests:
+          - not_null
+      - name: item_label
+        data_type: STRING
+        description: "{{ doc('column__observatory__item_label') }}"
+        data_tests:
+          - not_null
+      - name: item_value
+        data_type: INT64
+        description: "{{ doc('column__observatory__item_value') }}"
+        data_tests:
+          - not_null
+      - name: item_share
+        data_type: FLOAT64
+        description: "{{ doc('column__observatory__item_share') }}"
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100
+      - name: grouped_labels
+        data_type: ARRAY<STRING>
+        description: "{{ doc('column__observatory__grouped_labels') }}"

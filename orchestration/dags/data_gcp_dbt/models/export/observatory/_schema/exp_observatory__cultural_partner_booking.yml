@@ -1,0 +1,47 @@
+version: 2
+
+models:
+  - name: exp_observatory__cultural_partner_booking
+    description: "{{ doc('description__exp_observatory__cultural_partner_booking') }}"
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - territory_code
+    columns:
+      - name: territory_code
+        data_type: STRING
+        description: "{{ doc('column__observatory__territory_code') }}"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('exp_observatory__territory_department')
+                field: territory_code
+      - name: last_month
+        data_type: DATE
+        description: "{{ doc('column__observatory__last_month') }}"
+        data_tests:
+          - not_null
+      - name: is_individual_secret
+        data_type: BOOLEAN
+        description: "{{ doc('column__observatory__is_individual_secret') }}"
+        data_tests:
+          - not_null
+      - name: total_bookings
+        data_type: INT64
+        description: "{{ doc('column__observatory__total_bookings') }}"
+      - name: total_revenue_amount
+        data_type: INT64
+        description: "{{ doc('column__total_revenue_amount') }}"
+      - name: is_collective_secret
+        data_type: BOOLEAN
+        description: "{{ doc('column__observatory__is_collective_secret') }}"
+        data_tests:
+          - not_null
+      - name: total_collective_bookings
+        data_type: INT64
+        description: "{{ doc('column__observatory__total_collective_bookings') }}"
+      - name: total_collective_amount_spent
+        data_type: INT64
+        description: "{{ doc('column__total_collective_amount_spent') }}"

@@ -1,0 +1,18 @@
+version: 2
+
+models:
+  - name: exp_base__label_offer_category
+    description: "{{ doc('description__exp_base__label_offer_category') }}"
+    columns:
+      - name: offer_category_id
+        data_type: STRING
+        description: "{{ doc('column__offer_category_id') }}"
+        data_tests:
+          - unique
+          - not_null
+      - name: offer_category_label
+        data_type: STRING
+        description: "{{ doc('column__export_base__offer_category_label') }}"
+        data_tests:
+          - unique
+          - not_null

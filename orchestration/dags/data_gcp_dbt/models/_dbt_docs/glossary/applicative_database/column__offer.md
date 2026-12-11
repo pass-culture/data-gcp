@@ -115,3 +115,7 @@ offer show sub type for shows. {% enddocs %}
 {% docs column__offer_finalization_date %} Finalization date of the offer creation. If offer_creation_date is not null and offer_finalization_date is null, then it is draft. Data available only from July 2025. {% enddocs %}
 {% docs column__scheduled_offer_bookability_date %} Date of bookability of the offer. This field is filled only if the offer is scheduled. {% enddocs %}
 {% docs column__cultural_outreach_claimed_date %} Date at which the cultural outreach checkbox was checked {% enddocs %}
+
+{% docs column__offer_has_activation_codes %} True when at least one of the offer's stocks (not soft-deleted) has activation codes uploaded (digital goods delivered by a unique code per booking). A subset of digital goods: not the same as an online offer (with a URL). {% enddocs %}
+
+{% docs column__offer_has_description %} True when the offer has a non-empty description. Reading it costs a few bytes per offer, where reading offer_description scans the full text of every offer. {% enddocs %}

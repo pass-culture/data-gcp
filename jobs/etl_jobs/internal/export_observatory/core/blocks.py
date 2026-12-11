@@ -72,22 +72,28 @@ def series_block(all_series: list[dict | None]) -> Block:
     return {"series": kept} if kept else dict(NOT_AVAILABLE)
 
 
+def series_by(
+    rows: list[Row], key: str, label: str | None, x: str, y: str
+) -> list[dict]:
+    """One series per value of the `key` column, largest first.
+
+    The series code is that value; its label is the `label` column, or the code.
+    """
+    series_list = []
+    for value in sorted({row[key] for row in rows}, reverse=True):
+        key_rows = [row for row in rows if row[key] == value]
+        code = str(value)
+        name = key_rows[0][label] if label else code
+        series_list.append(series(key_rows, code, name, x, y))
+    return [s for s in series_list if s]
+
+
 def beneficiary_coverage(rows: list[Row]) -> Block:
-    by_code = {
-        code: [r for r in rows if r["series_code"] == code] for code in ("19", "18")
-    }
+    """One series per milestone age: « 18 ans » (19) first, then « 17 ans » (18)."""
     return series_block(
-        [
-            series(
-                code_rows,
-                code,
-                code_rows[0]["series_label"],
-                "partition_month",
-                "coverage_rate",
-            )
-            for code, code_rows in by_code.items()
-            if code_rows
-        ]
+        series_by(
+            rows, "milestone_age", "age_label", "partition_month", "coverage_rate"
+        )
     )
 
 
@@ -174,16 +180,11 @@ def institution_activity(
     """One series per school year, the year shown first, then the previous one."""
     block = fields_block(rows, fields)
     if rows:
-        years = sorted({row["series_code"] for row in series_rows}, reverse=True)
-        yearly = [
-            series(
-                [row for row in series_rows if row["series_code"] == year],
-                year,
-                year,
-                "partition_month",
-                "share_engaged_institutions",
-            )
-            for year in years
-        ]
-        block["series"] = [s for s in yearly if s]
+        block["series"] = series_by(
+            series_rows,
+            "scholar_year",
+            None,
+            "partition_month",
+            "share_engaged_institutions",
+        )
     return block

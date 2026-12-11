@@ -1,3 +1,4 @@
+import datetime as dt
 from decimal import Decimal
 
 from core import blocks
@@ -68,3 +69,23 @@ def test_no_secret_has_no_status():
     block = booking(False, False)
     assert "field_status" not in block
     assert "secret_status" not in block
+
+
+def test_coverage_series_are_keyed_by_milestone_age():
+    rows = [
+        {
+            "milestone_age": age,
+            "age_label": f"{age - 1} ans",
+            "partition_month": month,
+            "coverage_rate": rate,
+        }
+        for age, month, rate in [
+            (18, dt.date(2026, 11, 1), 40.5),
+            (19, dt.date(2026, 11, 1), 81.2),
+        ]
+    ]
+    block = blocks.beneficiary_coverage(rows)
+    assert [(s["code"], s["label"]) for s in block["series"]] == [
+        ("19", "18 ans"),
+        ("18", "17 ans"),
+    ]

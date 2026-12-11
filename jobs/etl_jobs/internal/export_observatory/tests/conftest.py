@@ -125,10 +125,15 @@ def rows_by_table():
         ],
         "institution_activity_series": [
             row(
+                series_code="2024-2025",
+                partition_month=dt.date(2025, 6, 1),
+                share_engaged_institutions=90.1,
+            ),
+            row(
                 series_code="2025-2026",
                 partition_month=dt.date(2026, 6, 1),
                 share_engaged_institutions=93.5,
-            )
+            ),
         ],
         "student_coverage": [],
         "institution_booking_collective_by_domain": [item(1, 973, 27)],

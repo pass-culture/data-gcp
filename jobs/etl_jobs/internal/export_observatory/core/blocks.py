@@ -171,11 +171,19 @@ def diversity_amount(rows: list[Row]) -> Block:
 def institution_activity(
     rows: list[Row], series_rows: list[Row], fields: list[str]
 ) -> Block:
+    """One series per school year, the year shown first, then the previous one."""
     block = fields_block(rows, fields)
     if rows:
-        code = series_rows[0]["series_code"] if series_rows else ""
-        monthly = series(
-            series_rows, code, code, "partition_month", "share_engaged_institutions"
-        )
-        block["series"] = [monthly] if monthly else []
+        years = sorted({row["series_code"] for row in series_rows}, reverse=True)
+        yearly = [
+            series(
+                [row for row in series_rows if row["series_code"] == year],
+                year,
+                year,
+                "partition_month",
+                "share_engaged_institutions",
+            )
+            for year in years
+        ]
+        block["series"] = [s for s in yearly if s]
     return block

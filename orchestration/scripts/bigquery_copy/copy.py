@@ -5,6 +5,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 
+from google.api_core.exceptions import NotFound
 from google.cloud import bigquery
 
 from .config import (
@@ -428,8 +429,17 @@ def copy_dag_tables(
     assume_yes: bool = False,
     parallelism: int = DEFAULT_COPY_PARALLELISM,
     deep_check_max_gib: float = 0,
+    only_tables: set[str] | None = None,
+    skip_ok: bool = False,
 ) -> None:
-    """Copy every table declared for a migrated DAG, several tables at a time."""
+    """Copy every table declared for a migrated DAG, several tables at a time.
+
+    ``only_tables`` restricts the copy to these tables (``table`` or
+    ``dataset.table``). ``skip_ok`` skips tables whose destination already
+    passes the verification, so a failed run can be resumed without recopying
+    what succeeded. A copy job is atomic (WRITE_TRUNCATE): a failed table is
+    either untouched or fully copied, never half copied.
+    """
 
     if not dag_copy_config.has_tables:
         LOGGER.info("No tables to copy for this DAG.")
@@ -437,6 +447,61 @@ def copy_dag_tables(
 
     client = bigquery.Client(project=environment.destination_project)
     plan = build_copy_plan(client, environment, dag_copy_config)
+
+    if only_tables:
+        selected = [
+            table
+            for table in plan.tables
+            if table.table_name in only_tables
+            or f"{table.dataset}.{table.table_name}" in only_tables
+        ]
+        unknown = only_tables - {
+            name
+            for table in plan.tables
+            for name in (table.table_name, f"{table.dataset}.{table.table_name}")
+        }
+        if unknown:
+            raise ValueError(
+                f"Unknown table(s) for DAG '{dag_name}': {sorted(unknown)}"
+            )
+        plan = CopyPlan(tables=selected)
+
+    if skip_ok:
+        running = get_running_copy_destinations(client)
+        deep_bytes = int(deep_check_max_gib * 1024**3)
+        remaining = []
+        for table in plan.tables:
+            status, detail = verify_table(
+                client,
+                environment,
+                table.dataset,
+                table.table_name,
+                table.source_location,
+                table.destination_location,
+                running,
+                deep_bytes,
+            )
+            if status == "OK":
+                LOGGER.info(
+                    "Skipping %s.%s: already copied and verified (%s)",
+                    table.dataset,
+                    table.table_name,
+                    detail,
+                )
+            else:
+                if status == "RUNNING":
+                    LOGGER.warning(
+                        "%s.%s has a copy job still running; skipping it.",
+                        table.dataset,
+                        table.table_name,
+                    )
+                    continue
+                remaining.append(table)
+        plan = CopyPlan(tables=remaining)
+
+    if not plan.tables:
+        LOGGER.info("Nothing left to copy.")
+        return
     display_copy_plan(dag_name, plan)
 
     if not confirm_copy_plan(assume_yes):
@@ -491,3 +556,136 @@ def copy_dag_tables(
             f"Copy failed for {len(failed_tables)} table(s): {', '.join(sorted(failed_tables))}"
         )
     LOGGER.info("All %s table(s) copied and checked.", len(plan.tables))
+
+
+def get_running_copy_destinations(client: bigquery.Client) -> set[str]:
+    """Return 'dataset.table' of destinations targeted by a still-running COPY job.
+
+    Best effort: returns an empty set if the jobs cannot be listed.
+    """
+
+    running: set[str] = set()
+    try:
+        for job in client.list_jobs(state_filter="running", all_users=True):
+            if str(getattr(job, "job_type", "")).upper() != "COPY":
+                continue
+            destination = getattr(job, "destination", None)
+            if destination is not None:
+                running.add(f"{destination.dataset_id}.{destination.table_id}")
+    except Exception:
+        LOGGER.warning("Could not list running copy jobs.", exc_info=True)
+    return running
+
+
+def verify_table(
+    client: bigquery.Client,
+    environment: EnvironmentConfig,
+    source_dataset: str,
+    table_name: str,
+    source_location: str,
+    destination_location: str,
+    running_destinations: set[str],
+    deep_check_max_bytes: int = 0,
+) -> tuple[str, str]:
+    """Check one table without copying. Returns (status, detail).
+
+    Status is one of OK, RUNNING, MISSING, MISMATCH.
+    """
+
+    source_dataset_id = environment.source_dataset_id(source_dataset)
+    destination_dataset_id = environment.destination_dataset_id(source_dataset)
+    source_ref = bigquery.TableReference.from_string(
+        f"{environment.source_project}.{source_dataset_id}.{table_name}"
+    )
+    destination_ref = bigquery.TableReference.from_string(
+        f"{environment.destination_project}.{destination_dataset_id}.{table_name}"
+    )
+
+    if f"{destination_dataset_id}.{table_name}" in running_destinations:
+        return "RUNNING", "copy job still running"
+
+    try:
+        destination_table = client.get_table(destination_ref)
+    except NotFound:
+        return "MISSING", "destination table does not exist"
+
+    source_table = client.get_table(source_ref)
+    try:
+        check_copy_succeeded(
+            client,
+            source_ref,
+            destination_ref,
+            source_table,
+            destination_table,
+            source_location,
+            destination_location,
+            deep_check_max_bytes=deep_check_max_bytes,
+        )
+    except ValueError as exc:
+        return "MISMATCH", str(exc)
+    return "OK", f"{destination_table.num_rows:,} rows"
+
+
+def verify_dag_tables(
+    environment: EnvironmentConfig,
+    dag_name: str,
+    dag_copy_config: DagCopyConfig,
+    parallelism: int = DEFAULT_COPY_PARALLELISM,
+    deep_check_max_gib: float = 0,
+) -> bool:
+    """Read-only check of every table declared for a DAG. Returns True if all OK.
+
+    Nothing is copied or written. Safe to run while copies are in progress.
+    A MISMATCH can also come from the source growing since the copy started
+    (e.g. a new daily partition): re-copy only if the gap is not explained.
+    """
+
+    if not dag_copy_config.has_tables:
+        LOGGER.info("No tables to verify for this DAG.")
+        return True
+
+    client = bigquery.Client(project=environment.destination_project)
+    plan = build_copy_plan(client, environment, dag_copy_config)
+    running = get_running_copy_destinations(client)
+    deep_check_max_bytes = int(deep_check_max_gib * 1024**3)
+    max_workers = max(1, min(parallelism, len(plan.tables)))
+
+    results: dict[str, tuple[str, str]] = {}
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        futures = {
+            executor.submit(
+                verify_table,
+                client,
+                environment,
+                table.dataset,
+                table.table_name,
+                table.source_location,
+                table.destination_location,
+                running,
+                deep_check_max_bytes,
+            ): f"{table.dataset}.{table.table_name}"
+            for table in plan.tables
+        }
+        for future in as_completed(futures):
+            label = futures[future]
+            try:
+                results[label] = future.result()
+            except Exception as exc:
+                results[label] = ("ERROR", str(exc))
+
+    print(f"\nVerification for DAG '{dag_name}' ({environment.destination_project}):")
+    print(f"{'TABLE':<62} {'STATUS':<10} DETAIL")
+    print("-" * 120)
+    for label in sorted(results):
+        status, detail = results[label]
+        print(f"{label:<62} {status:<10} {detail}")
+    print("-" * 120)
+    counts = {
+        status: sum(1 for s, _ in results.values() if s == status)
+        for status in ("OK", "RUNNING", "MISSING", "MISMATCH", "ERROR")
+    }
+    print(
+        ", ".join(f"{status}={count}" for status, count in counts.items() if count)
+        + f" / {len(results)} table(s)\n"
+    )
+    return counts["OK"] == len(results)

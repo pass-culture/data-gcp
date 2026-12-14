@@ -32,7 +32,7 @@ dags_in_paris:
       analytics: [adage_historical] # MERGE historisé / cumulatif -> copy history
   import_allocine_movies:
     source_dataset: raw
-    tables_to_copy: [allocine_movies] # incremental via MERGE on raw table -> copy history
+    tables_to_copy: [allocine_movie] # incremental via MERGE on raw table -> copy history
   import_api_referentials:
     source_dataset: raw
     tables_to_copy: [] # full refresh -> no tables to copy
@@ -98,7 +98,7 @@ dags_in_paris:
     tables_to_copy: [instagram_account_daily_activity, instagram_account, instagram_post_detail, tiktok_video_detail, tiktok_video_audience_country, tiktok_video_impression_source, tiktok_account_hourly_audience, tiktok_account_daily_activity] # per-partition ($yyyymmdd) WRITE_TRUNCATE daily loads -> copy history
   import_titelive:
     source_dataset: raw
-    tables_to_copy: [] # writes to tmp staging table, TRUNCATEd + rebuilt each run -> no tables to copy
+    tables_to_copy: [] # raw.raw_titelive_products is TRUNCATEd before the first day and rebuilt each incremental run (init mode is manual) -> no tables to copy
   import_user_address_bulk:
     source_dataset: raw
     tables_to_copy: [user_address] # WRITE_APPEND to raw table -> copy history

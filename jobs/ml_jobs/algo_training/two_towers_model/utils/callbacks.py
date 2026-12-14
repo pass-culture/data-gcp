@@ -29,8 +29,12 @@ class MLFlowLogging(tf.keras.callbacks.Callback):
         mlflow.log_metrics(
             dict(
                 {
+                    # last batch of the epoch only (TFRS returns the batch loss)
                     "loss": logs.get("loss", 0),
                     "val_loss": logs.get("val_loss", 0),
+                    # means over all the epoch's batches / the whole validation set
+                    "epoch_loss": logs.get("epoch_loss", 0),
+                    "val_epoch_loss": logs.get("val_epoch_loss", 0),
                 }
             ),
             step=self.total_epoch,

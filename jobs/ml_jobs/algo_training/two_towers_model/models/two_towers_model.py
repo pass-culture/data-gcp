@@ -58,6 +58,10 @@ class TwoTowersModel(tfrs.models.Model):
         super().__init__()
         self._temperature = float(temperature)
         self._remove_accidental_hits = bool(remove_accidental_hits)
+        # Mean of the loss over the epoch's batches, logged by Keras as "epoch_loss"
+        # (training) and "val_epoch_loss" (whole validation set). Keras' own "loss" /
+        # "val_loss" are the last batch's value only: TFRS returns the batch loss.
+        self._loss_tracker = tf.keras.metrics.Mean(name="epoch_loss")
         vector_tables = vector_tables or {}
         self._user_feature_names = user_columns
         self._item_feature_names = item_columns
@@ -178,7 +182,7 @@ class TwoTowersModel(tfrs.models.Model):
         user_embeddings = self.user_model(user_features, training=training)
         item_embeddings = self.item_model(item_features, training=training)
 
-        return self.task(
+        loss = self.task(
             query_embeddings=user_embeddings,
             candidate_embeddings=item_embeddings,
             compute_metrics=not training,
@@ -187,6 +191,8 @@ class TwoTowersModel(tfrs.models.Model):
             # Item ids are only needed to remove accidental hits
             candidate_ids=features["item_id"] if self._remove_accidental_hits else None,
         )
+        self._loss_tracker.update_state(loss)
+        return loss
 
 
 class SingleTowerModel(tf.keras.models.Model):

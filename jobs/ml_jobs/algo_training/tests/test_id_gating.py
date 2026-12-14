@@ -250,3 +250,23 @@ def test_accidental_hits_and_temperature_change_the_loss(data):
     # the batch has items a, b and c twice: their other rows are accidental hits
     assert loss(remove_accidental_hits=True) != base
     assert loss(temperature=0.2) != base
+
+
+def test_epoch_losses_are_means_over_the_batches(model, data):
+    features = {
+        column: data[column].to_numpy().astype(str)
+        if data[column].dtype == object
+        else data[column].to_numpy()
+        for column in data.columns
+    }
+    dataset = tf.data.Dataset.from_tensor_slices(features).batch(2)  # 3 batches of 2
+    model.compile(optimizer=tf.keras.optimizers.Adam(0.01))
+    history = model.fit(dataset, validation_data=dataset, epochs=1, verbose=0).history
+
+    batch_losses = [
+        float(model.compute_loss(batch, training=False)) for batch in dataset
+    ]
+    assert np.isclose(history["val_epoch_loss"][0], np.mean(batch_losses), rtol=1e-5)
+    # Keras' val_loss is the last batch only
+    assert np.isclose(history["val_loss"][0], batch_losses[-1], rtol=1e-5)
+    assert "epoch_loss" in history

@@ -33,7 +33,7 @@ from two_towers_model.utils.export import export_two_tower_model
 from two_towers_model.utils.k_core import distinct_pairs, k_core
 from two_towers_model.utils.logging import get_git_current_branch
 
-N_EPOCHS = 100
+N_EPOCHS = 200  # ceiling only: early stopping (val_epoch_loss) ends runs before
 EPOCH_COUNT_PER_SHUFFLE = 5
 MIN_DELTA = 0.001
 LEARNING_RATE = 0.1
@@ -385,14 +385,14 @@ def train_two_tower_model(
         validation_steps=validation_steps,
         callbacks=[
             tf.keras.callbacks.ReduceLROnPlateau(
-                monitor="val_loss",
+                monitor="val_epoch_loss",
                 factor=0.5,
                 patience=2,
                 min_delta=MIN_DELTA,
                 verbose=1,
             ),
             tf.keras.callbacks.EarlyStopping(
-                monitor="val_loss",
+                monitor="val_epoch_loss",
                 patience=10,
                 min_delta=MIN_DELTA,
                 restore_best_weights=True,

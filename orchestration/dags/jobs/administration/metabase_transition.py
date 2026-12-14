@@ -3,6 +3,7 @@ import datetime
 from airflow import DAG
 from airflow.models import Param
 from airflow.operators.empty import EmptyOperator
+from airflow.operators.python import ShortCircuitOperator
 from common import macros
 from common.config import (
     DAG_FOLDER,
@@ -10,20 +11,13 @@ from common.config import (
     ENV_SHORT_NAME,
     GCP_PROJECT_ID,
 )
-from common.operators.gce import (
-    DeleteGCEOperator,
-    InstallDependenciesOperator,
-    SSHGCEOperator,
-    StartGCEOperator,
+from common.operators.kubernetes import (
+    DEFAULT_CONTAINER_RESOURCES,
+    CustomKubernetesPodOperator,
 )
 
 DAG_NAME = "metabase_transition"
-GCE_INSTANCE = f"metabase-transition-{ENV_SHORT_NAME}"
-BASE_PATH = "data-gcp/jobs/etl_jobs/external/metabase"
-dag_config = {
-    "PROJECT_NAME": GCP_PROJECT_ID,
-    "ENV_SHORT_NAME": ENV_SHORT_NAME,
-}
+MICROSERVICE_PATH = "jobs/etl_jobs/external/metabase"
 
 default_dag_args = {
     "start_date": datetime.datetime(2020, 12, 21),
@@ -43,7 +37,7 @@ with DAG(
     template_searchpath=DAG_FOLDER,
     params={
         "branch": Param(
-            default="production" if ENV_SHORT_NAME == "prod" else "master",
+            default="production" if ENV_SHORT_NAME in ("prod", "prd") else "master",
             type="string",
         ),
         "database_name": Param(
@@ -60,63 +54,58 @@ with DAG(
             type="boolean",
         ),
     },
-    tags=[DAG_TAGS.DE.value, DAG_TAGS.VM.value],
+    tags=[DAG_TAGS.DE.value, DAG_TAGS.POD.value],
 ) as dag:
     start = EmptyOperator(task_id="start", dag=dag)
 
-    gce_instance_start = StartGCEOperator(
-        instance_name=GCE_INSTANCE,
-        task_id="gce_start_task",
-        labels={"dag_name": DAG_NAME},
+    kpo_common = dict(
+        orchestration_mode="celery",
+        queue="k8s-watcher",
+        runtime_mode="gitsynced",
+        runtime_branch="{{ params.branch }}",
+        runtime_image="py313",
+        runtime_image_tag="v1",
+        microservice_path=MICROSERVICE_PATH,
+        service_account_name=f"sa-airflow-dags-rcs-{ENV_SHORT_NAME}-admin",
+        env_vars={"PROJECT_NAME": GCP_PROJECT_ID},
+        container_resources=DEFAULT_CONTAINER_RESOURCES,
     )
 
-    fetch_install_code = InstallDependenciesOperator(
-        task_id="fetch_install_code",
-        instance_name=GCE_INSTANCE,
-        branch="{{ params.branch }}",
-        python_version="3.13",
-        base_dir=BASE_PATH,
-        dag=dag,
-        retries=2,
-    )
-
-    switch_metabase_cards_op = SSHGCEOperator(
+    # Arguments are joined into a `sh -c` string: quote values containing spaces.
+    switch_metabase_cards_op = CustomKubernetesPodOperator(
         task_id="switch_metabase_cards_op",
-        instance_name=GCE_INSTANCE,
-        base_dir=BASE_PATH,
-        environment=dag_config,
-        command="""
-        uv run python main.py migrate \
-        --database-name "{{ params.database_name }}" \
-        {% if params.card_ids %}--card-ids "{{ params.card_ids }}"{% endif %} \
-        {% if params.dry_run %}--dry-run{% endif %}
-        """,
+        arguments=[
+            "main.py",
+            "migrate",
+            "--database-name",
+            "'{{ params.database_name }}'",
+            "{% if params.card_ids %}--card-ids '{{ params.card_ids }}'{% endif %}",
+            "{% if params.dry_run %}--dry-run{% endif %}",
+        ],
+        **kpo_common,
+    )
+
+    skip_verify_on_dry_run = ShortCircuitOperator(
+        task_id="skip_verify_on_dry_run",
+        python_callable=lambda params: not params["dry_run"],
     )
 
     # After a real migration: no card left on a legacy table, every card on the new table runs.
-    verify_metabase_cards_op = SSHGCEOperator(
+    verify_metabase_cards_op = CustomKubernetesPodOperator(
         task_id="verify_metabase_cards_op",
-        instance_name=GCE_INSTANCE,
-        base_dir=BASE_PATH,
-        environment=dag_config,
-        command="""
-        {% if params.dry_run %}echo "dry run: verification skipped"{% else %}
-        uv run python main.py verify \
-        --database-name "{{ params.database_name }}" \
-        {% if params.card_ids %}--card-ids "{{ params.card_ids }}"{% endif %}
-        {% endif %}
-        """,
-    )
-
-    gce_instance_stop = DeleteGCEOperator(
-        task_id="gce_stop_task", instance_name=GCE_INSTANCE, trigger_rule="all_done"
+        arguments=[
+            "main.py",
+            "verify",
+            "--database-name",
+            "'{{ params.database_name }}'",
+            "{% if params.card_ids %}--card-ids '{{ params.card_ids }}'{% endif %}",
+        ],
+        **kpo_common,
     )
 
     (
         start
-        >> gce_instance_start
-        >> fetch_install_code
         >> switch_metabase_cards_op
+        >> skip_verify_on_dry_run
         >> verify_metabase_cards_op
-        >> gce_instance_stop
     )

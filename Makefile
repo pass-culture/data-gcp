@@ -168,10 +168,10 @@ sqlfluff_check:
 	cd orchestration/dags/data_gcp_dbt && uv run sqlfluff lint echo $(./scripts/test.sh) --dialect bigquery
 
 sqlfmt_fix:
-	uv run sqlfmt orchestration/dags --exclude "**/.venv/**" --exclude "**/venv/**" --exclude "orchestration/dags/data_gcp_dbt/target/**" --exclude "**/orchestration/dags/dependencies/applicative_database/sql/raw/**"
+	uv run sqlfmt orchestration/dags --exclude "**/.venv/**" --exclude "**/venv/**" --exclude "orchestration/dags/data_gcp_dbt/target/**" --exclude "**/orchestration/dags/dependencies/applicative_database/sql/raw/**" --exclude "**/orchestration/dags/data_gcp_dbt/macros/function_utils/udf_js/base32_js_lib.sql"
 
 sqlfmt_check:
-	uv run sqlfmt --check orchestration/dags --exclude "**/.venv/**" --exclude "**/venv/**"  --exclude "orchestration/dags/data_gcp_dbt/target/**" --exclude "**/orchestration/dags/dependencies/applicative_database/sql/raw/**" --exclude "**/orchestration/dags/data_gcp_dbt/snapshots/**"
+	uv run sqlfmt --check orchestration/dags --exclude "**/.venv/**" --exclude "**/venv/**"  --exclude "orchestration/dags/data_gcp_dbt/target/**" --exclude "**/orchestration/dags/dependencies/applicative_database/sql/raw/**" --exclude "**/orchestration/dags/data_gcp_dbt/snapshots/**" --exclude "**/orchestration/dags/data_gcp_dbt/macros/function_utils/udf_js/base32_js_lib.sql"
 
 precommit_docs_run:
 	pre-commit run --all-files --config .pre-commit-ci-dbt-config.yaml

@@ -17,14 +17,14 @@
 #}
 {% set sources = [
     {
-        "model": "metrics_offer__collective",
+        "model": "metrics_cultural_partner__offer_collective_created",
         "side": "venue",
         "kpis": {
             "total_offres_collectives_creees": "total_created_collective_offers",
         },
     },
     {
-        "model": "metrics_offer__collective_bookable",
+        "model": "metrics_cultural_partner__offer_collective",
         "side": "venue",
         "kpis": {
             "total_offres_reservables_creees": "total_created_bookable_collective_offers",
@@ -33,7 +33,7 @@
         },
     },
     {
-        "model": "metrics_offer__collective_bookable_institution",
+        "model": "metrics_institution__offer_collective",
         "side": "institution",
         "kpis": {
             "total_offres_reservables_recues_etablissements": "total_created_bookable_collective_offers",
@@ -41,7 +41,7 @@
         },
     },
     {
-        "model": "metrics_booking__collective",
+        "model": "metrics_cultural_partner__booking_collective",
         "side": "venue",
         "kpis": {
             "total_reservations_collectives": "total_collective_bookings",
@@ -53,7 +53,7 @@
         },
     },
     {
-        "model": "metrics_booking__collective_institution",
+        "model": "metrics_institution__booking_collective",
         "side": "institution",
         "kpis": {
             "total_reservations_collectives_etablissements": "total_collective_bookings",

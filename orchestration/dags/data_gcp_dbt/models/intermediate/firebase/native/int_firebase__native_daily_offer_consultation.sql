@@ -21,5 +21,6 @@ where
     e.event_name = 'ConsultOffer'
     {% if is_incremental() %}  -- recalculate latest day's DATA + previous
         and date(e.event_date) >= date_sub(date(_dbt_max_partition), interval 1 day)
+    {% else %} and date(e.event_date) >= date_sub(date("{{ ds() }}"), interval 24 month)
     {% endif %}
 group by 1, 2, 3, 4

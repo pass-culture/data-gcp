@@ -6,14 +6,16 @@ select
     ic.institution_department_name,
     ic.institution_epci_code,
     ic.institution_city_code,
+    ic.institution_municipality_code,
     ic.total_institutions,
     ic.total_engaged_institutions,
-    du.total_deposit,
+    ic.total_ever_credited_institutions,
+    ic.total_deposit,
     du.total_amount_spent,
     du.total_bookings,
     du.cumulative_total_amount_spent,
     du.cumulative_total_bookings
-from {{ ref("int_kpi__institution_coverage") }} as ic
+from {{ ref("int_kpi__institution_activity") }} as ic
 left join
     {{ ref("int_kpi__institution_deposit_usage") }} as du
     on ic.partition_month = du.partition_month

@@ -37,7 +37,7 @@ models:
   data_gcp_dbt:
     +pre-hook:
       - "{{ create_schema_dev() }}"
-    +hours_to_expiration: "{{ var('hours_to_expiration','48') if target.name=='local' else none }}"
+    +hours_to_expiration: "{{ var('hours_to_expiration','48') if target.name in ['local', 'local_tst'] else none }}"
     +labels:
       schedule: "daily"
     +persist_docs:
@@ -58,14 +58,6 @@ models:
         +schema: analytics_{{ target.name }}
         +docs:
           node_color: "#d90000"
-          show: false
-      clean:
-        +meta:
-          owner: "@data-engineering"
-        +materialized: "{{ var('CI_MATERIALIZATION', 'table') }}"
-        +schema: clean_{{ target.name }}
-        +docs:
-          node_color: "#b43ddb"
           show: false
     intermediate:
       +meta:
@@ -90,7 +82,9 @@ models:
           owner: "@data-engineering"
     external_reporting:
       +schema: external_reporting_{{ target.name }}
-      +tags: "monthly_15"
+      # built on the 1st, 5th and 10th as a preview of the month being
+      # consolidated (months_ago = -1), frozen from the 15th.
+      +tags: ["monthly_1", "monthly_5", "monthly_10", "monthly_15"]
       +labels:
         schedule: "monthly"
       +meta:
@@ -131,6 +125,20 @@ models:
       vidoc:
         +schema: export_vidoc_{{ target.name }}
         +materialized: "{{ var('CI_MATERIALIZATION', 'table') }}"
+      export_base:
+        # perturbed base of every export (vidoc, data_gouv, external_reporting)
+        +schema: export_base_{{ target.name }}
+        +materialized: "{{ var('CI_MATERIALIZATION', 'table') }}"
+      observatory:
+        +schema: export_observatory_{{ target.name }}
+        +materialized: "{{ var('CI_MATERIALIZATION', 'table') }}"
+        +tags: ["observatory"]
+      data_gouv:
+        +schema: export_data_gouv_{{ target.name }}
+        +materialized: "{{ var('CI_MATERIALIZATION', 'table') }}"
+        # published schema (Table Schema on data.gouv.fr): fail the build on drift
+        +contract:
+          enforced: true
     machine_learning:
       +materialized: "{{ var('CI_MATERIALIZATION', 'table') }}"
       +meta:
@@ -159,15 +167,22 @@ data_tests:
   +severity: "{{ env_var('CI_SEVERITY', 'warn') }}"
   +tags: "test"
   data_gcp_dbt:
+    external_reporting:
+      individual:
+        +tags: "weekly"
+      collective:
+        +tags: "weekly"
     export:
-      +severity: "{{ 'error' if target.name in ['prod', 'stg'] else 'warn' }}"
+      +severity: "{{ 'error' if target.name in ['prod', 'stg', 'prd'] else 'warn' }}"
 vars:
   disable_dbt_artifacts_autoupload: true
   ENV_SHORT_NAME: dev
   PASS_START_DATE: "2018-01-01"
+  EXPORT_START_DATE: "2022-01-01"
   INSEE_DATA_LAST_VALID_YEAR: 2026
   CI_MATERIALIZATION: none
-  region_name: region-europe-west1
+  # BigQuery region of the project dbt writes to (new datacenter = Paris)
+  region_name: "{{ 'region-europe-west9' if target.project.startswith('pc-data-') else 'region-europe-west1' }}"
   mute_ensure_materialization_override: True
   snapshot_filter: "dbt_valid_to is null"
   full_refresh_lookback: "1 year"

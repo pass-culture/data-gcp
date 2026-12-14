@@ -2,6 +2,12 @@ version: 2
 models:
   - name: mrt_global__user_beneficiary_information_history
     description: '{{ doc("description__mrt_global__user_beneficiary_information_history") }}'
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - user_id
+              - user_information_rank
     columns:
       - name: user_id
         description: '{{ doc("column__user_id") }}'
@@ -30,7 +36,7 @@ models:
 
       - name: user_information_created_at
         description: Timestamp when the user information was modified (partitioning key with daily granularity)
-        data_type: TIMESTAMP
+        data_type: DATETIME
         data_tests:
           - not_null
 

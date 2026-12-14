@@ -42,7 +42,7 @@
 
 {% docs column__native_event_flattened_search_genre_types %}On 'PerformSearch', the genre filters selected (e.g. book or music genres), as a JSON array in a string.{% enddocs %}
 
-{% docs column__native_event_flattened_search_location_filter %}On 'PerformSearch', the location filter as a JSON string: the location type and, for a place or a venue, its label (truncated so that the parameter stays within 100 characters).{% enddocs %}
+{% docs column__native_event_flattened_search_location_filter %}On 'PerformSearch', the location filter of the search as a JSON string. Key `locationType`: 'EVERYWHERE' (« France entière », no location filter), 'AROUND_ME' (around the device position, with the radius in km in `aroundRadius`), 'PLACE' (around a place chosen by the user, with its `label`) or 'VENUE' (search restricted to one venue, with its `label`). Labels are truncated so that the parameter stays within 100 characters.{% enddocs %}
 
 {% docs column__native_event_flattened_age %}Age chosen or entered by the user, sent on onboarding and sign-up events such as 'SelectAge' or 'SignUpTooYoung'.{% enddocs %}
 
@@ -82,7 +82,7 @@
 
 {% docs column__native_event_flattened_module_list_id %}On 'CategoryBlockClicked' and 'TrendsBlockClicked', the identifier of the list module that contains the clicked block.{% enddocs %}
 
-{% docs column__native_event_flattened_index %}Position sent with the event: on 'ModuleDisplayedOnHomePage', the position of the module on the home; on 'ViewItem', the position of the playlist on the page.{% enddocs %}
+{% docs column__native_event_flattened_index %}Position sent with the event: on 'ModuleDisplayedOnHomePage', the position of the module on the home; on 'ViewItem', the position of the item in its playlist or result list (before the per-item ViewItem tracking, the position of the playlist on the page). Read from the string, int or double value of the parameter.{% enddocs %}
 
 {% docs column__native_event_flattened_traffic_gen %}`utm_gen` parameter of the marketing link that opened the app, attached by the app to the following events (only when the user accepted the marketing cookies).{% enddocs %}
 
@@ -106,7 +106,7 @@
 
 {% docs column__native_event_flattened_search_view %} On 'PerformSearch', the search screen the search was made from. {% enddocs %}
 
-{% docs column__native_event_flattened_duration %}On 'VenueMapSeenDuration' and 'VenueMapSessionDuration', the time spent on the venue map, in seconds (as a string).{% enddocs %}
+{% docs column__native_event_flattened_duration %}Time spent on a map, in seconds (as a string): on 'MapSeenDuration' (since 2026-10-08, any map, the map in `mapType`) and on the older venue-map events 'VenueMapSeenDuration' and 'VenueMapSessionDuration'. A few values are negative (device clock anomalies).{% enddocs %}
 
 {% docs column__native_event_flattened_appsflyer_user_id %}AppsFlyer identifier of the app install, sent with the event to link Firebase and AppsFlyer data.{% enddocs %}
 
@@ -118,7 +118,7 @@
 
 {% docs column__native_event_flattened_youtube_id %}YouTube identifier of the video, sent with video events such as 'ConsultVideo' and 'HasSeenAllVideo'.{% enddocs %}
 
-{% docs column__native_event_flattened_origin %}Where the event was triggered from in the app: the `from` event parameter, or the `origin` parameter when `from` is absent (on 'ViewItem', the page in lower case, e.g. 'home', 'searchresults', 'venue').{% enddocs %}
+{% docs column__native_event_flattened_origin %}Where the event was triggered from in the app: the `from` event parameter, or the `origin` parameter when `from` is absent (on 'ViewItem', the page in lower case, e.g. 'home', 'searchresults', 'venue'). An offer opened from a map carries 'venueMap' (venue map) or 'searchMap' (search results map), lower camel case, unlike the `mapType` values.{% enddocs %}
 
 {% docs column__native_event_flattened_displayed_offers %}On 'ModuleDisplayedOnHomePage', identifiers of the offers displayed in the module, rebuilt as an array from the `offers_1_10` to `offers_41_50` parameters (first 50 offers at most); empty array when none.{% enddocs %}
 
@@ -130,9 +130,17 @@
 
 {% docs column__native_event_flattened_is_headline %}On 'ConsultOffer', 'true' when the consulted offer is the headline offer of its venue, 'false' otherwise.{% enddocs %}
 
-{% docs column__native_event_flattened_items_0 %}On 'ViewItem', the first chunk of the displayed items, as 'position:item_id' pairs separated by commas (100 characters at most; position -1 when unknown). Only this first chunk is extracted: the items sent in the following chunks (`items_1`, ...) are not in this table.{% enddocs %}
+{% docs column__native_event_flattened_items_0 %}On legacy 'ViewItem' events (one event per playlist), the first chunk of the displayed items, as 'position:item_id' pairs separated by commas (100 characters at most; position -1 when unknown). Only this first chunk is extracted: the items sent in the following chunks (`items_1`, ...) are not in this table. NULL on the current per-item 'ViewItem' events, which use `id` instead.{% enddocs %}
 
-{% docs column__native_event_flattened_item_type %} On 'ViewItem', the type of the displayed items. {% enddocs %}
+{% docs column__native_event_flattened_item_type %} On legacy 'ViewItem' events, the type of the displayed items (the current per-item 'ViewItem' events send it in `type`). {% enddocs %}
+
+{% docs column__native_event_flattened_id %}On 'ViewItem' (one event per viewed item), the identifier of the viewed item: an offer_id, venue_id or artist_id depending on `type`.{% enddocs %}
+
+{% docs column__native_event_flattened_playlist_id %}On 'ViewItem', the identifier of the playlist containing the item: the Contentful module_id for Contentful playlists, a hard-coded name for playlists managed in the app (e.g. 'venueMap'). NULL for search results lists of offers.{% enddocs %}
+
+{% docs column__native_event_flattened_playlist_index %}On 'ViewItem', the position of the playlist on the page. NULL for search results lists of offers.{% enddocs %}
+
+{% docs column__native_event_flattened_origin_id %}On 'ViewItem', the identifier of the page where the item was seen: the home entry_id when origin = 'home', the search_id (or a hard-coded thematic search name) when origin = 'search', the offer_id, venue_id or artist_id of the page when origin = 'offer', 'venue', 'venueMap' or 'artist'.{% enddocs %}
 
 {% docs column__native_event_flattened_theme_setting %}On 'UpdateAppTheme' and 'AppThemeStatus', the theme chosen in the app settings (e.g. 'light', 'dark').{% enddocs %}
 
@@ -166,4 +174,4 @@
 
 {% docs column__native_event_flattened_displayed_on %}On 'ModuleDisplayed', the page on which the module was displayed (e.g. 'artist').{% enddocs %}
 
-{% docs column__native_event_flattened_map_type %}Firebase event parameter `mapType`: the type of map the event refers to, as sent by the app.{% enddocs %}
+{% docs column__native_event_flattened_map_type %}Firebase event parameter `mapType`, the map the event refers to: 'VenueMap' (map of the venues) or 'SearchMap' (map of the search results). Sent on 'ViewMap' (map displayed) and 'MapSeenDuration' since 2026-10-08, and on 'PinMapPressed' (venue pin tapped) since 2026-10-23; NULL before, and on the older venue-map events ('ConsultVenueMap', 'VenueMapSeenDuration').{% enddocs %}

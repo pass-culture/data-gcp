@@ -3,7 +3,7 @@
 Used by `cli/extraction.py::merge`: `merge_data` combines the raw
 per-target dataframes into one (music's platform IDs get pre-merged into music's
 own row), and `postprocess_data` flattens the alias columns and normalizes text.
-Kept separate from src/extraction/wikidata_extraction.py and src/extraction/qlever.py,
+Kept separate from src/extraction/wikidata_extraction.py and src/extraction/sparql.py,
 which handle `extract`'s own fetch/retry logic — this is a distinct concern
 with its own inputs and outputs.
 """
@@ -99,6 +99,8 @@ def postprocess_data(df: pd.DataFrame) -> pd.DataFrame:
             raw_alias=lambda df: df.alias,
             alias=lambda df: df.alias.pipe(normalize_string_series),
         )
+        # Also drops people found only by `gkg` (IDs-only target, no labels or
+        # aliases): intended, see the "gkg" entry in wikidata_config.QUERY_CONFIGS.
         .loc[
             lambda df: (df.alias.notna())
             & (df.alias != "")

@@ -33,6 +33,9 @@ models:
       - name: offer_description
         description: '{{ doc("column__offer_description") }}'
         data_type: STRING
+      - name: offer_withdrawal_details
+        description: '{{ doc("column__offer_withdrawal_details") }}'
+        data_type: STRING
       - name: offer_category_id
         description: '{{ doc("column__offer_category_id") }}'
         data_type: STRING
@@ -103,7 +106,7 @@ models:
         description: '{{ doc("column__offer_is_active") }}'
         data_type: BOOLEAN
       - name: offer_validation
-        description: '{{ doc("column__offer_validation") }}'
+        description: '{{ doc("column__global_offer_validation") }}'
         data_type: STRING
       - name: author
         description: '{{ doc("column__author") }}'
@@ -301,9 +304,6 @@ models:
       - name: offerer_is_epn
         description: "{{ doc('column__offerer_is_epn') }}"
         data_type: BOOLEAN
-      - name: offer_advice_content
-        description: "{{ doc('column__offer_advice_content') }}"
-        data_type: STRING
       - name: offer_has_mediation
         description: "{{ doc('column__offer_has_mediation') }}"
         data_type: BOOLEAN

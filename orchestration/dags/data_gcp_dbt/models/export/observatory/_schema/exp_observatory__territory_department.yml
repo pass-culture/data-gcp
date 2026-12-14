@@ -1,0 +1,22 @@
+version: 2
+
+models:
+  - name: exp_observatory__territory_department
+    description: "{{ doc('description__exp_observatory__territory_department') }}"
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - territory_code
+              - department_code
+    columns:
+      - name: territory_code
+        data_type: STRING
+        description: "{{ doc('column__observatory__territory_code') }}"
+        data_tests:
+          - not_null
+      - name: department_code
+        data_type: STRING
+        description: "{{ doc('column__department_code') }}"
+        data_tests:
+          - not_null

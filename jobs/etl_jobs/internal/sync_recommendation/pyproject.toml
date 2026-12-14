@@ -60,7 +60,9 @@ runtime-evaluated-base-classes = ["pydantic.BaseModel"]
 # see https://beta.ruff.rs/docs/settings/#flake8-type-checking-runtime-evaluated-base-classes for ruff documentation
 
 [tool.uv]
+exclude-newer = "7 days"
 constraint-dependencies = [
+    "certifi >= 2026.10.18", # certifi advisory
     "cryptography >= 50.0.0", # GHSA-g6cj-pr64-35w5, GHSA-537c-gmf6-5ccf,
     "httplib2 >= 0.32.0", # GHSA-j5g9-f88f-gfj3,
     "pygments >= 2.20.0", # GHSA-5239-wwwm-4pmq,

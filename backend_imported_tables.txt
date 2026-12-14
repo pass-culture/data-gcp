@@ -14,6 +14,7 @@ offerer_tag_mapping: id, offererId, tagId
 public.accessibility_provider: externalAccessibilityData, externalAccessibilityId, id, lastUpdateAtProvider, venueId
 public.achievement: bookingId, id, name, seenDate, unlockedDate, userId
 public.action_history: actionDate, actionType, authorUserId, comment, id, jsonData, offererId, userId, venueId
+public.activation_code: bookingId, expirationDate, id, stockId
 public.address: banId, city, departmentCode, id, inseeCode, latitude, longitude, postalCode, street
 public.allocine_pivot: id, internalId, theaterId, venueId
 public.allocine_venue_provider: id, isDuo, quantity
@@ -22,11 +23,11 @@ public.artist_music_platform: apple_music_id, artist_id, deezer_id, genius_id, i
 public.artist_offer_link: artist_id, artist_type, custom_name, id, offer_id
 public.artist_product_link: artist_id, artist_type, date_created, date_modified, id, product_id
 public.bank_account: dateCreated, dsApplicationId, iban, id, isActive, label, offererId, status
-public.beneficiary_fraud_check: dateCreated, eligibilityType, id, reason, reasonCodes, resultContent, status, thirdPartyId, type, userId
+public.beneficiary_fraud_check: dateCreated, eligibilityType, id, reason, reasonCodes, resultContent, status, thirdPartyId, type, updatedAt, userId
 public.beneficiary_fraud_review: authorId, dateReviewed, eligibilityType, id, reason, review, userId
 public.beneficiary_import: applicationId, beneficiaryId, id, source, sourceId
 public.beneficiary_import_status: authorId, beneficiaryImportId, date, detail, id, status
-public.booking: amount, cancellationDate, cancellationReason, dateCreated, dateUsed, depositId, id, offererId, priceCategoryLabel, quantity, reimbursementDate, status, stockId, usedRecreditType, userId, venueId
+public.booking: amount, cancellationDate, cancellationReason, dateCreated, dateUsed, depositId, id, offererId, priceCategoryLabel, quantity, reimbursementDate, status, stockId, usedRecreditType, userId, validationAuthorType, venueId
 public.booking_finance_incident: beneficiaryId, bookingId, collectiveBookingId, id, incidentId, newTotalAmount
 public.boost_cinema_details: cinemaProviderPivotId, cinemaUrl, id
 public.cashflow: amount, batchId, creationDate, id, status
@@ -57,7 +58,7 @@ public.favorite: dateCreated, id, offerId, userId
 public.feature: description, id, isActive, name
 public.finance_incident: details, id, kind, status, venueId
 public.fraudulent_booking_tag: authorId, bookingId, dateCreated, id
-public.google_places_info: bannerUrl, id, venueId
+public.google_places_info: bannerId, id, venueId
 public.headline_offer: id, offerId, timespan, venueId
 public.highlight: availability_datespan, communication_date, description, highlight_datespan, id, mediation_uuid, name
 public.highlight_request: highlightId, id, offerId
@@ -87,7 +88,6 @@ public.price_category: id, label, offerId, price
 public.pricing: amount, bookingId, collectiveBookingId, creationDate, customRuleId, eventId, id, pricingPointId, revenue, standardRule, status, valueDate, venueId
 public.pricing_line: amount, category, id, pricingId
 public.pricing_log: id, pricingId, reason, statusAfter, statusBefore, timestamp
-public.pro_advice: author, content, id, offerId, updatedAt, venueId
 public.product: dateModifiedAtLastProvider, description, ean, gcuCompatibilityType, id, jsonData, lastProviderId, last_30_days_booking, name, subcategoryId, thumbCount
 public.product_chronicle: chronicleId, id, productId
 public.product_mediation: dateModifiedAtLastProvider, id, imageType, lastProviderId, productId, uuid

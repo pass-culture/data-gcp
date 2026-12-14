@@ -1,10 +1,8 @@
 import json
 import logging
 import os
-import time
 from datetime import datetime, timedelta
 
-import requests
 from airflow.models import DagRun
 from airflow.sensors.external_task import ExternalTaskSensor
 from airflow.utils.db import provide_session
@@ -146,7 +144,35 @@ def waiting_operator(
     )
 
 
-class _ManualSkipExternalTaskSensor(ExternalTaskSensor):
+class _DelayedWaitExternalTaskSensor(ExternalTaskSensor):
+    """ExternalTaskSensor used by delayed_waiting_operator.
+
+    compute_execution_date_fn (passed as execution_date_fn) returns None
+    when no external DAG run exists yet within the configured window --
+    a legitimate "not ready yet" signal. Airflow's own poke() doesn't
+    expect that though: it blindly calls .isoformat() on whatever
+    execution_date_fn returns, which raises
+    `AttributeError: 'NoneType' object has no attribute 'isoformat'`
+    instead of just rescheduling. Guard against that here by treating a
+    None execution date as "poke again later".
+    """
+
+    def poke(self, context):
+        logical_date = context.get("logical_date")
+        if (
+            logical_date is not None
+            and self.execution_date_fn is not None
+            and self.execution_date_fn(logical_date) is None
+        ):
+            self.log.info(
+                "No %s run found yet within the configured window; will retry.",
+                self.external_dag_id,
+            )
+            return False
+        return super().poke(context)
+
+
+class _ManualSkipExternalTaskSensor(_DelayedWaitExternalTaskSensor):
     """ExternalTaskSensor that skips itself on manually triggered DAG runs
     instead of waiting, while still registering as a real ExternalTaskSensor
     -- so the dependency shows up in Airflow's DAG Dependencies graph, unlike
@@ -263,12 +289,15 @@ def delayed_waiting_operator(
         )
 
     # skip_manually_triggered uses a subclass that short-circuits on manual
-    # runs instead of a plain ExternalTaskSensor -- it still registers as a
-    # real ExternalTaskSensor (unlike a PythonOperator wrapper), so Airflow's
-    # DAG Dependencies graph and the sensor's own reschedule/retry machinery
-    # both work normally.
+    # runs instead of waiting; both branches use _DelayedWaitExternalTaskSensor
+    # (or a subclass of it) so a None from compute_execution_date_fn reschedules
+    # instead of crashing. Still registers as a real ExternalTaskSensor (unlike
+    # a PythonOperator wrapper), so Airflow's DAG Dependencies graph and the
+    # sensor's own reschedule/retry machinery both work normally.
     sensor_cls = (
-        _ManualSkipExternalTaskSensor if skip_manually_triggered else ExternalTaskSensor
+        _ManualSkipExternalTaskSensor
+        if skip_manually_triggered
+        else _DelayedWaitExternalTaskSensor
     )
     return sensor_cls(
         task_id=task_id,
@@ -425,30 +454,6 @@ def get_tables_config_dict(PATH, BQ_DATASET, is_source=False, dbt_alias=False):
         if dbt_alias:
             table_config["table_alias"] = table_name.split("__")[-1]
     return tables_config
-
-
-def sparkql_health_check(url: str, timeout=5, retries=5, initial_delay=5):
-    for attempt in range(retries):
-        try:
-            response = requests.get(url, params={"query": "ASK { }"}, timeout=timeout)
-            logging.info(f"response: {response}")
-            if response.status_code == 200:
-                logging.info(f"{url} is healthy on attempt {attempt + 1}.")
-                return True  # Exit on successful health check
-            else:
-                logging.warning(
-                    f"{url} returned status code {response.status_code} on attempt {attempt + 1}."
-                )
-
-        except requests.exceptions.RequestException as e:
-            logging.error(f"Attempt {attempt + 1}: Could not reach {url}. Error: {e}")
-
-        if attempt < retries - 1:
-            delay = initial_delay * (2**attempt)
-            logging.info(f"Retrying in {delay} seconds...")
-            time.sleep(delay)
-
-    raise Exception(f"Health check failed for {url} after {retries} attempts.")
 
 
 def get_json_from_gcs(bucket_name: str, blob_name: str) -> dict:

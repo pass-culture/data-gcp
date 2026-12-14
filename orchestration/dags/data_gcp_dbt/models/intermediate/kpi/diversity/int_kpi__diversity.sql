@@ -1,4 +1,5 @@
 {% set min_category_counts = get_min_category_counts() %}
+{# spent share buckets: 0, then 10% steps (]0-10] ... ]90-100]) #}
 {% set spent_share_buckets = get_spent_share_buckets() %}
 
 with
@@ -39,6 +40,9 @@ with
                 ) as cell_key_spent_share_{{ bucket.name }},
             {% endfor %}
             coalesce(
+                sum(oc.total_deposit_amount * oc.total_users), 0
+            ) as total_deposit_amount_at_expiration,
+            coalesce(
                 sum(oc.total_amount_spent), 0
             ) as total_actual_amount_spent_at_expiration,
             coalesce(
@@ -47,6 +51,8 @@ with
         from {{ ref("mrt_native__outgoing_cohort") }} as oc
         inner join
             {{ ref("region_department") }} as rd on oc.user_department_code = rd.num_dep
+        -- a few deposits carry a mistyped expiration date (year 22, 1994, ...)
+        where date(oc.user_expiration_month) >= "{{ var('PASS_START_DATE') }}"
         group by
             date_trunc(date(oc.user_expiration_month), month),
             oc.user_region_name,
@@ -88,6 +94,7 @@ select
         total_spent_share_{{ bucket.name }}_beneficiaries,
         cell_key_spent_share_{{ bucket.name }},
     {% endfor %}
+    total_deposit_amount_at_expiration,
     total_actual_amount_spent_at_expiration,
     total_distinct_venue_booked_at_expiration
 from final_data

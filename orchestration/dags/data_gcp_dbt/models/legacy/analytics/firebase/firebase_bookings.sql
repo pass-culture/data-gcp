@@ -27,5 +27,6 @@ where
         -- recalculate latest day's data + previous
         and date(event_date)
         between date_sub(date('{{ ds() }}'), interval 3 day) and date('{{ ds() }}')
+    {% else %} and date(event_date) >= date_sub(date("{{ ds() }}"), interval 24 month)
     {% endif %}
 qualify row_number() over (partition by booking_id order by event_timestamp) = 1

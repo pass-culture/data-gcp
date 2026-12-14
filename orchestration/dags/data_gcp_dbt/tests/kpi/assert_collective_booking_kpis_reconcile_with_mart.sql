@@ -24,7 +24,7 @@ with
             sum(total_prereservations) as total_prereservations,
             sum(total_collective_bookings) as total_collective_bookings,
             sum(total_actions) as total_actions
-        from {{ ref("int_kpi__booking_collective") }}
+        from {{ ref("int_kpi__cultural_partner_booking_collective") }}
         group by scholar_year
         union all
         select
@@ -33,7 +33,7 @@ with
             sum(total_prereservations) as total_prereservations,
             sum(total_collective_bookings) as total_collective_bookings,
             sum(total_actions) as total_actions
-        from {{ ref("int_kpi__booking_collective_institution") }}
+        from {{ ref("int_kpi__institution_booking_collective") }}
         group by scholar_year
     )
 

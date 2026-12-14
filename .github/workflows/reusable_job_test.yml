@@ -24,13 +24,15 @@ on:
 env:
   GCP_REGION: "europe-west1"
 
+permissions: {}
+
 jobs:
   test-job:
     name: "Test job ${{ inputs.JOB_PATH }}"
     runs-on: ubuntu-latest
     permissions:
-      id-token: write
-      contents: write
+      id-token: write  # OIDC authentication to Google Cloud
+      contents: read  # checkout the repository
     defaults:
       run:
         working-directory: "./${{ inputs.JOB_PATH }}"
@@ -58,7 +60,7 @@ jobs:
           enable-cache: true
           cache-dependency-glob: "${{ inputs.JOB_PATH }}/uv.lock"
       - name: "Install Python requirements"
-        run: uv sync --all-extras
+        run: uv sync --locked --no-build --all-extras
       - name: "Install passdirector"
         uses: pass-culture/common-workflows/actions/setup-passdirector@b470d76b19d7f3ebcda367f5e17484228021d388 # setup-passdirector/v1.0.0
         with:
@@ -66,7 +68,7 @@ jobs:
           github_app_id: ${{ secrets.PASSCULTURE_GITHUB_ACTION_APP_ID }}
           github_app_private_key: ${{ secrets.PASSCULTURE_GITHUB_ACTION_APP_PRIVATE_KEY }}
       - name: "Run tests"
-        run: uv run pytest tests
+        run: uv run --locked --no-build pytest tests
         env:
           PYTHONPATH: "."
       - name: "Post to a Slack channel"
@@ -76,8 +78,10 @@ jobs:
           NOTIF_CHANNEL_ID: ${{ inputs.NOTIF_CHANNEL_ID }}
           JOB_PATH: ${{ inputs.JOB_PATH }}
           GITHUB_ACTOR: ${{ github.actor }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
         run: |
           passdirector slack post \
             --channel "$NOTIF_CHANNEL_ID" \
-            --message ":fire: <https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}|Les tests sur le job $JOB_PATH ont échoués> :no_entry:" \
+            --message ":fire: <https://github.com/$REPOSITORY/actions/runs/$RUN_ID|Les tests sur le job $JOB_PATH ont échoués> :no_entry:" \
             --github-actor "$GITHUB_ACTOR"

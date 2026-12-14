@@ -11,6 +11,7 @@ from src.common.constants import (
 from src.linkage.constants import (
     ACTION_KEY,
     ARTIST_DESCRIPTION_KEY,
+    ARTIST_NAME_SORTED_TO_MATCH_KEY,
     ARTIST_NAME_TO_MATCH_KEY,
     ARTIST_TYPE_KEY,
     ARTIST_WIKI_ID_KEY,
@@ -19,11 +20,14 @@ from src.linkage.constants import (
     IMG_KEY,
     OFFER_CATEGORY_ID_KEY,
     POSTPROCESSED_ARTIST_NAME_KEY,
+    PRODUCT_ID_KEY,
     PRODUCTS_KEYS,
     Action,
     Comment,
 )
 from src.linkage.preprocessing_utils import (
+    add_order_insensitive_name_key,
+    build_order_insensitive_name_key,
     extract_artist_name,
     prepare_artist_names_for_matching,
 )
@@ -37,26 +41,95 @@ CATEGORY_MAPPING = {
 }
 
 
+ARTIST_IDENTITY_KEYS = [OFFER_CATEGORY_ID_KEY, ARTIST_NAME_SORTED_TO_MATCH_KEY]
+
+
+def select_canonical_artist_alias(
+    preproc_artist_alias_df: pd.DataFrame,
+    product_artist_link_df: pd.DataFrame,
+    artist_df: pd.DataFrame | None = None,
+) -> pd.DataFrame:
+    """
+    Keep one artist per (offer_category_id, order-insensitive name key).
+
+    An artist is identified by its name and the offer category, whatever its
+    role (artist_type) on the products: an author who is also a translator is
+    a single artist. When several artists share the same key, the canonical
+    one is the artist having a wikidata_id, then the one with the most linked
+    products, then the smallest artist_id. Artists without any linked product
+    are dropped.
+
+    Args:
+        preproc_artist_alias_df: artist aliases with artist_id, offer_category_id
+            and the order-insensitive name key.
+        product_artist_link_df: existing product-artist links.
+        artist_df: existing artists, optionally with a wikidata_id column.
+
+    Returns:
+        The aliases of the canonical artists, without the artist_type column,
+        with one row per (offer_category_id, name key).
+    """
+    N_PRODUCTS_LINKED_COLUMN = "n_products_linked"
+    HAS_WIKIDATA_ID_COLUMN = "has_wikidata_id"
+
+    artist_ids_with_wikidata_id = (
+        set(artist_df.loc[lambda df: df[WIKIDATA_ID_KEY].notna(), ARTIST_ID_KEY])
+        if artist_df is not None and WIKIDATA_ID_KEY in artist_df.columns
+        else set()
+    )
+    artist_statistics_df = (
+        product_artist_link_df.groupby(ARTIST_ID_KEY)
+        .agg({PRODUCT_ID_KEY: "nunique"})
+        .rename(columns={PRODUCT_ID_KEY: N_PRODUCTS_LINKED_COLUMN})
+    )
+    return (
+        preproc_artist_alias_df.drop(columns=[ARTIST_TYPE_KEY], errors="ignore")
+        .merge(artist_statistics_df, on=ARTIST_ID_KEY)
+        .assign(
+            **{
+                HAS_WIKIDATA_ID_COLUMN: lambda df: df[ARTIST_ID_KEY].isin(
+                    artist_ids_with_wikidata_id
+                )
+            }
+        )
+        .sort_values(
+            by=[
+                *ARTIST_IDENTITY_KEYS,
+                HAS_WIKIDATA_ID_COLUMN,
+                N_PRODUCTS_LINKED_COLUMN,
+                ARTIST_ID_KEY,
+            ],
+            ascending=[True, True, False, False, True],
+        )
+        .drop_duplicates(subset=ARTIST_IDENTITY_KEYS, keep="first")
+        .drop(columns=[N_PRODUCTS_LINKED_COLUMN, HAS_WIKIDATA_ID_COLUMN])
+    )
+
+
 def match_artist_on_offer_names(
     products_to_link_df: pd.DataFrame,
     artist_alias_df: pd.DataFrame,
     product_artist_link_df: pd.DataFrame,
+    artist_df: pd.DataFrame | None = None,
 ):
     """
     Match artists with products based on offer names using both raw and preprocessed matching.
     This function applies preprocessing to artist names and attempts matching.
+    Products are matched on (offer_category_id, order-insensitive name key) only:
+    the product artist_type is kept on the link but does not split artists.
     Args:
         products_to_link_df (pd.DataFrame): DataFrame containing products that need to be linked
             to artists. Must contain columns for artist_name, artist_type, and offer_category_id.
         artist_alias_df (pd.DataFrame): DataFrame containing artist aliases and their corresponding
-            artist_ids. Must contain columns for artist_name, artist_type, offer_category_id, and artist_id.
+            artist_ids. Must contain columns for artist_name, offer_category_id, and artist_id.
+        product_artist_link_df (pd.DataFrame): existing product-artist links.
+        artist_df (pd.DataFrame | None): existing artists with wikidata_id, used to choose the
+            canonical artist among artists sharing a name key (see `select_canonical_artist_alias`).
     Returns:
         tuple: A tuple containing three DataFrames:
             - preproc_linked_products_df: Products successfully matched using preprocessed offer names
             - preproc_unlinked_products_df: Products that remain unmatched after both attempts
     """
-    N_PRODUCTS_LINKED_COLUMN = "n_products_linked"
-
     # Preprocess artist names for matching
     logger.info(
         f"Preprocessing {len(products_to_link_df)} products and {len(artist_alias_df)} artist_aliases..."
@@ -66,43 +139,22 @@ def match_artist_on_offer_names(
     ).drop_duplicates()
     preproc_artist_alias_df = artist_alias_df.pipe(prepare_artist_names_for_matching)
 
-    # Filter duplicates in artist_alias_df to keep only unique artist_name per artist_id
-    artist_statistics_df = (
-        product_artist_link_df.groupby("artist_id")
-        .agg({"offer_product_id": "nunique"})
-        .rename(columns={"offer_product_id": N_PRODUCTS_LINKED_COLUMN})
-    )
-    preproc_filtered_artist_alias_df = (
-        preproc_artist_alias_df.merge(artist_statistics_df, on="artist_id")
-        .sort_values(
-            by=[
-                OFFER_CATEGORY_ID_KEY,
-                ARTIST_TYPE_KEY,
-                ARTIST_NAME_TO_MATCH_KEY,
-                N_PRODUCTS_LINKED_COLUMN,
-            ],
-            ascending=False,
-        )
-        .drop_duplicates(
-            subset=[
-                OFFER_CATEGORY_ID_KEY,
-                ARTIST_TYPE_KEY,
-                ARTIST_NAME_TO_MATCH_KEY,
-            ],
-            keep="first",
-        )
-        .drop(columns=[N_PRODUCTS_LINKED_COLUMN])
+    preproc_filtered_artist_alias_df = select_canonical_artist_alias(
+        preproc_artist_alias_df=preproc_artist_alias_df,
+        product_artist_link_df=product_artist_link_df,
+        artist_df=artist_df,
     )
     logger.info(
         f"...Done {len(preproc_products_to_link_df)} products and {len(preproc_filtered_artist_alias_df)} artist_aliases after preprocessing."
     )
 
     # Match artists with products to link on preproc offer_names
+    # (word-order-insensitive: "verdon john" matches "john verdon")
     logger.info("Matching products on preprocessed offer names...")
     preproc_matched_df = preproc_products_to_link_df.merge(
-        preproc_filtered_artist_alias_df.drop(columns=[ARTIST_NAME_KEY]),
+        preproc_filtered_artist_alias_df.loc[:, [ARTIST_ID_KEY, *ARTIST_IDENTITY_KEYS]],
         how="left",
-        on=[ARTIST_NAME_TO_MATCH_KEY, ARTIST_TYPE_KEY, OFFER_CATEGORY_ID_KEY],
+        on=ARTIST_IDENTITY_KEYS,
     )
     preproc_linked_products_df = preproc_matched_df.loc[lambda df: df.artist_id.notna()]
     preproc_unlinked_products_df = (
@@ -118,6 +170,58 @@ def match_artist_on_offer_names(
     )
 
     return (preproc_linked_products_df, preproc_unlinked_products_df)
+
+
+def build_added_links_df(
+    preproc_linked_products_df: pd.DataFrame,
+    preproc_unlinked_products_df: pd.DataFrame,
+    exploded_artist_alias_df: pd.DataFrame,
+) -> pd.DataFrame:
+    """
+    Build the product-artist links to add, to existing and to new artists.
+
+    - Products already matched to an existing artist are kept as is
+      (comment `linked_to_existing_artist`).
+    - Unlinked products are joined to the new artists on the order-insensitive
+      name key and offer category (comment `linked_to_new_artist`); the link
+      keeps the product artist_type.
+
+    Links are deduplicated on PRODUCTS_KEYS (offer_product_id, artist_id,
+    artist_type), since a product can have several raw artist names matching the
+    same artist. Links to existing artists take precedence.
+
+    Args:
+        preproc_linked_products_df: products matched to existing artists.
+        preproc_unlinked_products_df: preprocessed products not matched to an
+            existing artist.
+        exploded_artist_alias_df: new artists with one row per alias.
+
+    Returns:
+        The links to add, with PRODUCTS_KEYS, `action` and `comment` columns.
+    """
+    links_to_existing_artists_df = (
+        preproc_linked_products_df.filter(PRODUCTS_KEYS)
+        .assign(
+            **{ACTION_KEY: Action.add, COMMENT_KEY: Comment.linked_to_existing_artist}
+        )
+        .drop_duplicates()
+    )
+    links_to_new_artists_df = (
+        preproc_unlinked_products_df.pipe(add_order_insensitive_name_key)
+        .merge(
+            exploded_artist_alias_df.pipe(add_order_insensitive_name_key)
+            .loc[:, [ARTIST_ID_KEY, *ARTIST_IDENTITY_KEYS]]
+            .drop_duplicates(),
+            how="left",
+            on=ARTIST_IDENTITY_KEYS,
+        )
+        .filter(PRODUCTS_KEYS)
+        .assign(**{ACTION_KEY: Action.add, COMMENT_KEY: Comment.linked_to_new_artist})
+        .drop_duplicates()
+    )
+    return pd.concat(
+        [links_to_existing_artists_df, links_to_new_artists_df]
+    ).drop_duplicates(subset=PRODUCTS_KEYS, keep="first")
 
 
 def create_artists_tables(
@@ -138,14 +242,12 @@ def create_artists_tables(
             with exploded aliases for new artists to be created.
         products_to_remove_df (pd.DataFrame, optional): DataFrame containing products to be removed
             from the linked products table. Defaults to empty DataFrame.
-        raw_linked_products_df (pd.DataFrame, optional): DataFrame containing raw products that
-            have been linked to existing artists. Defaults to empty DataFrame.
         preproc_linked_products_df (pd.DataFrame, optional): DataFrame containing preprocessed
             products that have been linked to existing artists. Defaults to empty DataFrame.
         artist_df (pd.DataFrame, optional): DataFrame containing existing artists to avoid
             duplicating when creating new artists. Defaults to empty DataFrame with ARTIST_ID_KEY column.
     Returns:
-        tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]: A tuple containing:
+        tuple[pd.DataFrame, pd.DataFrame]: A tuple containing:
             - delta_product_df: DataFrame with product changes including action tracking
               (add/remove) and comments describing the operation type.
             - delta_artist_df: DataFrame with new artists to be added, deduplicated
@@ -162,32 +264,20 @@ def create_artists_tables(
     if artist_df is None:
         artist_df = pd.DataFrame(columns=[ARTIST_ID_KEY])
 
+    added_links_df = build_added_links_df(
+        preproc_linked_products_df=preproc_linked_products_df,
+        preproc_unlinked_products_df=preproc_unlinked_products_df,
+        exploded_artist_alias_df=exploded_artist_alias_df,
+    )
+
     delta_product_artist_link_df = pd.concat(
         [
             products_to_remove_df.filter(PRODUCTS_KEYS).assign(
                 **{ACTION_KEY: Action.remove, COMMENT_KEY: Comment.removed_linked}
             ),
-            preproc_linked_products_df.filter(PRODUCTS_KEYS).assign(
-                **{
-                    ACTION_KEY: Action.add,
-                    COMMENT_KEY: Comment.linked_to_existing_artist,
-                }
-            ),
-            preproc_unlinked_products_df.merge(
-                exploded_artist_alias_df,
-                how="left",
-                on=[
-                    ARTIST_NAME_TO_MATCH_KEY,
-                    ARTIST_TYPE_KEY,
-                    OFFER_CATEGORY_ID_KEY,
-                ],
-            )
-            .filter(PRODUCTS_KEYS)
-            .assign(
-                **{ACTION_KEY: Action.add, COMMENT_KEY: Comment.linked_to_new_artist}
-            )
-            .drop_duplicates(),
-        ]
+            added_links_df,
+        ],
+        ignore_index=True,
     )
     delta_artist_df = (
         exploded_artist_alias_df.sort_values(
@@ -232,7 +322,9 @@ def perform_wikidata_category_matching(
         pd.DataFrame: DataFrame containing all artist clusters after category matching,
             including unmatched clusters (with NaN wikidata_id).
     """
-    # 1. Preprocess to use wikidata matching functions
+    # 1. Preprocess to use wikidata matching functions.
+    # The join key `alias` is word-order-insensitive (sorted tokens) on both
+    # sides, so "Grafton Sue" matches the Wikidata alias "Sue Grafton".
     wiki_df = (
         wiki_df.rename(
             columns={
@@ -241,12 +333,19 @@ def perform_wikidata_category_matching(
         )
         .assign(
             alias_name_to_match=lambda df: df.raw_alias.apply(extract_artist_name),
-            alias=lambda df: df.alias_name_to_match,
         )
         .loc[lambda df: (df.alias_name_to_match != "") & df.alias_name_to_match.notna()]
+        .assign(
+            alias=lambda df: df.alias_name_to_match.map(
+                build_order_insensitive_name_key
+            ),
+        )
+        .loc[lambda df: df.alias.notna()]
     )
     new_artist_clusters_df = new_artist_clusters_df.assign(
-        alias=lambda df: df[ARTIST_NAME_TO_MATCH_KEY]
+        alias=lambda df: df[ARTIST_NAME_TO_MATCH_KEY].map(
+            build_order_insensitive_name_key
+        )
     )
     matched_namesakes_df = (
         match_namesakes_per_category(new_artist_clusters_df, wiki_df)

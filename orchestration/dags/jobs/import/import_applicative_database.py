@@ -14,7 +14,7 @@ from common.config import (
 from common.operators.bigquery import bigquery_federated_query_task, bigquery_job_task
 from common.utils import get_airflow_schedule
 from dependencies.applicative_database.import_applicative_database import (
-    HISTORICAL_CLEAN_APPLICATIVE_TABLES,
+    HISTORICAL_APPLICATIVE_TABLES,
     PARALLEL_TABLES,
     SEQUENTIAL_TABLES,
 )
@@ -46,7 +46,9 @@ with TaskGroup(group_id="sequential_tasks_group", dag=dag) as sequential_tasks_g
     seq_tasks = []
     for table, params in SEQUENTIAL_TABLES.items():
         task = bigquery_federated_query_task(
-            dag, task_id=f"import_sequential_to_raw_{table}", job_params=params
+            dag,
+            task_id=f"import_sequential_to_raw_{table}",
+            job_params=params,
         )
         seq_tasks.append(task)
 
@@ -61,7 +63,9 @@ with TaskGroup(
     parallel_tasks = []
     for table, params in PARALLEL_TABLES.items():
         task = bigquery_federated_query_task(
-            dag, task_id=f"import_parallel_to_raw_{table}", job_params=params
+            dag,
+            task_id=f"import_parallel_to_raw_{table}",
+            job_params=params,
         )
         parallel_tasks.append(task)
 
@@ -72,7 +76,7 @@ with TaskGroup(
     group_id="historical_applicative_group", dag=dag
 ) as historical_applicative_group:
     historical_tasks = []
-    for table, params in HISTORICAL_CLEAN_APPLICATIVE_TABLES.items():
+    for table, params in HISTORICAL_APPLICATIVE_TABLES.items():
         task = bigquery_job_task(dag, table, params)
         historical_tasks.append(task)
 

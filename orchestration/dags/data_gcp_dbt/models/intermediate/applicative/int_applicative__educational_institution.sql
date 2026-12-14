@@ -31,14 +31,12 @@ with
 
     users_grouped_by_institution as (
         select
-            regexp_extract(
-                result_content, '"school_uai": "(.*?)",'
-            ) as institution_external_id,
+            json_value(result_content, '$.school_uai') as institution_external_id,
             count(distinct user_id) as total_credited_beneficiaries
         from {{ ref("int_applicative__beneficiary_fraud_check") }}
         where
             type = 'EDUCONNECT'
-            and regexp_extract(result_content, '"school_uai": "(.*?)",') is not null
+            and json_value(result_content, '$.school_uai') is not null
             and (user_is_active or action_history_reason = 'upon user request')
         group by institution_external_id
     )

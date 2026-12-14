@@ -14,6 +14,7 @@ select
     is_synchronised,
     offer_name,
     offer_description,
+    offer_withdrawal_details,
     offer_category_id,
     last_stock_price,
     offer_creation_date,
@@ -96,7 +97,6 @@ select
     offer_finalization_date,
     scheduled_offer_bookability_date,
     offerer_is_epn,
-    offer_advice_content,
     offer_has_mediation,
     cultural_outreach_status,
     cultural_outreach_claimed_date

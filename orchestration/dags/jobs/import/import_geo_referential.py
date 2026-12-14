@@ -28,7 +28,7 @@ schedule = "0 3 5 * *"
 # year also needs its page id in the job's utils/config.py::COG_PAGE_IDS.
 COG_YEAR = 2026
 DENSITY_GRID_YEAR = 2024
-FRR_YEAR = 2025
+FRR_YEAR = 2026
 
 GEO_REFERENTIAL_CONTAINER_RESOURCES = V1ResourceRequirements(
     requests={"cpu": "1", "memory": "2Gi"},
@@ -53,7 +53,7 @@ with DAG(
     user_defined_macros=macros.default,
     params={
         "branch": Param(
-            default="production" if ENV_SHORT_NAME == "prod" else "master",
+            default="production" if ENV_SHORT_NAME in ("prod", "prd") else "master",
             type="string",
         ),
         "year": Param(
@@ -99,6 +99,7 @@ with DAG(
         runtime_image="py313",
         runtime_image_tag="v1",
         microservice_path=MICROSERVICE_PATH,
+        service_account_name=f"sa-airflow-dags-rcs-{ENV_SHORT_NAME}-etl",
         arguments=[
             "main.py",
             "--year",

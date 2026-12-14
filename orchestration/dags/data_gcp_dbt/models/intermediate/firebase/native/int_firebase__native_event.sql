@@ -64,7 +64,11 @@ select
     modulelistid as module_list_id,
     index as module_index,
     items_0 as item_index_list,
-    itemtype as item_type,
+    coalesce(itemtype, if(event_name = "ViewItem", type, null)) as item_type,
+    id as item_id,
+    playlistid as playlist_id,
+    playlist_index,
+    originid as origin_id,
     displayed_offers,
     displayed_venues,
     traffic_gen,
@@ -185,9 +189,11 @@ select
 from {{ ref("int_firebase__native_event_flattened") }}
 where
     not is_anomaly
-    {% if target.profile_name != "CI" %} and {% endif %}
-    {% if is_incremental() %}
-        event_date between date_sub(
+    {% if target.profile_name != "CI" and is_incremental() %}
+        and event_date between date_sub(
             date("{{ ds() }}"), interval {{ var("lookback_days", 3) }} day
         ) and date("{{ ds() }}")
+    {% elif target.profile_name != "CI" %}
+        and event_date
+        between date_sub(date("{{ ds() }}"), interval 24 month) and date("{{ ds() }}")
     {% endif %}

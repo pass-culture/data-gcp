@@ -46,9 +46,14 @@ def _default_airflow_uri() -> str:
 
 AIRFLOW_URI = os.environ.get("AIRFLOW_URI", _default_airflow_uri())
 
-GCS_AIRFLOW_BUCKET = os.environ.get(
-    "GCS_BUCKET", f"airflow-data-bucket-{ENV_SHORT_NAME}"
-)
+
+def _default_gcs_airflow_bucket() -> str:
+    if GCP_PROJECT_ID.startswith("pc-data-"):
+        return f"airflow-data-bucket-eu-{ENV_SHORT_NAME}"
+    return f"airflow-data-bucket-{ENV_SHORT_NAME}"
+
+
+GCS_AIRFLOW_BUCKET = os.environ.get("GCS_BUCKET", _default_gcs_airflow_bucket())
 
 
 def _default_airflow_namespace() -> str:
@@ -76,7 +81,45 @@ SSH_HOOK_MAX_RETRIES = int(os.environ.get("SSH_HOOK_MAX_RETRIES", "20"))
 GCP_REGION = "europe-west1"
 GCE_ZONE = "europe-west1-b"
 
+
+def _vm_jobs_base_uri() -> str | None:
+    """Where VM jobs publish their status for the deferrable GCS monitor: the
+    ``vm_jobs/`` prefix of the Airflow remote logs bucket ([logging]
+    remote_base_log_folder), or the VM_JOBS_BASE_URI env var. None without remote
+    logging (local runs): the GCS monitor is then unavailable."""
+    override = os.environ.get("VM_JOBS_BASE_URI")
+    if override:
+        return override.rstrip("/")
+    try:
+        folder = configuration.get("logging", "remote_base_log_folder", fallback="")
+    except Exception:
+        folder = ""
+    if folder and folder.startswith("gs://"):
+        return f"{folder.rstrip('/')}/vm_jobs"
+    return None
+
+
+VM_JOBS_BASE_URI = _vm_jobs_base_uri()
+# Default monitor of deferrable SSHGCEOperator jobs: "ssh" (status read over SSH by the
+# triggerer) or "gcs" (status published to VM_JOBS_BASE_URI by the VM, read from GCS)
+DEFERRABLE_MONITOR = os.environ.get("DEFERRABLE_MONITOR", "ssh")
+# Region of our BigQuery datasets: the new datacenter (pc-data-* projects) is in Paris.
+BIGQUERY_LOCATION = (
+    "europe-west9" if GCP_PROJECT_ID.startswith("pc-data-") else GCP_REGION
+)
+
 GCE_SA = os.environ.get("GCE_SA", f"algo-training-{ENV_SHORT_NAME}")
+
+
+def _default_etl_impersonation_sa() -> str | None:
+    if GCP_PROJECT_ID.startswith("pc-data-"):
+        return f"sa-airflow-dags-rcs-{ENV_SHORT_NAME}-etl@{GCP_PROJECT_ID}.iam.gserviceaccount.com"
+    return None
+
+
+ETL_IMPERSONATION_SA = (
+    os.environ.get("ETL_IMPERSONATION_SA") or _default_etl_impersonation_sa()
+)
 
 DEPLOYMENT_TAG = os.environ.get(
     "DEPLOYMENT_TAG", os.environ.get("LOCAL_TAG", "airflow-local")
@@ -89,16 +132,55 @@ MLFLOW_BUCKET_NAME = os.environ.get("MLFLOW_BUCKET_NAME", "mlflow-bucket-ehp")
 ML_BUCKET_TEMP = os.environ.get(
     "ML_BUCKET_TEMP", f"data-bucket-ml-temp-{ENV_SHORT_NAME}"
 )
-if ENV_SHORT_NAME != "prod":
+if ENV_SHORT_NAME not in ("prod", "prd"):
     MLFLOW_URL = "https://mlflow.staging.passculture.team/"
 else:
     MLFLOW_URL = "https://mlflow.passculture.team/"
 
-APPLICATIVE_EXTERNAL_CONNECTION_ID = os.environ.get(
-    "APPLICATIVE_EXTERNAL_CONNECTION_ID",
-    "pc-backend-tst.europe-west1.pcapi-tst-pg-pcapi-tst-eu9-c324f1845dc3a220-replica-big-query-eu1-ro",
-)
-METABASE_EXTERNAL_CONNECTION_ID = os.environ.get("METABASE_EXTERNAL_CONNECTION_ID", "")
+
+APPLICATIVE_EXTERNAL_CONNECTION_IDS_EU9 = {
+    "tst": "pc-backend-tst.europe-west9.pcapi-tst-pg-pcapi-tst-eu9-ba7a837d689180e6-replica-big-query-eu9-ro",
+    "stg": "pc-backend-stg.europe-west9.pcapi-stg-pg-pcapi-stg-eu9-2d4e3ae70a0de694-replica-big-query-eu9-ro",
+    "prd": "pc-backend-prd.europe-west9.pcapi-prd-pg-pcapi-prd-eu9-868d1bac7d27461b-replica-big-query-eu9-ro",
+}
+
+
+def _default_applicative_connection_id() -> str:
+    """Return the applicative replica connection depending on the datacenter.
+    This function will be removed once all projects are migrated to the new datacenter.
+    """
+    if (
+        GCP_PROJECT_ID.startswith("pc-data-")
+        and ENV_SHORT_NAME in APPLICATIVE_EXTERNAL_CONNECTION_IDS_EU9
+    ):
+        return APPLICATIVE_EXTERNAL_CONNECTION_IDS_EU9[ENV_SHORT_NAME]
+    return os.environ.get(
+        "APPLICATIVE_EXTERNAL_CONNECTION_ID",
+        "pc-backend-tst.europe-west1.pcapi-tst-pg-pcapi-tst-eu9-c324f1845dc3a220-replica-big-query-eu1-ro",
+    )
+
+
+APPLICATIVE_EXTERNAL_CONNECTION_ID = _default_applicative_connection_id()
+
+METABASE_EXTERNAL_CONNECTION_IDS_EU9 = {
+    "stg": "pc-data-stg.europe-west9.cloudsql-metabase-analytics-stg-replica-bigquery-eu9",
+    "prd": "pc-data-prd.europe-west9.cloudsql-metabase-analytics-prd-replica-bigquery-eu9",
+}
+
+
+def _default_metabase_connection_id() -> str:
+    """Return the Metabase replica connection depending on the datacenter.
+    This function will be removed once all projects are migrated to the new datacenter.
+    """
+    if (
+        GCP_PROJECT_ID.startswith("pc-data-")
+        and ENV_SHORT_NAME in METABASE_EXTERNAL_CONNECTION_IDS_EU9
+    ):
+        return METABASE_EXTERNAL_CONNECTION_IDS_EU9[ENV_SHORT_NAME]
+    return os.environ.get("METABASE_EXTERNAL_CONNECTION_ID", "")
+
+
+METABASE_EXTERNAL_CONNECTION_ID = _default_metabase_connection_id()
 
 DATA_GCS_BUCKET_NAME = os.environ.get(
     "DATA_GCS_BUCKET_NAME", f"data-bucket-{ENV_SHORT_NAME}"
@@ -107,7 +189,10 @@ DE_BIGQUERY_DATA_ARCHIVE_BUCKET_NAME = os.environ.get(
     "DE_BIGQUERY_DATA_ARCHIVE_BUCKET_NAME", f"de-bigquery-data-archive-{ENV_SHORT_NAME}"
 )
 DE_BIGQUERY_DATA_IMPORT_BUCKET_NAME = os.environ.get(
-    "DE_BIGQUERY_DATA_IMPORT_BUCKET_NAME", f"de-bigquery-data-import-{ENV_SHORT_NAME}"
+    "DE_BIGQUERY_DATA_IMPORT_BUCKET_NAME",
+    f"de-bigquery-data-import-eu-{ENV_SHORT_NAME}"
+    if GCP_PROJECT_ID.startswith("pc-data-")
+    else f"de-bigquery-data-import-{ENV_SHORT_NAME}",
 )
 DE_BIGQUERY_DATA_EXPORT_BUCKET_NAME = os.environ.get(
     "DE_BIGQUERY_DATA_EXPORT_BUCKET_NAME", f"de-bigquery-data-export-{ENV_SHORT_NAME}"
@@ -115,18 +200,16 @@ DE_BIGQUERY_DATA_EXPORT_BUCKET_NAME = os.environ.get(
 DS_DATA_ARCHIVE_BUCKET_NAME = os.environ.get(
     "DS_DATA_ARCHIVE_BUCKET_NAME", f"ds-data-archive-{ENV_SHORT_NAME}"
 )
-DE_TOOLS_BUCKET_NAME = os.environ.get(
-    "DE_TOOLS_BUCKET_NAME", f"de-tools-{ENV_SHORT_NAME}"
-)
 DE_BIGQUERY_TMP_BACKUP_BUCKET_NAME = os.environ.get(
     "DE_BIGQUERY_TMP_BACKUP_BUCKET_NAME",
     f"de-bigquery-data-tmp-backup-{ENV_SHORT_NAME}",
 )
 
-BASE32_JS_LIB_PATH = f"gs://{DE_TOOLS_BUCKET_NAME}/base32-encode/base32.js"
 
-if ENV_SHORT_NAME == "prod":
-    ELEMENTARY_REPORT_URL = "https://dataquality.data.passculture.team/#/"
+if ENV_SHORT_NAME in ("prod", "prd"):
+    ELEMENTARY_REPORT_URL = (
+        "https://dataquality.prd.data.passculture.team/#/report/dashboard"
+    )
 else:
     ELEMENTARY_REPORT_URL = None
 
@@ -145,8 +228,8 @@ BIGQUERY_SEED_DATASET = os.environ.get(
 BIGQUERY_INT_API_GOUV_DATASET = os.environ.get(
     "BIGQUERY_INT_API_GOUV_DATASET", f"int_api_gouv_{ENV_SHORT_NAME}"
 )
-BIGQUERY_CLEAN_DATASET = os.environ.get(
-    "BIGQUERY_CLEAN_DATASET", f"clean_{ENV_SHORT_NAME}"
+BIGQUERY_HISTORY_DATASET = os.environ.get(
+    "BIGQUERY_HISTORY_DATASET", f"history_{ENV_SHORT_NAME}"
 )
 BIGQUERY_ANALYTICS_DATASET = os.environ.get(
     "BIGQUERY_ANALYTICS_DATASET", f"analytics_{ENV_SHORT_NAME}"
@@ -162,6 +245,9 @@ BIGQUERY_INT_FIREBASE_DATASET = os.environ.get(
 )
 BIGQUERY_INT_GEOLOCATION_DATASET = os.environ.get(
     "BIGQUERY_INT_GEOLOCATION_DATASET", f"int_geo_{ENV_SHORT_NAME}"
+)
+BIGQUERY_INT_BREVO_DATASET = os.environ.get(
+    "BIGQUERY_INT_BREVO_DATASET", f"int_brevo_{ENV_SHORT_NAME}"
 )
 BIGQUERY_BACKEND_DATASET = os.environ.get(
     "BIGQUERY_BACKEND_DATASET", f"backend_{ENV_SHORT_NAME}"

@@ -16,6 +16,7 @@ from common.config import (
     DAG_TAGS,
     DE_BIGQUERY_DATA_IMPORT_BUCKET_NAME,
     ENV_SHORT_NAME,
+    ETL_IMPERSONATION_SA,
     GCP_PROJECT_ID,
 )
 from common.operators.kubernetes import (
@@ -44,7 +45,7 @@ with DAG(
     dagrun_timeout=timedelta(minutes=300),
     params={
         "branch": Param(
-            default="production" if ENV_SHORT_NAME == "prod" else "master",
+            default="production" if ENV_SHORT_NAME in ("prod", "prd") else "master",
             type="string",
         ),
         "updated_since_jeunes": Param(
@@ -71,6 +72,7 @@ with DAG(
         runtime_image="py313",
         runtime_image_tag="v1",
         microservice_path=MICROSERVICE_PATH,
+        service_account_name=f"sa-airflow-dags-rcs-{ENV_SHORT_NAME}-etl",
         arguments=["main.py", "pro", "{{ params.updated_since_pro }}"],
         container_resources=DEFAULT_CONTAINER_RESOURCES,
     )
@@ -90,6 +92,7 @@ with DAG(
         runtime_image="py313",
         runtime_image_tag="v1",
         microservice_path=MICROSERVICE_PATH,
+        service_account_name=f"sa-airflow-dags-rcs-{ENV_SHORT_NAME}-etl",
         arguments=["main.py", "jeunes", "{{ params.updated_since_jeunes }}"],
         container_resources=DEFAULT_CONTAINER_RESOURCES,
     )
@@ -103,6 +106,7 @@ with DAG(
         runtime_image="py313",
         runtime_image_tag="v1",
         microservice_path=MICROSERVICE_PATH,
+        service_account_name=f"sa-airflow-dags-rcs-{ENV_SHORT_NAME}-etl",
         arguments=[
             "parse_dms_subscriptions_to_tabular.py",
             "--target",
@@ -124,6 +128,7 @@ with DAG(
         runtime_image="py313",
         runtime_image_tag="v1",
         microservice_path=MICROSERVICE_PATH,
+        service_account_name=f"sa-airflow-dags-rcs-{ENV_SHORT_NAME}-etl",
         arguments=[
             "parse_dms_subscriptions_to_tabular.py",
             "--target",
@@ -161,6 +166,7 @@ with DAG(
             {"name": "update_date", "type": "INT64"},
         ],
         write_disposition="WRITE_APPEND",
+        impersonation_chain=ETL_IMPERSONATION_SA,
     )
 
     import_dms_pro_to_bq = GCSToBigQueryOperator(
@@ -200,6 +206,7 @@ with DAG(
             {"name": "update_date", "type": "INT64"},
         ],
         write_disposition="WRITE_APPEND",
+        impersonation_chain=ETL_IMPERSONATION_SA,
     )
 
     end = EmptyOperator(task_id="end")

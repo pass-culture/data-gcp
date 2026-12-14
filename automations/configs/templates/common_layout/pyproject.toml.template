@@ -1,6 +1,7 @@
 
 # Assuming no one works on windows - if so comment out env restriction
 [tool.uv]
+exclude-newer = "7 days"
 environments = [
     "sys_platform == 'darwin'",
     "sys_platform == 'linux'",

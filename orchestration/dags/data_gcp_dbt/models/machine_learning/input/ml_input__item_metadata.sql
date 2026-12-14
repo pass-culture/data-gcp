@@ -28,6 +28,7 @@ with
         select
             offer.offer_id,
             offer.item_id,
+            offer.offer_product_id,
             {% for col in all_offer_cols -%} offer.{{ col }}, {% endfor -%}
             {% for col in all_metadata_cols -%} meta.{{ col }}, {% endfor -%}
             -- features for embedding freshness and deduplication
@@ -48,7 +49,10 @@ with
         qualify
             row_number() over (
                 partition by item_id
-                order by total_used_individual_bookings desc, offer_creation_date asc
+                order by
+                    offer_product_id desc,
+                    total_used_individual_bookings desc,
+                    offer_creation_date asc
             )
             = 1
     )

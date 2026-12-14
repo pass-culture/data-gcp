@@ -3,10 +3,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 
-def _make_api(mock_requests, mock_id_token):
+def _make_api(mock_requests):
     """Instantiate MetabaseAPI with mocked auth."""
-    mock_id_token.fetch_id_token.return_value = "fake-token"
-
     mock_response = MagicMock()
     mock_response.status_code = 200
     mock_response.json.return_value = {"id": "session-123"}
@@ -18,37 +16,26 @@ def _make_api(mock_requests, mock_id_token):
         username="user@test.com",
         password="pass",
         host="https://metabase.test",
-        client_id="client-id",
     )
 
 
 @pytest.fixture
 def api():
-    with (
-        patch("core.metabase_api.requests") as mock_requests,
-        patch("core.metabase_api.id_token") as mock_id_token,
-    ):
-        yield _make_api(mock_requests, mock_id_token), mock_requests
+    with patch("core.metabase_api.requests") as mock_requests:
+        yield _make_api(mock_requests), mock_requests
 
 
 class TestMetabaseAPIInit:
     def test_successful_login(self):
-        with (
-            patch("core.metabase_api.requests") as mock_requests,
-            patch("core.metabase_api.id_token") as mock_id_token,
-        ):
-            api = _make_api(mock_requests, mock_id_token)
+        with patch("core.metabase_api.requests") as mock_requests:
+            api = _make_api(mock_requests)
 
             assert api.host == "https://metabase.test"
-            assert api.bearer_token == "Bearer fake-token"
+            assert "Authorization" not in api.headers
             assert api.headers["X-Metabase-Session"] == "session-123"
 
     def test_login_no_id_in_response(self):
-        with (
-            patch("core.metabase_api.requests") as mock_requests,
-            patch("core.metabase_api.id_token") as mock_id_token,
-        ):
-            mock_id_token.fetch_id_token.return_value = "fake-token"
+        with patch("core.metabase_api.requests") as mock_requests:
             mock_response = MagicMock()
             mock_response.status_code = 200
             mock_response.json.return_value = {"error": "bad"}
@@ -57,23 +44,17 @@ class TestMetabaseAPIInit:
             from core.metabase_api import MetabaseAPI
 
             with pytest.raises(Exception, match="Error login"):
-                MetabaseAPI(username="u", password="p", host="https://h", client_id="c")
+                MetabaseAPI(username="u", password="p", host="https://h")
 
     def test_login_204_status(self):
-        with (
-            patch("core.metabase_api.requests") as mock_requests,
-            patch("core.metabase_api.id_token") as mock_id_token,
-        ):
-            mock_id_token.fetch_id_token.return_value = "fake-token"
+        with patch("core.metabase_api.requests") as mock_requests:
             mock_response = MagicMock()
             mock_response.status_code = 204
             mock_requests.post.return_value = mock_response
 
             from core.metabase_api import MetabaseAPI
 
-            api = MetabaseAPI(
-                username="u", password="p", host="https://h", client_id="c"
-            )
+            api = MetabaseAPI(username="u", password="p", host="https://h")
             assert api.host == "https://h"
             # headers not set on 204
             assert not hasattr(api, "headers")

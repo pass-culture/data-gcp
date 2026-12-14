@@ -16,6 +16,7 @@ from src.common.constants import (
 )
 from src.linkage.constants import (
     ARTIST_DESCRIPTION_KEY,
+    ARTIST_NAME_SORTED_TO_MATCH_KEY,
     ARTIST_NAME_TO_MATCH_KEY,
     ARTIST_TYPE_KEY,
     IMG_KEY,
@@ -32,6 +33,7 @@ from src.linkage.matching import (
     match_namesakes_per_category,
     match_per_category_no_namesakes,
     perform_wikidata_category_matching,
+    select_canonical_artist_alias,
 )
 
 
@@ -66,6 +68,57 @@ class TestMatchArtistOnOfferNames:
         assert len(unlinked_df) == 1
         assert unlinked_df.iloc[0][ARTIST_NAME_KEY] == "Some Unknown Band"
         assert ARTIST_ID_KEY not in unlinked_df.columns
+
+
+class TestSelectCanonicalArtistAlias:
+    @staticmethod
+    def _alias_df(artist_ids, categories=None):
+        n_artists = len(artist_ids)
+        return pd.DataFrame(
+            {
+                ARTIST_ID_KEY: artist_ids,
+                ARTIST_TYPE_KEY: ["author"] * n_artists,
+                OFFER_CATEGORY_ID_KEY: categories or ["LIVRE"] * n_artists,
+                ARTIST_NAME_SORTED_TO_MATCH_KEY: ["dupont marie"] * n_artists,
+            }
+        )
+
+    @staticmethod
+    def _links_df(product_count_per_artist):
+        return pd.DataFrame(
+            [
+                {ARTIST_ID_KEY: artist_id, PRODUCT_ID_KEY: f"{artist_id}-{i}"}
+                for artist_id, count in product_count_per_artist.items()
+                for i in range(count)
+            ]
+        )
+
+    def test_artist_with_wikidata_id_wins_over_most_linked_artist(self):
+        artist_df = pd.DataFrame(
+            {ARTIST_ID_KEY: ["a", "b"], WIKIDATA_ID_KEY: [None, "Q1"]}
+        )
+
+        result_df = select_canonical_artist_alias(
+            self._alias_df(["a", "b"]), self._links_df({"a": 3, "b": 1}), artist_df
+        )
+
+        assert result_df[ARTIST_ID_KEY].tolist() == ["b"]
+        assert ARTIST_TYPE_KEY not in result_df.columns
+
+    def test_most_linked_artist_then_smallest_artist_id(self):
+        result_df = select_canonical_artist_alias(
+            self._alias_df(["c", "b", "a"]), self._links_df({"a": 1, "b": 2, "c": 2})
+        )
+
+        assert result_df[ARTIST_ID_KEY].tolist() == ["b"]
+
+    def test_namesakes_of_different_categories_are_kept(self):
+        result_df = select_canonical_artist_alias(
+            self._alias_df(["a", "b"], categories=["LIVRE", "MUSIQUE_LIVE"]),
+            self._links_df({"a": 1, "b": 1}),
+        )
+
+        assert sorted(result_df[ARTIST_ID_KEY]) == ["a", "b"]
 
 
 class TestCreateArtistsTables:
@@ -160,6 +213,27 @@ class TestCreateArtistsTables:
         assert row[PRODUCT_ID_KEY] == "prod-3"
         assert row["action"] == Action.remove
         assert row["comment"] == Comment.removed_linked
+
+    def test_deduplicates_product_links_across_linked_and_unlinked_paths(self):
+        preproc_linked_products_df = pd.DataFrame(
+            {
+                PRODUCT_ID_KEY: ["prod-2", "prod-2"],
+                ARTIST_ID_KEY: ["new-artist-id", "new-artist-id"],
+                ARTIST_TYPE_KEY: ["music", "music"],
+            }
+        )
+
+        delta_product_df, _ = create_artists_tables(
+            preproc_unlinked_products_df=self._preproc_unlinked_products_df(),
+            exploded_artist_alias_df=self._exploded_artist_alias_df(),
+            preproc_linked_products_df=preproc_linked_products_df,
+        )
+
+        assert len(delta_product_df) == 1
+        row = delta_product_df.iloc[0]
+        assert row[PRODUCT_ID_KEY] == "prod-2"
+        assert row[ARTIST_ID_KEY] == "new-artist-id"
+        assert row["comment"] == Comment.linked_to_existing_artist
 
 
 def _wiki_row(

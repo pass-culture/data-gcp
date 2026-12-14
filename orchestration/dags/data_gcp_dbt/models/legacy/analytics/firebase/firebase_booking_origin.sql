@@ -75,7 +75,7 @@ with
         select
             user_id,
             offer_id,
-            item_id,
+            int_applicative__offer_item_id.item_id,
             event_date as consult_date,
             origin as consult_origin,
             reco_call_id,
@@ -98,6 +98,8 @@ with
                 ) between date_sub(date('{{ ds() }}'), interval 10 day) and date(
                     '{{ ds() }}'
                 )  -- 3 + 7 days lag
+            {% else %}
+                and date(event_date) >= date_sub(date("{{ ds() }}"), interval 24 month)
             {% endif %}
     ),
 

@@ -23,15 +23,10 @@
 }}
 
 select
-    aion.item_id,
-    aion.content_hash,
-    aion.embedding as all_items_offer_names_embedding,
-    aion.mlflow_run_id,
-    aion.embedding_model,
-    aion.embedding_date
-from {{ source("tmp", "all_items_offer_names_tmp") }} as aion
-where
-    aion._table_suffix = (
-        select max(latest._table_suffix) as max_table_suffix
-        from {{ source("tmp", "all_items_offer_names_tmp") }} as latest
-    )
+    item_id,
+    content_hash,
+    embedding as all_items_offer_names_embedding,
+    mlflow_run_id,
+    embedding_model,
+    embedding_date
+from {{ source("ml_preproc", "item_embedding_all_items_offer_names") }}

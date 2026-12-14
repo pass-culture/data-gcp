@@ -79,7 +79,7 @@ dag = DAG(
             type="string",
         ),
         "send_slack_report": Param(
-            default=True if ENV_SHORT_NAME == "prod" else False,
+            default=ENV_SHORT_NAME in ("prod", "prd"),
             type="boolean",
         ),
         "slack_group_alerts_by": Param(
@@ -145,7 +145,7 @@ dbt_test_monthly = PythonOperator(
 dbt_test_monthly_15 = PythonOperator(
     task_id="dbt_test_monthly_15",
     python_callable=partial(
-        run_dbt_quality_tests, select="tag:monthly_15", exclude="audit"
+        run_dbt_quality_tests, select="tag:monthly_15", exclude="audit tag:weekly"
     ),
     dag=dag,
     trigger_rule="all_success",
@@ -156,7 +156,9 @@ create_elementary_report = GenerateElementaryReportOperator(
     report_file_path="elementary_reports/{{ execution_date.year }}/elementary_report_{{ execution_date.strftime('%Y%m%d') }}.html",
     days_back=14,
     trigger_rule="none_failed_min_one_success",
-    queue="heavy" if (ENV_SHORT_NAME == "prod" and not LOCAL_ENV) else "default",
+    queue="heavy"
+    if (ENV_SHORT_NAME in ("prod", "prd") and not LOCAL_ENV)
+    else "default",
     dag=dag,
 )
 
@@ -183,6 +185,11 @@ recompile_dbt_project = PythonOperator(
     trigger_rule="all_done",
 )
 
+end = EmptyOperator(
+    task_id="end",
+    dag=dag,
+    trigger_rule="all_success",
+)
 
 # DAG Dependencies
 (
@@ -198,3 +205,4 @@ recompile_dbt_project = PythonOperator(
 (check_schedule >> dbt_test_weekly >> compute_metrics_elementary)
 (check_schedule >> dbt_test_monthly >> compute_metrics_elementary)
 (check_schedule >> dbt_test_monthly_15 >> compute_metrics_elementary)
+(send_elementary_report, recompile_dbt_project) >> end

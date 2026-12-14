@@ -1,12 +1,12 @@
 {% macro generate_alias_name(custom_alias_name=none, node=none) -%}
 
     {%- set is_orchestrated = (
-        target.name in ["prod", "stg", "dev"]
+        target.name in ["prod", "stg", "dev", "prd", "tst"]
         and target.profile_name != "sandbox"
     ) -%}
     {%- set is_elementary = target.profile_name == "elementary" -%}
     {%- set is_ci = target.profile_name == "CI" -%}
-    {%- set is_local = target.name == "local" -%}
+    {%- set is_local = is_local_target() -%}
     {%- set is_applicative = "applicative" in node.path -%}
     {%- set is_intermediate_or_ml = (
         "intermediate" in node.path
@@ -14,6 +14,9 @@
         or "backend" in node.path
         or "reco_cloudsql" in node.path
         or "vidoc" in node.path
+        or "data_gouv" in node.path
+        or "export_base" in node.path
+        or "export/observatory" in node.path
         or node.resource_type == "snapshot"
     ) -%}
     {%- set is_mart_or_export = "mart" in node.path or "export" in node.path -%}

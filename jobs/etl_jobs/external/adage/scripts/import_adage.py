@@ -19,7 +19,7 @@ from scripts.utils import (
 
 
 def get_endpoint():
-    if os.environ["ENV_SHORT_NAME"] == "prod":
+    if os.environ["ENV_SHORT_NAME"] in ("prod", "prd"):
         return "https://omogen-api-pr.phm.education.gouv.fr/adage-api/v1"
 
     elif os.environ["ENV_SHORT_NAME"] == "stg":
@@ -28,7 +28,7 @@ def get_endpoint():
         return "https://omogen-api-tst-pr.phm.education.gouv.fr/adage-api-test/v1"
 
 
-def access_secret(project_id, secret_id, version_id=1, default=None):
+def access_secret(project_id, secret_id, version_id="latest", default=None):
     try:
         client = secretmanager.SecretManagerServiceClient()
         name = f"projects/{project_id}/secrets/{secret_id}/versions/{version_id}"
@@ -42,7 +42,7 @@ ENDPOINT = get_endpoint()
 project_name = os.environ["GCP_PROJECT_ID"]
 
 
-if os.environ["ENV_SHORT_NAME"] == "dev":
+if os.environ["ENV_SHORT_NAME"] in ("dev", "tst"):
     API_KEY = access_secret(project_name, "adage_import_api_key")
 elif os.environ["ENV_SHORT_NAME"] == "stg":
     API_KEY = access_secret(project_name, "adage_import_api_key_stg")

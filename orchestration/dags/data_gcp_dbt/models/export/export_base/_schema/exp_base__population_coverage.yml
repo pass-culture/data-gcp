@@ -1,0 +1,35 @@
+version: 2
+
+models:
+  - name: exp_base__population_coverage
+    description: "{{ doc('description__exp_base__population_coverage') }}"
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - partition_month
+              - birth_month
+              - milestone_age
+              - department_name
+    columns:
+      - name: partition_month
+        description: "{{ doc('column__partition_month') }}"
+      - name: birth_month
+        description: "{{ doc('column__population_birth_month') }}"
+      - name: milestone_age
+        description: "{{ doc('column__milestone_age') }}"
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [16, 17, 18, 19]
+                quote: false
+      - name: department_code
+        description: "{{ doc('column__department_code') }}"
+      - name: department_name
+        description: "{{ doc('column__department_name') }}"
+      - name: region_name
+        description: "{{ doc('column__region_name') }}"
+      - name: region_code
+        description: "{{ doc('column__region_code') }}"
+      - name: total_population_last_12_months
+        description: "{{ doc('column__total_population_last_12_months') }}"

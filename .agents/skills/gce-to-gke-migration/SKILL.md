@@ -92,6 +92,14 @@ def main(etl_parameters...):
 
 **Also patch `pyproject.toml`:** Read `<microservice_path>/pyproject.toml` and check the `typer` dependency version. If it is pinned below 0.24 (e.g., `typer>=0.12` or `typer<0.24`), update it to `typer>=0.24`. If typer is not listed, add it and regenerate the lock file (cd to microservice path, run `uv sync`). Warn the user that below 0.24, argument parsing is incompatible with the container entrypoint — they should test the CLI after bumping.
 
+**Also check that every dependency installs from a wheel:** the GCE VMs have a compiler, the pod images
+(`py3XX`, `*-slim`) do not. A package that built from source on the VM fails in the pod with
+`Unknown compiler(s)` (e.g. `metabase-dbt`: `pandas==2.2.2` has no wheel for Python 3.13).
+In `<microservice_path>/uv.lock`, list the packages whose entry has an `sdist` but no `wheels`
+for the job's Python, and the ones in `[tool.uv] no-binary-package` (always built from source).
+For each one: bump it to a version with a wheel for that Python, remove it from `no-binary-package`,
+and run `uv lock`. If no wheel exists, keep it only if it is pure Python; otherwise warn the user.
+
 ### Step 4: Validate
 
 After migration:
@@ -119,3 +127,4 @@ See [./references/advanced-patterns.md](./references/advanced-patterns.md) for:
 | Using `image_pull_policy="IfNotPresent"` | Always use default (Always) to avoid stale images |
 | Templating `orchestration_mode` via params | Not possible — scheduler needs it at parse time |
 | Binding volume to parallel tasks | PVCs are ReadWriteOnce — only sequential access |
+| Package built from source (no wheel, or in `no-binary-package`) | Pod images have no compiler: bump to a version with a wheel for the job's Python |

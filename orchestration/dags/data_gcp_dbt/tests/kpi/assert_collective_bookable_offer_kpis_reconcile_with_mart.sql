@@ -21,7 +21,7 @@ with
             sum(
                 total_created_bookable_collective_offers
             ) as total_created_bookable_collective_offers
-        from {{ ref("int_kpi__offer_collective_bookable") }}
+        from {{ ref("int_kpi__cultural_partner_offer_collective") }}
         group by scholar_year
         union all
         select
@@ -30,7 +30,7 @@ with
             sum(
                 total_created_bookable_collective_offers
             ) as total_created_bookable_collective_offers
-        from {{ ref("int_kpi__offer_collective_bookable_institution") }}
+        from {{ ref("int_kpi__institution_offer_collective") }}
         group by scholar_year
     )
 

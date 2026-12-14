@@ -5,7 +5,6 @@ import typer
 
 from core.metabase_api import MetabaseAPI
 from core.utils import (
-    CLIENT_ID,
     METABASE_API_USERNAME,
     METABASE_HOST,
     PASSWORD,
@@ -43,7 +42,6 @@ def _get_metabase_client():
         username=METABASE_API_USERNAME,
         password=PASSWORD,
         host=METABASE_HOST,
-        client_id=CLIENT_ID,
     )
 
 

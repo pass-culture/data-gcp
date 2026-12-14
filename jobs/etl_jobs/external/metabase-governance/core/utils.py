@@ -9,8 +9,10 @@ PROJECT_NAME = os.environ.get("PROJECT_NAME")
 ENVIRONMENT_SHORT_NAME = os.environ.get("ENV_SHORT_NAME")
 ENVIRONMENT_LONG_NAME = {
     "dev": "development",
+    "tst": "testing",
     "stg": "staging",
     "prod": "production",
+    "prd": "production",
 }[ENVIRONMENT_SHORT_NAME]
 
 INT_METABASE_DATASET = f"int_metabase_{ENVIRONMENT_SHORT_NAME}"
@@ -21,8 +23,10 @@ CONFIG_DIR = Path(__file__).parent.parent / "config"
 
 ENV_TO_CONFIG = {
     "dev": "staging.yaml",
+    "tst": "staging.yaml",
     "stg": "staging.yaml",
     "prod": "production.yaml",
+    "prd": "production.yaml",
 }
 # Backwards-compatible alias (kept for existing imports).
 ARCHIVING_ENV_TO_CONFIG = ENV_TO_CONFIG
@@ -70,10 +74,6 @@ def access_secret_data(project_id, secret_id, default=None):
 
 METABASE_HOST = access_secret_data(
     PROJECT_NAME, f"metabase_host_{ENVIRONMENT_LONG_NAME}"
-)
-
-CLIENT_ID = access_secret_data(
-    PROJECT_NAME, f"metabase-{ENVIRONMENT_LONG_NAME}_oauth2_client_id"
 )
 
 PASSWORD = access_secret_data(

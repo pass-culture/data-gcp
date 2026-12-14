@@ -23,7 +23,13 @@ logger = logging.getLogger(__name__)
 PROJECT_NAME: str = os.environ.get("PROJECT_NAME", "")
 ENV_SHORT_NAME: str = os.environ.get("ENV_SHORT_NAME", "dev")
 
-_ENV_LONG_NAMES: dict[str, str] = {"dev": "development", "stg": "staging", "prod": "production"}
+_ENV_LONG_NAMES: dict[str, str] = {
+    "dev": "development",
+    "tst": "testing",
+    "stg": "staging",
+    "prod": "production",
+    "prd": "production",
+}
 ENV_LONG_NAME: str = _ENV_LONG_NAMES.get(ENV_SHORT_NAME, "development")
 
 INT_METABASE_DATASET: str = f"int_metabase_{ENV_SHORT_NAME}"

@@ -77,7 +77,10 @@ log_cli = true
 log_cli_level = "INFO"
 
 [tool.uv]
+exclude-newer = "7 days"
+no-binary-package = ["contentful"]
 constraint-dependencies = [
+    "certifi >= 2026.10.18", # certifi advisory
     "cryptography >= 50.0.0", # GHSA-g6cj-pr64-35w5, GHSA-537c-gmf6-5ccf,
     "pygments >= 2.20.0", # GHSA-5239-wwwm-4pmq,
     "idna >= 3.15", # GHSA-65pc-fj4g-8rjx,

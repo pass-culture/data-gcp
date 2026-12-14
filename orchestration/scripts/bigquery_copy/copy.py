@@ -37,68 +37,70 @@ def build_copy_plan(
     environment: EnvironmentConfig,
     dag_copy_config: DagCopyConfig,
 ) -> CopyPlan:
-    """Build the full copy plan for a DAG, with a per-table cost estimate."""
+    """Build the full copy plan for a DAG, with a per-table cost estimate.
 
-    source_dataset_id = environment.source_dataset_id(dag_copy_config.source_dataset)
-    destination_dataset_id = environment.destination_dataset_id(
-        dag_copy_config.source_dataset
-    )
-    source_dataset_obj = client.get_dataset(
-        f"{environment.source_project}.{source_dataset_id}"
-    )
-    destination_dataset_obj = client.get_dataset(
-        f"{environment.destination_project}.{destination_dataset_id}"
-    )
+    Every dataset declared for the DAG (``source_dataset`` and
+    ``additional_datasets``) is resolved independently, with its own locations.
+    """
 
     tables: list[TableCopyEstimate] = []
-    for table_name in dag_copy_config.tables_to_copy:
-        source_ref = bigquery.TableReference.from_string(
-            f"{environment.source_project}.{source_dataset_id}.{table_name}"
+    for dataset, table_names in dag_copy_config.tables_by_dataset().items():
+        source_dataset_id = environment.source_dataset_id(dataset)
+        destination_dataset_id = environment.destination_dataset_id(dataset)
+        source_dataset_obj = client.get_dataset(
+            f"{environment.source_project}.{source_dataset_id}"
         )
-        source_table = client.get_table(source_ref)
-        estimated_bytes, estimated_price_usd = estimate_table_copy_cost(source_table)
-        tables.append(
-            TableCopyEstimate(
-                table_name=table_name,
-                row_count=source_table.num_rows,
-                estimated_bytes=estimated_bytes,
-                estimated_price_usd=estimated_price_usd,
-            )
+        destination_dataset_obj = client.get_dataset(
+            f"{environment.destination_project}.{destination_dataset_id}"
         )
 
-    return CopyPlan(
-        tables=tables,
-        source_location=source_dataset_obj.location,
-        destination_location=destination_dataset_obj.location,
-    )
+        for table_name in table_names:
+            source_ref = bigquery.TableReference.from_string(
+                f"{environment.source_project}.{source_dataset_id}.{table_name}"
+            )
+            source_table = client.get_table(source_ref)
+            estimated_bytes, estimated_price_usd = estimate_table_copy_cost(
+                source_table
+            )
+            tables.append(
+                TableCopyEstimate(
+                    dataset=dataset,
+                    table_name=table_name,
+                    row_count=source_table.num_rows or 0,
+                    estimated_bytes=estimated_bytes,
+                    estimated_price_usd=estimated_price_usd,
+                    source_location=source_dataset_obj.location,
+                    destination_location=destination_dataset_obj.location,
+                )
+            )
+
+    return CopyPlan(tables=tables)
 
 
 def display_copy_plan(dag_name: str, plan: CopyPlan) -> None:
     """Print a detailed, per-table cost breakdown of the planned copy."""
 
-    print(
-        f"\nCopy plan for DAG '{dag_name}' "
-        f"({plan.source_location} -> {plan.destination_location}):"
-    )
-    print(f"{'TABLE':<40} {'ROWS':>15} {'BYTES':>18} {'EST. USD':>12}")
-    print("-" * 87)
+    locations = ", ".join(f"{src} -> {dst}" for src, dst in plan.location_pairs)
+    print(f"\nCopy plan for DAG '{dag_name}' ({locations}):")
+    print(f"{'TABLE':<60} {'ROWS':>15} {'BYTES':>18} {'EST. USD':>12}")
+    print("-" * 107)
     for table in plan.tables:
         print(
-            f"{table.table_name:<40} "
+            f"{table.dataset + '.' + table.table_name:<60} "
             f"{table.row_count:>15,} "
             f"{table.estimated_bytes:>18,} "
             f"{table.estimated_price_usd:>12.4f}"
         )
-    print("-" * 87)
+    print("-" * 107)
     print(
-        f"{'TOTAL (' + str(len(plan.tables)) + ' tables)':<40} "
+        f"{'TOTAL (' + str(len(plan.tables)) + ' tables)':<60} "
         f"{plan.total_rows:>15,} "
         f"{plan.total_bytes:>18,} "
         f"{plan.total_price_usd:>12.4f}"
     )
     print(
-        f"Pricing transfer {plan.source_location} -> {plan.destination_location} "
-        f"= {ESTIMATED_TRANSFER_USD_PER_GIB:.2f} $/GiB.\n"
+        f"Estimated transfer price = {ESTIMATED_TRANSFER_USD_PER_GIB:.2f} $/GiB "
+        f"({locations}).\n"
     )
 
 
@@ -402,7 +404,7 @@ def copy_dag_tables(
 ) -> None:
     """Copy every table declared for a migrated DAG."""
 
-    if not dag_copy_config.tables_to_copy:
+    if not dag_copy_config.has_tables:
         LOGGER.info("No tables to copy for this DAG.")
         return
 
@@ -414,9 +416,6 @@ def copy_dag_tables(
         LOGGER.info("Copy aborted by user.")
         return
 
-    source_location = plan.source_location
-    destination_location = plan.destination_location
-
     job_log_table = ensure_job_log_table(
         client,
         environment.destination_project,
@@ -424,11 +423,11 @@ def copy_dag_tables(
     )
 
     failed_tables: list[str] = []
-    for table_name in dag_copy_config.tables_to_copy:
+    for table in plan.tables:
         LOGGER.info(
             "Copying %s.%s (%s -> %s)",
-            dag_copy_config.source_dataset,
-            table_name,
+            table.dataset,
+            table.table_name,
             environment.source_project,
             environment.destination_project,
         )
@@ -437,19 +436,19 @@ def copy_dag_tables(
                 client,
                 environment,
                 dag_name,
-                dag_copy_config.source_dataset,
-                table_name,
-                source_location,
-                destination_location,
+                table.dataset,
+                table.table_name,
+                table.source_location,
+                table.destination_location,
                 job_log_table,
             )
         except Exception:
             LOGGER.exception(
                 "Failed to copy %s.%s; continuing with remaining tables.",
-                dag_copy_config.source_dataset,
-                table_name,
+                table.dataset,
+                table.table_name,
             )
-            failed_tables.append(table_name)
+            failed_tables.append(f"{table.dataset}.{table.table_name}")
 
     if failed_tables:
         raise RuntimeError(

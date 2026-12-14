@@ -1,6 +1,7 @@
 version: 1
 
 sources:
+  # Tables whose import DAG is already migrated AND activated on the new datacenter
   - name: raw_eu9 # Paris
     schema: >
       {%- if var('ENV_SHORT_NAME') in ['prd', 'prod'] -%}
@@ -29,14 +30,22 @@ sources:
       - name: gsheet_tiktok_campaign_tag
 
 
-  - name: raw # Belgique (legacy)
+  - name: raw
     schema: raw_{{ var('ENV_SHORT_NAME') }}
-    database: "{{ 'passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp' }}"
+    database: &env_source_project >-
+      {%- set env = var('ENV_SHORT_NAME') -%}
+      {%- if env == 'prod' -%} passculture-data-prod
+      {%- elif env == 'prd' -%} pc-data-prd
+      {%- elif env == 'tst' -%} pc-data-tst
+      {%- elif env == 'stg' -%} {{ 'pc-data-stg' if target.project.startswith('pc-data-') else 'passculture-data-ehp' }}
+      {%- else -%} passculture-data-ehp
+      {%- endif -%}
     tables:
       - name: adage
       - name: adage_involved_student
       - name: allocine_movie
       - name: applicative_database_accessibility_provider
+      - name: applicative_database_activation_code
       - name: applicative_database_action_history
       - name: applicative_database_address
       - name: applicative_database_allocine_pivot
@@ -137,7 +146,6 @@ sources:
       - name: applicative_database_pricing
       - name: applicative_database_pricing_line
       - name: applicative_database_pricing_log
-      - name: applicative_database_pro_advice
       - name: applicative_database_product
       - name: applicative_database_product_artist_link
       - name: applicative_database_product_mediation
@@ -192,8 +200,6 @@ sources:
       - name: metabase_view_log
       - name: qualtrics_answers
       - name: qualtrics_opt_out_users
-      - name: qualtrics_exported_beneficiary_account
-      - name: qualtrics_exported_venue_account
       - name: qpi_answers_historical
       - name: qpi_answers_v4
       - name: raw_dms_jeunes
@@ -215,9 +221,9 @@ sources:
       - name: zendesk_ticket
       - name: zendesk_survey_response
       - name: raw_titelive_products
-  - name: clean
-    schema: clean_{{ var('ENV_SHORT_NAME') }}
-    database: "{{ 'passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp' }}"
+  - name: history
+    schema: history_{{ var('ENV_SHORT_NAME') }}
+    database: *env_source_project
     tables:
       - name: applicative_database_booking_history
       - name: applicative_database_stock_history
@@ -228,19 +234,19 @@ sources:
 
   - name: int_metabase
     schema: int_metabase_{{ var('ENV_SHORT_NAME') }}
-    database: "{{ 'passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp' }}"
+    database: *env_source_project
     tables:
       - name: dashboard_documentation
 
   - name: analytics
     schema: analytics_{{ var('ENV_SHORT_NAME') }}
-    database: "{{ 'passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp' }}"
+    database: *env_source_project
     tables:
       - name: adage
 
   - name: seed
     schema: seed_{{ var('ENV_SHORT_NAME') }}
-    database: "{{ 'passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp' }}"
+    database: *env_source_project
     tables:
       - name: agg_partner_cultural_sector
       - name: deps_cultural_practices_2018
@@ -262,17 +268,17 @@ sources:
       - name: siren_legal_category_labels
       - name: qpi_answers_v1
         external:
-          location: "gs://de-bigquery-data-archive-{{var('ENV_SHORT_NAME')}}/archive/2024/08/raw_{{var('ENV_SHORT_NAME')}}/qpi_answers_v1.jsonl"
+          location: "gs://de-bigquery-data-archive-{{ 'eu-' if target.project.startswith('pc-data-') else '' }}{{var('ENV_SHORT_NAME')}}/archive/2024/08/raw_{{var('ENV_SHORT_NAME')}}/qpi_answers_v1.jsonl"
           options:
             format: NEWLINE_DELIMITED_JSON
       - name: qpi_answers_v2
         external:
-          location: "gs://de-bigquery-data-archive-{{var('ENV_SHORT_NAME')}}/archive/2024/08/raw_{{var('ENV_SHORT_NAME')}}/qpi_answers_v2.jsonl"
+          location: "gs://de-bigquery-data-archive-{{ 'eu-' if target.project.startswith('pc-data-') else '' }}{{var('ENV_SHORT_NAME')}}/archive/2024/08/raw_{{var('ENV_SHORT_NAME')}}/qpi_answers_v2.jsonl"
           options:
             format: NEWLINE_DELIMITED_JSON
       - name: qpi_questions_v1
         external:
-          location: "gs://de-bigquery-data-archive-{{var('ENV_SHORT_NAME')}}/archive/2024/08/raw_{{var('ENV_SHORT_NAME')}}/qpi_questions_v1.csv"
+          location: "gs://de-bigquery-data-archive-{{ 'eu-' if target.project.startswith('pc-data-') else '' }}{{var('ENV_SHORT_NAME')}}/archive/2024/08/raw_{{var('ENV_SHORT_NAME')}}/qpi_questions_v1.csv"
           options:
             format: CSV
             field_delimiter: ","
@@ -286,7 +292,7 @@ sources:
             data_type: STRING
       - name: qpi_questions_v2
         external:
-          location: "gs://de-bigquery-data-archive-{{var('ENV_SHORT_NAME')}}/archive/2024/08/raw_{{var('ENV_SHORT_NAME')}}/qpi_questions_v2.csv"
+          location: "gs://de-bigquery-data-archive-{{ 'eu-' if target.project.startswith('pc-data-') else '' }}{{var('ENV_SHORT_NAME')}}/archive/2024/08/raw_{{var('ENV_SHORT_NAME')}}/qpi_questions_v2.csv"
           options:
             format: CSV
             field_delimiter: ","
@@ -299,21 +305,18 @@ sources:
           - name: choices
             data_type: STRING
 
+  # Tables whose producer DAG (ML) is NOT migrated yet: always read from the old
+  # datacenter (europe-west1) through BigQuery global queries. Old projects use the
+  # old env names (dev / stg / prod).
   - name: ml_preproc
-    schema: ml_preproc_{{ var('ENV_SHORT_NAME') }}
-    database: "{{ 'passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp' }}"
+    schema: >-
+      {%- set env = var('ENV_SHORT_NAME') -%}
+      ml_preproc_{{ 'prod' if env in ['prd', 'prod'] else 'dev' if env in ['tst', 'dev'] else 'stg' }}
+    database: &legacy_source_project >-
+      {%- if var('ENV_SHORT_NAME') in ['prd', 'prod'] -%} passculture-data-prod
+      {%- else -%} passculture-data-ehp
+      {%- endif -%}
     tables:
-      - name: item_embedding_extraction
-        columns:
-          - name: item_id
-            data_type: STRING
-            data_tests:
-              - not_null
-              - unique
-      - name: item_embedding_reduced_64
-      - name: item_embedding_reduced_32
-      - name: item_embedding_reduced_16
-      - name: item_embedding_reduced_5
       - name: delta_artist
       - name: delta_product_artist_link
       - name: similar_artist
@@ -323,34 +326,38 @@ sources:
         description: Partitionned table containing the history of the two tower user emebddings
       - name: two_tower_item_embedding_history
         description: Partitionned table containing the history of the two tower item emebddings
-  - name: ml_feat
-    schema: ml_feat_{{ var('ENV_SHORT_NAME') }}
-    database: "{{ 'passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp' }}"
-    tables:
-      - name: item_embedding_tmp
-  - name: tmp
-    schema: tmp_{{ var('ENV_SHORT_NAME') }}
-    database: "{{ 'passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp' }}"
-    tables:
-      # item_embedding DAG writes one timestamped table per run
-      # (<name>_tmp_<ts_nodash>); the wildcard identifier unions them so the
-      # consuming model can pick the latest via max(_TABLE_SUFFIX).
-      - name: all_items_metadata_tmp
-        identifier: all_items_metadata_tmp_*
-      - name: books_metadata_tmp
-        identifier: books_metadata_tmp_*
-      - name: movies_metadata_tmp
-        identifier: movies_metadata_tmp_*
-      - name: all_items_offer_names_tmp
-        identifier: all_items_offer_names_tmp_*
+      - name: item_embedding_all_items_metadata
+        description: Last item_embedding DAG load of the all_items_metadata vector (truncated each run)
+      - name: item_embedding_movies_metadata
+        description: Last item_embedding DAG load of the movies_metadata vector (truncated each run)
+      - name: item_embedding_books_metadata
+        description: Last item_embedding DAG load of the books_metadata vector (truncated each run)
+      - name: item_embedding_all_items_offer_names
+        description: Last item_embedding DAG load of the all_items_offer_names vector (truncated each run)
   - name: ml_linkage
-    schema: ml_linkage_{{ var('ENV_SHORT_NAME') }}
-    database: "{{ 'passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp' }}"
+    schema: >-
+      {%- set env = var('ENV_SHORT_NAME') -%}
+      ml_linkage_{{ 'prod' if env in ['prd', 'prod'] else 'dev' if env in ['tst', 'dev'] else 'stg' }}
+    database: *legacy_source_project
     tables:
       - name: item_offer_mapping
+  # Raw log tables not yet created on the new datacenter: read from the old one
+  # (europe-west1) through BigQuery global queries. Remove once migrated.
+  - name: raw_legacy
+    schema: >-
+      {%- set env = var('ENV_SHORT_NAME') -%}
+      raw_{{ 'prod' if env in ['prd', 'prod'] else 'dev' if env in ['tst', 'dev'] else 'stg' }}
+    database: *legacy_source_project
+    tables:
+      - name: stdout
+      - name: run_googleapis_com_stderr
+      # Audit tables written by export_qualtrics, which still runs on the old Airflow.
+      # Switch back to source("raw", ...) once export_qualtrics is migrated.
+      - name: qualtrics_exported_beneficiary_account
+      - name: qualtrics_exported_venue_account
   - name: appsflyer_import
     schema: appsflyer_import_{{ var('ENV_SHORT_NAME') }}
-    database: "{{ 'passculture-data-prod' if var('ENV_SHORT_NAME') == 'prod' else 'passculture-data-ehp' }}"
+    database: *env_source_project
     tables:
       - name: cohort_unified_timezone_versioned
       - name: installs

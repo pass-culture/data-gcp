@@ -23,15 +23,10 @@
 }}
 
 select
-    ie.item_id,
-    ie.content_hash,
-    ie.embedding as all_items_metadata_embedding,
-    ie.mlflow_run_id,
-    ie.embedding_model,
-    ie.embedding_date
-from {{ source("tmp", "all_items_metadata_tmp") }} as ie
-where
-    ie._table_suffix = (
-        select max(latest._table_suffix) as max_table_suffix
-        from {{ source("tmp", "all_items_metadata_tmp") }} as latest
-    )
+    item_id,
+    content_hash,
+    embedding as all_items_metadata_embedding,
+    mlflow_run_id,
+    embedding_model,
+    embedding_date
+from {{ source("ml_preproc", "item_embedding_all_items_metadata") }}

@@ -132,6 +132,11 @@ left untouched, whatever version it pins — only packages missing from that
 list get the shared floor appended. Edits use `tomlkit` so existing
 formatting/comments elsewhere in the file are untouched.
 
+The same sync also sets the shared dependency cooldown (`exclude_newer` in
+`constraint_dependencies.yaml`, written as `[tool.uv] exclude-newer`) where it
+is missing; `--cooldown-only` skips the floors. It needs uv >= 0.9.17: older
+versions ignore the whole `[tool.uv]` table with a mere warning.
+
 ## Known caveats
 
 - Running any of these scripts' `--help` currently crashes with

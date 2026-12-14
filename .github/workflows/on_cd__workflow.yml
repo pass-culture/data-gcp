@@ -8,12 +8,14 @@ on:
       - production
 
 permissions:
-  contents: write
-  id-token: write
+  contents: read
 
 jobs:
   linter:
-    uses: ./.github/workflows/reusable_linter.yml
+    permissions:
+      contents: read  # checkout the repository
+      id-token: write  # OIDC authentication to Google Cloud
+    uses: ./.github/workflows/reusable_linter.yml  # zizmor: ignore[self-repository] actionlint rejects the $/ syntax
     with:
       NOTIF_CHANNEL_ID: ${{ vars.DEFAULT_NOTIF_CHANNEL_ID }}
     secrets:
@@ -23,6 +25,7 @@ jobs:
       PASSCULTURE_GITHUB_ACTION_APP_PRIVATE_KEY: ${{ secrets.PASSCULTURE_GITHUB_ACTION_APP_PRIVATE_KEY }}
 
   find-test-jobs:
+    name: find-test-jobs
     outputs:
       jobs: ${{ steps.find-testable-jobs.outputs.testable_jobs }}
     runs-on: ubuntu-latest
@@ -38,7 +41,10 @@ jobs:
   test-jobs:
     needs: find-test-jobs
     if: ${{ needs.find-test-jobs.outputs.jobs != '' && toJson(fromJson(needs.find-test-jobs.outputs.jobs)) != '[]' }}
-    uses: ./.github/workflows/reusable_job_test.yml
+    permissions:
+      contents: read  # checkout the repository
+      id-token: write  # OIDC authentication to Google Cloud
+    uses: ./.github/workflows/reusable_job_test.yml  # zizmor: ignore[self-repository] actionlint rejects the $/ syntax
     secrets:
       GCP_EHP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_EHP_WORKLOAD_IDENTITY_PROVIDER }}
       GCP_EHP_SERVICE_ACCOUNT: ${{ secrets.GCP_EHP_SERVICE_ACCOUNT }}
@@ -53,7 +59,10 @@ jobs:
       NOTIF_CHANNEL_ID: ${{ vars.DEFAULT_NOTIF_CHANNEL_ID }}
 
   test-orchestration:
-    uses: ./.github/workflows/reusable_test_orchestration.yml
+    permissions:
+      contents: read  # checkout the repository
+      id-token: write  # OIDC authentication to Google Cloud
+    uses: ./.github/workflows/reusable_test_orchestration.yml  # zizmor: ignore[self-repository] actionlint rejects the $/ syntax
     with:
       NOTIF_CHANNEL_ID: ${{ vars.DEFAULT_NOTIF_CHANNEL_ID }}
     secrets:
@@ -65,7 +74,10 @@ jobs:
   airflow-deploy-on-dev:
     # deploying new custom gke airflow on dev
     if: ${{ github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/production' }}
-    uses: ./.github/workflows/reusable_deploy_airflow.yml
+    permissions:
+      contents: read  # checkout the repository
+      id-token: write  # OIDC authentication to Google Cloud
+    uses: ./.github/workflows/reusable_deploy_airflow.yml  # zizmor: ignore[self-repository] actionlint rejects the $/ syntax
     needs: [test-orchestration, test-jobs, linter]
     with:
       GITHUB_ENV_NAME: "dev"
@@ -85,7 +97,10 @@ jobs:
   airflow-deploy-on-stg:
     # deploying new custom gke airflow on stg
     if: ${{ github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/master' }}
-    uses: ./.github/workflows/reusable_deploy_airflow.yml
+    permissions:
+      contents: read  # checkout the repository
+      id-token: write  # OIDC authentication to Google Cloud
+    uses: ./.github/workflows/reusable_deploy_airflow.yml  # zizmor: ignore[self-repository] actionlint rejects the $/ syntax
     needs: [test-orchestration, test-jobs, linter]
     with:
       GITHUB_ENV_NAME: "staging"
@@ -104,7 +119,10 @@ jobs:
 
   airflow-deploy-on-prod:
     if: github.ref == 'refs/heads/production'
-    uses: ./.github/workflows/reusable_deploy_airflow.yml
+    permissions:
+      contents: read  # checkout the repository
+      id-token: write  # OIDC authentication to Google Cloud
+    uses: ./.github/workflows/reusable_deploy_airflow.yml  # zizmor: ignore[self-repository] actionlint rejects the $/ syntax
     needs: [test-orchestration, test-jobs, linter, airflow-deploy-on-dev]
     with:
       GITHUB_ENV_NAME: "production"
@@ -120,10 +138,14 @@ jobs:
       GCP_EHP_SERVICE_ACCOUNT: ${{ secrets.GCP_EHP_SERVICE_ACCOUNT }}
       PASSCULTURE_GITHUB_ACTION_APP_ID: ${{ secrets.PASSCULTURE_GITHUB_ACTION_APP_ID }}
       PASSCULTURE_GITHUB_ACTION_APP_PRIVATE_KEY: ${{ secrets.PASSCULTURE_GITHUB_ACTION_APP_PRIVATE_KEY }}
+      CASSIS_API_KEY: ${{ secrets.CASSIS_SANDBOX_API_KEY }}
 
   mkdocs-deploy-on-prod:
     if: github.ref == 'refs/heads/production'
-    uses: ./.github/workflows/reusable_deploy_mkdocs.yml
+    permissions:
+      contents: write  # push the built site to the gh-pages branch
+      id-token: write  # OIDC authentication to Google Cloud
+    uses: ./.github/workflows/reusable_deploy_mkdocs.yml  # zizmor: ignore[self-repository] actionlint rejects the $/ syntax
     needs: [linter]
     with:
       ENV_SHORT_NAME: "prod"
@@ -137,6 +159,7 @@ jobs:
       PASSCULTURE_GITHUB_ACTION_APP_PRIVATE_KEY: ${{ secrets.PASSCULTURE_GITHUB_ACTION_APP_PRIVATE_KEY }}
 
   find-build-job:
+    name: find-build-job
     outputs:
       has-changed: ${{ steps.container-changes.outputs.output }}
     runs-on: ubuntu-latest
@@ -158,15 +181,20 @@ jobs:
       - name: "Container changes"
         id: "container-changes"
         run: |
-          if [ "${{ steps.changed-files.outputs.any_changed }}" == "true" ]; then
+          if [ "$ANY_CHANGED" == "true" ]; then
             echo "output=true" >> "$GITHUB_OUTPUT"
           else
             echo "output=false" >> "$GITHUB_OUTPUT"
           fi
+        env:
+          ANY_CHANGED: ${{ steps.changed-files.outputs.any_changed }}
   k8s-deploy-on-dev:
     needs: [find-build-job]
     if: ${{ needs.find-build-job.outputs.has-changed == 'true' && ( github.ref == 'refs/heads/production' || github.event_name == 'workflow_dispatch' )}}
-    uses: ./.github/workflows/reusable_build_image.yml
+    permissions:
+      contents: read  # checkout the repository
+      id-token: write  # OIDC authentication to Google Cloud
+    uses: ./.github/workflows/reusable_build_image.yml  # zizmor: ignore[self-repository] actionlint rejects the $/ syntax
     with:
       GITHUB_ENV_NAME: "dev"
       TARGET_ENV: "dev"
@@ -179,9 +207,12 @@ jobs:
   k8s-deploy-on-stg:
     needs: [find-build-job]
     if: ${{ needs.find-build-job.outputs.has-changed == 'true' && ( github.ref == 'refs/heads/master' || github.event_name == 'workflow_dispatch' )}}
-    uses: ./.github/workflows/reusable_build_image.yml
+    permissions:
+      contents: read  # checkout the repository
+      id-token: write  # OIDC authentication to Google Cloud
+    uses: ./.github/workflows/reusable_build_image.yml  # zizmor: ignore[self-repository] actionlint rejects the $/ syntax
     with:
-      GITHUB_ENV_NAME: "stg"
+      GITHUB_ENV_NAME: "staging"
       TARGET_ENV: "stg"
       IS_MANUAL_DISPATCH: false
       CUSTOM_TAG: "v1"
@@ -192,9 +223,12 @@ jobs:
   k8s-deploy-on-prod:
     needs: [find-build-job]
     if: ${{ needs.find-build-job.outputs.has-changed == 'true' && ( github.ref == 'refs/heads/production' || github.event_name == 'workflow_dispatch' )}}
-    uses: ./.github/workflows/reusable_build_image.yml
+    permissions:
+      contents: read  # checkout the repository
+      id-token: write  # OIDC authentication to Google Cloud
+    uses: ./.github/workflows/reusable_build_image.yml  # zizmor: ignore[self-repository] actionlint rejects the $/ syntax
     with:
-      GITHUB_ENV_NAME: "prd"
+      GITHUB_ENV_NAME: "production"
       TARGET_ENV: "prd"
       IS_MANUAL_DISPATCH: false
       CUSTOM_TAG: "v1"

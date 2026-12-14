@@ -39,15 +39,21 @@ on:
         required: true
       PASSCULTURE_GITHUB_ACTION_APP_PRIVATE_KEY:
         required: true
+      CASSIS_API_KEY:
+        required: false
+        description: "Cassis key with edit access to the sandbox Cassis project (repo secret CASSIS_SANDBOX_API_KEY); prod only (cassis dbt push)"
 
 env:
   GCP_REGION: "europe-west1"
 
+permissions: {}
+
 jobs:
   airflow-deploy:
+    name: airflow-deploy
     permissions:
-      id-token: write
-      contents: write
+      id-token: write  # OIDC authentication to Google Cloud
+      contents: read  # checkout the repository
     runs-on: ubuntu-latest
     environment: ${{ inputs.GITHUB_ENV_NAME }}
     defaults:
@@ -82,7 +88,7 @@ jobs:
           github_app_id: ${{ secrets.PASSCULTURE_GITHUB_ACTION_APP_ID }}
           github_app_private_key: ${{ secrets.PASSCULTURE_GITHUB_ACTION_APP_PRIVATE_KEY }}
       - name: "Install Python requirements"
-        run: uv sync --frozen
+        run: uv sync --frozen --no-build
       - id: auth
         name: "Authenticate with Google Cloud"
         uses: "google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed" # v2
@@ -108,7 +114,7 @@ jobs:
           DBT_PROFILES_DIR: "."
         run: |
           export PYTHONPATH="$PYTHONPATH:./dags"
-          uv run dbt deps
+          uv run --frozen --no-build dbt deps
 
       - name: "compile dbt & generate dbt docs"
         working-directory: "./orchestration/dags/data_gcp_dbt/"
@@ -117,7 +123,23 @@ jobs:
           DBT_PROFILES_DIR: "."
           ENV_SHORT_NAME: ${{ inputs.ENV_SHORT_NAME }}
           APPLICATIVE_EXTERNAL_CONNECTION_ID: ${{ inputs.APPLICATIVE_EXTERNAL_CONNECTION_ID }}
-        run: uv run dbt docs generate --static --target "$ENV_SHORT_NAME" --vars "{'ENV_SHORT_NAME':'$ENV_SHORT_NAME'}"
+        run: uv run --frozen --no-build dbt docs generate --static --target "$ENV_SHORT_NAME" --vars "{'ENV_SHORT_NAME':'$ENV_SHORT_NAME'}"
+
+      # Cassis compares each prod manifest with the previous one and files an issue for every part of its context the
+      # change puts in doubt. Never blocks the deploy; skipped until the key and the project id are configured.
+      - name: "Push dbt artifacts to Cassis"
+        if: inputs.ENV_SHORT_NAME == 'prod'
+        continue-on-error: true
+        working-directory: "./orchestration/dags/data_gcp_dbt/"
+        env:
+          CASSIS_API_KEY: ${{ secrets.CASSIS_API_KEY }}
+          CASSIS_PROJECT_ID: ${{ vars.CASSIS_PROJECT_ID }}
+        run: |
+          if [ -z "$CASSIS_API_KEY" ] || [ -z "$CASSIS_PROJECT_ID" ]; then
+            echo "::notice::secret CASSIS_SANDBOX_API_KEY or variable CASSIS_PROJECT_ID is not set: dbt artifacts not pushed to Cassis."
+            exit 0
+          fi
+          uv run --frozen --no-build cassis dbt push target
 
       - name: "Generate dbt colibri documentation"
         working-directory: "./orchestration/dags/data_gcp_dbt/"
@@ -125,7 +147,7 @@ jobs:
           DBT_TARGET_PATH: "target/"
           DBT_PROFILES_DIR: "."
           ENV_SHORT_NAME: ${{ inputs.ENV_SHORT_NAME }}
-        run: uv run colibri generate
+        run: uv run --frozen --no-build colibri generate
 
       - name: "Push dependencies (dbt) to GCS (data/target/dbt_packages)"
         working-directory: "./orchestration/dags/data_gcp_dbt/"
@@ -208,8 +230,22 @@ jobs:
           echo "Deploying common config to EU bucket..."
           gsutil -m rsync -d -r dags/common "gs://${bucket}/dags/common"
 
+          echo "Deploying shared dependencies package to EU bucket..."
+          gsutil -m rsync -d -r dags/dependencies "gs://${bucket}/dags/dependencies"
+
+          # Root-level modules under dags/jobs/ (e.g. crons.py) are shared helpers
+          gsutil -m cp dags/jobs/*.py "gs://${bucket}/dags/jobs/"
+
+          # dbt DAGs (dbt_run_dag, dbt_manual_command) need the dbt project and
+          # its compiled manifest/packages to build their tasks and run dbt.
+          echo "Deploying dbt project to EU bucket..."
+          gsutil -m rsync -d -r dags/data_gcp_dbt "gs://${bucket}/dags/data_gcp_dbt"
+          gsutil -m rsync -d -r dags/data_gcp_dbt/target/dbt_packages "gs://${bucket}/data/target/dbt_packages"
+          gsutil cp dags/data_gcp_dbt/target/manifest.json "gs://${bucket}/data/target/manifest.json"
+          gsutil cp dags/data_gcp_dbt/target/catalog.json "gs://${bucket}/data/target/catalog.json"
+
           echo "Resolving migrated DAG files..."
-          migrated_paths="$(uv run python ../.github/workflows/scripts/migrated_dags.py --jobs-dir dags/jobs)"
+          migrated_paths="$(uv run --frozen --no-build python ../.github/workflows/scripts/migrated_dags.py --jobs-dir dags/jobs)"
 
           if [ -z "$migrated_paths" ]; then
             echo "No migrated DAGs to deploy to EU bucket."
@@ -226,7 +262,7 @@ jobs:
 
       - name: "Generate dbt lineage data"
         run: |
-          uv run plugins/static/dbt_lineage/generate_viz_data.py \
+          uv run --frozen --no-build plugins/static/dbt_lineage/generate_viz_data.py \
             --manifest dags/data_gcp_dbt/target/manifest.json \
             --config plugins/static/dbt_lineage/config.yaml \
             --output plugins/static/dbt_lineage/viz_data.json
@@ -301,7 +337,7 @@ jobs:
               sys.exit(1)
           EOF
 
-          uv run compute_layout.py
+          uv run --frozen --no-build compute_layout.py
           rm compute_layout.py
 
       - name: "Deploy Airflow (plugins)"
@@ -333,6 +369,8 @@ jobs:
           GITHUB_ACTOR: ${{ github.actor }}
           JOB_STATUS: ${{ job.status }}
           NOTIF_CHANNEL_ID: ${{ vars.NOTIF_CHANNEL_ID }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
         run: |
           if [ "$JOB_STATUS" = "success" ]; then
             EMOJI="✅"
@@ -341,5 +379,5 @@ jobs:
           fi
           passdirector slack post \
             --channel "$NOTIF_CHANNEL_ID" \
-            --message "${EMOJI} <https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}|Airflow déployé> sur l'environnement $AIRFLOW_NAME" \
+            --message "${EMOJI} <https://github.com/$REPOSITORY/actions/runs/$RUN_ID|Airflow déployé> sur l'environnement $AIRFLOW_NAME" \
             --github-actor "$GITHUB_ACTOR"

@@ -1,0 +1,37 @@
+version: 2
+models:
+  - name: int_seed__region_department
+    description: "{{ doc('description__int_seed__region_department') }}"
+    columns:
+      - name: department_code
+        data_type: STRING
+        description: "{{ doc('column__department_code') }}"
+        data_tests:
+          - unique
+          - not_null
+      - name: department_name
+        data_type: STRING
+        description: "{{ doc('column__department_name') }}"
+        data_tests:
+          - not_null
+      - name: region_code
+        data_type: STRING
+        description: "{{ doc('column__region_code') }}"
+        data_tests:
+          - not_null:
+              config:
+                where: "territory_group != 'COM'"
+      - name: region_name
+        data_type: STRING
+        description: "{{ doc('column__region_name') }}"
+        data_tests:
+          - not_null:
+              config:
+                where: "territory_group != 'COM'"
+      - name: territory_group
+        data_type: STRING
+        description: "{{ doc('column__territory_group') }}"
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["METRO", "DROM", "COM"]

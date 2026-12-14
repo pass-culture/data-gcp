@@ -69,7 +69,10 @@ def get_query_dependencies(card_list, tables_df):
         )
 
     dependencies_other_df = (
-        pd.DataFrame(dependencies_other)
+        pd.DataFrame(
+            dependencies_other,
+            columns=["card_id", "card_name", "card_type", "card_owner", "table_id"],
+        )
         .explode("table_id")
         .reset_index(drop=True)
         .merge(tables_df, how="left", on="table_id", validate="many_to_one")
@@ -136,7 +139,18 @@ def get_native_dependencies(cards_list, tables_df):
         i += 1
 
     dependencies_native_df = (
-        pd.DataFrame.from_dict(dependencies_native, orient="index")
+        pd.DataFrame.from_dict(
+            dependencies_native,
+            orient="index",
+            columns=[
+                "card_id",
+                "card_name",
+                "card_type",
+                "card_owner",
+                "table_name",
+                "table_schema",
+            ],
+        )
         .explode(["table_name", "table_schema"])
         .reset_index(drop=True)
         .merge(

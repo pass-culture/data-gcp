@@ -1,3 +1,4 @@
+import json
 import os
 
 import pandas as pd
@@ -16,6 +17,9 @@ from utils import (
 TABLES_TO_EXCLUDE = [
     f"raw_{os.environ.get('ENV_SHORT_NAME')}.export_errors",
 ]
+
+# KubernetesPodOperator(do_xcom_push=True) pushes the content of this file as XCom.
+XCOM_RETURN_PATH = "/airflow/xcom/return.json"
 
 
 def run(
@@ -59,7 +63,7 @@ def run(
         how="left",
     )
 
-    # Native python types only: the Airflow task reads this line with ast.literal_eval.
+    # JSON-serializable native types only: the Airflow alert task reads the XCom with ast.literal_eval.
     warning_tables_list = [
         {
             "table": row.full_table_name,
@@ -78,6 +82,10 @@ def run(
     sandbox_stale_tables(warning_tables_list, dry_run)
 
     print(f"{warning_tables_list}")
+
+    if os.path.isdir(os.path.dirname(XCOM_RETURN_PATH)):
+        with open(XCOM_RETURN_PATH, "w") as f:
+            json.dump(warning_tables_list, f)
 
     return f"{warning_tables_list}"
 

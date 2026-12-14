@@ -3,14 +3,14 @@
     {%- set default_schema = target.dataset -%}
     {% set user_name = env_var("PERSONAL_DBT_USER", "unset_user") %}
     {%- set is_orchestrated = (
-        target.name in ["prod", "stg", "dev"]
+        target.name in ["prod", "stg", "dev", "prd", "tst"]
         and target.profile_name != "sandbox"
     ) -%}
     {%- set is_elementary = target.profile_name == "elementary" -%}
 
     {%- if target.profile_name == "CI" or is_elementary -%} {{ default_schema }}
 
-    {%- elif target.name == "local" -%} {{ "tmp_" ~ user_name ~ "_dev" }}
+    {%- elif is_local_target() -%} {{ "tmp_" ~ user_name ~ "_dev" }}
 
     {%- elif is_orchestrated -%}
         {{ custom_schema_name | trim if custom_schema_name else (

@@ -11,8 +11,10 @@ PERMISSIONS_CONFIG_DIR = Path(__file__).parent.parent / "config" / "permissions"
 
 ENV_TO_CONFIG = {
     "dev": "staging.yaml",
+    "tst": "staging.yaml",
     "stg": "staging.yaml",
     "prod": "production.yaml",
+    "prd": "production.yaml",
 }
 
 

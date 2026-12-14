@@ -35,14 +35,16 @@ with DAG(
         "int_metabase_<env>.dashboard_documentation"
     ),
     # After import_notion + metabase_governance (08:00) and the daily dbt refresh of asset_catalog.
-    schedule=get_airflow_schedule("00 11 * * *") if ENV_SHORT_NAME == "prod" else None,
+    schedule=get_airflow_schedule("00 11 * * *")
+    if ENV_SHORT_NAME in ("prod", "prd")
+    else None,
     catchup=False,
     dagrun_timeout=datetime.timedelta(minutes=60),
     user_defined_macros=macros.default,
     template_searchpath=DAG_FOLDER,
     params={
         "branch": Param(
-            default="production" if ENV_SHORT_NAME == "prod" else "master",
+            default="production" if ENV_SHORT_NAME in ("prod", "prd") else "master",
             type="string",
         ),
     },
@@ -57,6 +59,7 @@ with DAG(
         runtime_image="py313",
         runtime_image_tag="v1",
         microservice_path=MICROSERVICE_PATH,
+        service_account_name=f"sa-airflow-dags-rcs-{ENV_SHORT_NAME}-admin",
         arguments=["main.py", "enrich"],
         container_resources=DEFAULT_CONTAINER_RESOURCES,
     )

@@ -1,0 +1,18 @@
+version: 2
+
+models:
+  - name: exp_base__label_partner_type
+    description: "{{ doc('description__exp_base__label_partner_type') }}"
+    columns:
+      - name: partner_type
+        data_type: STRING
+        description: "{{ doc('column__partner_type') }}"
+        data_tests:
+          - unique
+          - not_null
+      - name: partner_type_label
+        data_type: STRING
+        description: "{{ doc('column__export_base__partner_type_label') }}"
+        data_tests:
+          - unique
+          - not_null

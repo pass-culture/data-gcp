@@ -17,6 +17,7 @@ from commons.constants import (
     ALL_USERS,
     EVALUATION_USER_NUMBER,
     LIST_K,
+    STRATIFIED_USERS_PER_BUCKET,
     USER_BATCH_SIZE,
 )
 from commons.data_collect_queries import read_from_gcs
@@ -85,25 +86,44 @@ def get_offers_to_score(test_data: pd.DataFrame) -> np.ndarray:
     return offers_to_score
 
 
-def get_users_to_test(test_data: pd.DataFrame) -> Tuple[pd.DataFrame, np.ndarray]:
-    """
-    Get users to test and filter test data based on all_users flag.
+def stable_user_order(users) -> np.ndarray:
+    """Distinct users in a pseudo-random order that is the same on every run and
+    machine (sorted by a fixed hash of the id): unlike the id order, not biased towards
+    old accounts, and unlike a shuffle, identical across the runs to compare.
 
-    Args:
-        test_data (pd.DataFrame): DataFrame containing test data with 'user_id' column.
-
-    Returns:
-        Tuple[pd.DataFrame, numpy array]: Tuple containing the filtered test data and the list of users to test.
+    >>> order = stable_user_order(["u3", "u1", "u2", "u1"])
+    >>> sorted(order.tolist()), order.tolist() == stable_user_order(["u2", "u1", "u3"]).tolist()
+    (['u1', 'u2', 'u3'], True)
     """
-    users_to_test = test_data["user_id"].unique()
-    total_n_users = len(users_to_test)
-    if not ALL_USERS:
-        users_to_test = users_to_test[: min(EVALUATION_USER_NUMBER, total_n_users)]
-        test_data = test_data[test_data.user_id.isin(users_to_test)]
-        logger.info(f"Computing metrics for {len(users_to_test)} users")
-    else:
-        logger.info(f"Computing metrics for all users ({total_n_users}) users)")
-    return test_data, users_to_test
+    users = pd.Series(pd.unique(pd.Series(users).astype(str)))
+    hashes = pd.util.hash_pandas_object(users, index=False).to_numpy()
+    return users.to_numpy()[np.argsort(hashes, kind="stable")]
+
+
+def sample_users(
+    test_data: pd.DataFrame, n: int = EVALUATION_USER_NUMBER
+) -> np.ndarray:
+    """Global evaluation sample: the first n test users in stable order (all the test
+    users if ALL_USERS). Same users on every run on the same test data."""
+    users = stable_user_order(test_data["user_id"])
+    if ALL_USERS:
+        logger.info(f"Computing metrics for all users ({len(users)} users)")
+        return users
+    logger.info(f"Computing metrics for {min(n, len(users))} of {len(users)} users")
+    return users[:n]
+
+
+def stratified_users(user_buckets: pd.Series, per_bucket: int) -> np.ndarray:
+    """Up to `per_bucket` users of each bucket (all of a smaller bucket), in stable
+    order: every bucket gets enough users for its recall, the same on every run.
+
+    >>> buckets = pd.Series({"u1": "core_1", "u2": "core_1", "u3": "core_1", "u4": "core_20_plus"})
+    >>> sorted(pd.Series(buckets[stratified_users(buckets, 2)]).value_counts().items())
+    [('core_1', 2), ('core_20_plus', 1)]
+    """
+    order = stable_user_order(user_buckets.index)
+    ordered = user_buckets.reindex(order)
+    return ordered.groupby(ordered, sort=False).head(per_bucket).index.to_numpy()
 
 
 def generate_predictions(
@@ -111,9 +131,11 @@ def generate_predictions(
     train_data: pd.DataFrame,
     test_data: pd.DataFrame,
     max_k: int,
+    users_to_test: np.ndarray,
 ) -> pd.DataFrame:
     """
-    Generates item recommendations for each user in the test dataset using a brute-force
+    Generates item recommendations for `users_to_test` (see sample_users and
+    stratified_users), over the items of the test dataset, using a brute-force
     nearest-neighbor index. The recommendations are computed using the user embeddings from
     the model's user tower.
 
@@ -137,9 +159,6 @@ def generate_predictions(
 
     # Get item embeddings for the corpus
     offers_to_score_embeddings = tf.cast(model.item_layer(offers_to_score), tf.float32)
-
-    # Truncate test data if not all users are to be evaluated
-    test_data, users_to_test = get_users_to_test(test_data)
 
     # Initialize an exact brute-force nearest-neighbor index over the item embeddings.
     logger.info("Initializing BruteForce index for item embeddings")
@@ -285,8 +304,8 @@ def core_buckets(
 def compute_core_bucket_recalls(
     test_data: pd.DataFrame,
     df_predictions: pd.DataFrame,
-    user_buckets: pd.Series,
-    item_buckets: pd.Series,
+    user_buckets: Optional[pd.Series],
+    item_buckets: Optional[pd.Series],
     k: int,
     prefix: Optional[str] = "",
 ) -> Dict[str, float]:
@@ -294,6 +313,7 @@ def compute_core_bucket_recalls(
     - {prefix}core_recall_at_{k}_user_{bucket}: users of the bucket only;
     - {prefix}core_recall_at_{k}_item_{bucket}: test items of the bucket only (share of the
       bucket's relevant items found in the top-k), all users.
+    A side whose buckets are None is skipped.
 
     >>> test = pd.DataFrame({"user_id": ["u1", "u1", "u2"], "item_id": ["a", "b", "a"]})
     >>> predictions = pd.DataFrame({"user_id": ["u1", "u2"], "item_id": ["a", "c"],
@@ -309,6 +329,8 @@ def compute_core_bucket_recalls(
         ("user", "user_id", user_buckets),
         ("item", "item_id", item_buckets),
     ):
+        if buckets is None:
+            continue
         test_bucket = test_data[column].map(buckets)
         for bucket in sorted(test_bucket.dropna().unique()):
             test_subset = test_data[test_bucket == bucket]
@@ -363,18 +385,32 @@ def evaluate(
         test_dataset_name=test_dataset_name,
     )
 
+    # Two fixed samples of test users (same users on every run on the same data):
+    # - global: EVALUATION_USER_NUMBER users, for the global metrics;
+    # - stratified: up to STRATIFIED_USERS_PER_BUCKET users per user core bucket, for
+    #   the recall by user bucket (a random sample leaves the rare buckets with few users).
+    user_buckets, item_buckets = core_buckets(data_dict["train"], data_dict["test"])
+    global_users = sample_users(data_dict["test"], EVALUATION_USER_NUMBER)
+    bucket_users = stratified_users(user_buckets, STRATIFIED_USERS_PER_BUCKET)
+    users_to_predict = pd.unique(np.concatenate([global_users, bucket_users]))
+    logger.info(
+        f"Predicting for {len(users_to_predict)} users: {len(global_users)} global, "
+        f"{len(bucket_users)} stratified by core bucket"
+    )
+
     logger.info("Inferring model predictions")
     df_predictions = generate_predictions(
         model=model,
         train_data=data_dict["train"],
         test_data=data_dict["test"],
         max_k=max(LIST_K),
+        users_to_test=users_to_predict,
     )
     list_predictions_to_evaluate = [{"predictions": df_predictions, "prefix": ""}]
 
     if dummy:
-        # Extract unique users from model predictions to ensure consistent user set
-        predicted_users = df_predictions["user_id"].unique().tolist()
+        # Same users as the model
+        predicted_users = users_to_predict.tolist()
         logger.info(f"Using {len(predicted_users)} users for baseline evaluations")
 
         logger.info("Generating SVD baseline predictions")
@@ -416,14 +452,20 @@ def evaluate(
             }
         )
 
-    logger.info("Computing metrics")
+    def on_users(data: pd.DataFrame, users: np.ndarray) -> pd.DataFrame:
+        return data[data["user_id"].isin(users)]
+
+    global_test = on_users(data_dict["test"], global_users)
+    bucket_test = on_users(data_dict["test"], bucket_users)
+
+    logger.info("Computing metrics on the global sample")
     metrics = {}
     for predictions in list_predictions_to_evaluate:
         for k in LIST_K:
             metrics.update(
                 compute_metrics(
-                    test_data=data_dict["test"],
-                    df_predictions=predictions["predictions"],
+                    test_data=global_test,
+                    df_predictions=on_users(predictions["predictions"], global_users),
                     train_data=data_dict["train"],
                     k=k,
                     prefix=predictions["prefix"],
@@ -431,22 +473,29 @@ def evaluate(
             )
 
     logger.info("Computing recall by core-number bucket")
-    # Only the users the model was evaluated on (EVALUATION_USER_NUMBER sample)
-    test_data = data_dict["test"][
-        data_dict["test"]["user_id"].isin(df_predictions["user_id"].unique())
-    ]
-    user_buckets, item_buckets = core_buckets(data_dict["train"], test_data)
-    for side, buckets in (("users", user_buckets), ("items", item_buckets)):
-        # buckets: one row per distinct test user / item
-        for bucket, count in buckets.value_counts().items():
-            metrics[f"n_test_{side}_{bucket}"] = int(count)
+    # Users: stratified sample; items: global sample (stratified by user, not item)
+    for bucket, count in user_buckets[bucket_users].value_counts().items():
+        metrics[f"n_test_users_{bucket}"] = int(count)
+    global_items = item_buckets[pd.unique(global_test["item_id"])]
+    for bucket, count in global_items.value_counts().items():
+        metrics[f"n_test_items_{bucket}"] = int(count)
     for predictions in list_predictions_to_evaluate:
         for k in LIST_K:
             metrics.update(
                 compute_core_bucket_recalls(
-                    test_data=test_data,
-                    df_predictions=predictions["predictions"],
+                    test_data=bucket_test,
+                    df_predictions=on_users(predictions["predictions"], bucket_users),
                     user_buckets=user_buckets,
+                    item_buckets=None,
+                    k=k,
+                    prefix=predictions["prefix"],
+                )
+            )
+            metrics.update(
+                compute_core_bucket_recalls(
+                    test_data=global_test,
+                    df_predictions=on_users(predictions["predictions"], global_users),
+                    user_buckets=None,
                     item_buckets=item_buckets,
                     k=k,
                     prefix=predictions["prefix"],

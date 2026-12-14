@@ -318,13 +318,20 @@ class DeferrableSSHGCEJobManager(SSHGCEJobManager):
         wait for a status that never comes. Later uploads never fail the job. The tail
         is uploaded before the final status, so a reader that sees the final status
         also gets the final tail."""
+        # The SSH provider logs this whole script before running it, so it carries no
+        # shell comments and no literal error text: what runs is explained here.
+        # - gs_put: stdin -> $STATUS_URI/<object>; an upload error never fails the job.
+        # - The first "running" upload is checked: if it fails, the submission prints
+        #   status_upload_failed and exits 1, since the triggerer would never see the job.
+        # - The job runs in the background; traps publish failed / interrupted.
+        # - A second background loop publishes heartbeat and output_tail.
+        # - The last line printed is the job id, read back by the operator.
         return f"""
             JOB_DIR={self._job_dir}
             STATUS_URI={shlex.quote(self.status_uri)}
             mkdir -p {self._job_base_dir}
             mkdir -p "$JOB_DIR"
 
-            # stdin -> $STATUS_URI/<object>; an upload error never fails the job
             gs_put() {{ gsutil -q cp - "$STATUS_URI/$1" >/dev/null 2>&1 || true; }}
             set_status() {{
                 tail -n 1000 "$JOB_DIR/output" 2>/dev/null | gs_put output_tail
@@ -335,29 +342,22 @@ class DeferrableSSHGCEJobManager(SSHGCEJobManager):
             : > "$JOB_DIR/output"
             echo "running" > "$JOB_DIR/status"
             sync
-            # Checked upload: without it the triggerer would never see this job
             if ! echo "running" | gsutil -q cp - "$STATUS_URI/status"; then
                 echo "failed" > "$JOB_DIR/status"
-                MSG="ERROR: cannot write to $STATUS_URI: check that the VM service account can write to the bucket"
-                echo "$MSG" >&2
-                echo "$MSG"
+                echo "status_upload_failed: $STATUS_URI (VM service account write access?)" | tee /dev/stderr
                 exit 1
             fi
 
             (
                 trap 'set_status failed; exit 1' ERR
                 trap 'set_status interrupted; exit 1' INT TERM
-
-                # Execute the command and capture output
                 {command} > "$JOB_DIR/output" 2>&1
-
                 gsutil -q cp "$JOB_DIR/output" "$STATUS_URI/output.log" >/dev/null 2>&1 || true
                 set_status completed
             ) </dev/null >/dev/null 2>&1 &
             JOB_PID=$!
             echo $JOB_PID > "$JOB_DIR/pid"
 
-            # Heartbeat and log tail while the job runs
             (
                 while kill -0 $JOB_PID 2>/dev/null; do
                     date -u +%Y-%m-%dT%H:%M:%SZ | gs_put heartbeat
@@ -366,7 +366,6 @@ class DeferrableSSHGCEJobManager(SSHGCEJobManager):
                 done
             ) </dev/null >/dev/null 2>&1 &
 
-            # Return the job ID for monitoring
             echo "{self.job_id}"
             exit 0
         """

@@ -148,7 +148,7 @@ def test_submission_fails_when_the_vm_cannot_write_the_status(tmp_path):
         tmp_path, "sh -c 'echo never'", gsutil_script="#!/bin/bash\nexit 1\n"
     )
     assert out.returncode == 1
-    assert "cannot write to" in out.stdout and STATUS_URI in out.stdout
+    assert "status_upload_failed" in out.stdout and STATUS_URI in out.stdout
     assert (local / "status").read_text().strip() == "failed"
     assert not (local / "pid").exists()  # the job was never started
 

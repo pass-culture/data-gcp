@@ -50,6 +50,7 @@ permissions: {}
 
 jobs:
   airflow-deploy:
+    name: airflow-deploy
     permissions:
       id-token: write  # OIDC authentication to Google Cloud
       contents: read  # checkout the repository

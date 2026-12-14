@@ -11,6 +11,7 @@ permissions: {}
 
 jobs:
   run_actionlint:
+    name: run_actionlint
     runs-on: ubuntu-24.04
     permissions:
       contents: read  # checkout the repository

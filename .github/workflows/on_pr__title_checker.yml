@@ -15,6 +15,7 @@ permissions: {}
 
 jobs:
   check:
+    name: check
     runs-on: ubuntu-latest
     permissions:
       pull-requests: read  # read the PR title

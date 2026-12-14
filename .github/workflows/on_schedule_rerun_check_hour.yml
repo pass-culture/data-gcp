@@ -7,6 +7,7 @@ permissions: {}
 
 jobs:
   re-run-worflow:
+    name: re-run-worflow
     runs-on: ubuntu-latest
     permissions:
       pull-requests: read  # list the open PRs

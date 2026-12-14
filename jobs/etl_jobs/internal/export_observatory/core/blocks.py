@@ -50,14 +50,23 @@ def breakdown_items(rows: list[Row], with_share: bool = True) -> list[dict]:
     return items
 
 
-def series(rows: list[Row], code: str, label: str, x: str, y: str) -> dict | None:
-    """Points [x, y] sorted by x, without nulls; None when no point is left."""
+def series(
+    rows: list[Row], code: str, label: str, x: str, y: str, keep_nulls: bool = False
+) -> dict | None:
+    """Points [x, y] sorted by x; None when no point has a value.
+
+    Null points are dropped, or kept as gaps with keep_nulls; last_value is then
+    the value of the last point, null when it is a gap.
+    """
     points = sorted(
-        [row[x] if x == "period" else to_month(row[x]), to_number(row[y])]
-        for row in rows
-        if row[y] is not None
+        (
+            [row[x] if x == "period" else to_month(row[x]), to_number(row[y])]
+            for row in rows
+            if keep_nulls or row[y] is not None
+        ),
+        key=lambda point: point[0],
     )
-    if not points:
+    if all(point[1] is None for point in points):
         return None
     return {
         "code": code,
@@ -158,10 +167,16 @@ def breakdown_block(
 
 
 def diversity_amount(rows: list[Row]) -> Block:
+    """The 9 quarters on every page; a quarter without expired credit is a null point."""
     return series_block(
         [
             series(
-                rows, "deposit", "Octroyé", "period", "avg_deposit_amount_at_expiration"
+                rows,
+                "deposit",
+                "Octroyé",
+                "period",
+                "avg_deposit_amount_at_expiration",
+                keep_nulls=True,
             ),
             series(
                 rows,
@@ -169,6 +184,7 @@ def diversity_amount(rows: list[Row]) -> Block:
                 "Dépensé",
                 "period",
                 "avg_actual_amount_spent_at_expiration",
+                keep_nulls=True,
             ),
         ]
     )

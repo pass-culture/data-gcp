@@ -89,3 +89,32 @@ def test_coverage_series_are_keyed_by_milestone_age():
         ("19", "18 ans"),
         ("18", "17 ans"),
     ]
+
+
+def test_amount_series_keep_quarters_without_data_as_null():
+    rows = [
+        {
+            "period": "2026-Q2",
+            "avg_deposit_amount_at_expiration": 300,
+            "avg_actual_amount_spent_at_expiration": 250,
+        },
+        {
+            "period": "2026-Q3",
+            "avg_deposit_amount_at_expiration": None,
+            "avg_actual_amount_spent_at_expiration": None,
+        },
+    ]
+    deposit = blocks.diversity_amount(rows)["series"][0]
+    assert deposit["points"] == [["2026-Q2", 300], ["2026-Q3", None]]
+    assert deposit["last_value"] is None
+
+
+def test_amount_block_without_any_value_is_not_available():
+    rows = [
+        {
+            "period": "2026-Q3",
+            "avg_deposit_amount_at_expiration": None,
+            "avg_actual_amount_spent_at_expiration": None,
+        }
+    ]
+    assert blocks.diversity_amount(rows) == {"secret_status": "not_available"}

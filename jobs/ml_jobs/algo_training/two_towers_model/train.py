@@ -27,7 +27,7 @@ from commons.constants import (
 from commons.data_collect_queries import read_from_gcs
 from commons.mlflow_tools import connect_remote_mlflow, get_mlflow_experiment
 from two_towers_model.models.match_model import MatchModel
-from two_towers_model.models.two_towers_model import TwoTowersModel
+from two_towers_model.models.two_towers_model import TEMPERATURE, TwoTowersModel
 from two_towers_model.utils.callbacks import MLFlowLogging
 from two_towers_model.utils.export import export_two_tower_model
 from two_towers_model.utils.k_core import distinct_pairs, k_core
@@ -49,6 +49,45 @@ def setup_gpu_environment():
     for gpu in physical_devices:
         tf.config.experimental.set_memory_growth(gpu, True)
     tf.config.experimental.enable_tensor_float_32_execution(False)
+
+
+# Options of the config's optional "training" section; defaults = historical values
+TRAINING_DEFAULTS = {
+    "learning_rate": LEARNING_RATE,
+    "temperature": TEMPERATURE,
+    "remove_accidental_hits": False,
+}
+
+
+def training_options(config: dict) -> dict:
+    """Options of the config's "training" section, completed with TRAINING_DEFAULTS.
+
+    >>> training_options({})["learning_rate"]
+    0.1
+    >>> sorted(training_options({"training": {"temperature": 0.2}}).items())
+    [('learning_rate', 0.1), ('remove_accidental_hits', False), ('temperature', 0.2)]
+    >>> training_options({"training": {"learning_rat": 0.01}})
+    Traceback (most recent call last):
+    ...
+    ValueError: Unknown training options ['learning_rat']: use some of ['learning_rate', 'remove_accidental_hits', 'temperature']
+    """
+    options = config.get("training", {})
+    unknown = sorted(set(options) - set(TRAINING_DEFAULTS))
+    if unknown:
+        raise ValueError(
+            f"Unknown training options {unknown}: use some of {sorted(TRAINING_DEFAULTS)}"
+        )
+    return {**TRAINING_DEFAULTS, **options}
+
+
+def load_training_options(config_file_name: str) -> dict:
+    """Training options of a config file (see training_options)."""
+    with open(
+        f"{MODEL_DIR}/{CONFIGS_PATH}/{config_file_name}.json",
+        mode="r",
+        encoding="utf-8",
+    ) as config_file:
+        return training_options(json.load(config_file))
 
 
 def load_features(config_file_name: str):
@@ -306,6 +345,7 @@ def train_two_tower_model(
     training_steps: int,
     validation_steps: int,
     run_id: int,
+    learning_rate: float = LEARNING_RATE,
 ):
     """
     Trains a two-tower model with early stopping and learning rate reduction.
@@ -333,7 +373,7 @@ def train_two_tower_model(
     # No validation on metrics during training
     two_tower_model.set_task(item_dataset=None)
     two_tower_model.compile(
-        optimizer=tf.keras.optimizers.Adam(learning_rate=LEARNING_RATE)
+        optimizer=tf.keras.optimizers.Adam(learning_rate=learning_rate)
     )
 
     repeated_train_dataset = train_dataset.repeat()
@@ -453,6 +493,7 @@ def train(
     train_dataset, validation_dataset, user_dataset, item_dataset = build_tf_datasets(
         train_data, validation_data, train_user_data, train_item_data, batch_size
     )
+    options = load_training_options(config_file_name)
     vocabularies = id_vocabularies(
         train_data, user_features_config, item_features_config
     )
@@ -467,6 +508,8 @@ def train(
             "item_feature_count": len(item_features_config.keys()),
             "epoch_count_per_shuffle": EPOCH_COUNT_PER_SHUFFLE,
             **{f"{name}_vocab_size": len(ids) for name, ids in vocabularies.items()},
+            # learning_rate, temperature, remove_accidental_hits (overrides the default)
+            **options,
         },
     )
 
@@ -480,6 +523,8 @@ def train(
         embedding_size=embedding_size,
         vector_tables=vector_tables,
         id_vocabularies=vocabularies,
+        temperature=options["temperature"],
+        remove_accidental_hits=options["remove_accidental_hits"],
     )
 
     logger.info("Training Model")
@@ -492,6 +537,7 @@ def train(
         training_steps=training_steps,
         validation_steps=validation_steps,
         run_id=run_id,
+        learning_rate=options["learning_rate"],
     )
 
     logger.info("Compute embeddings and save Model")

@@ -215,3 +215,38 @@ def test_items_without_vector_get_a_zero_semantic_embedding():
     assert np.all(out[1] == 0) and np.all(out[2] == 0)
     assert np.allclose(out[0].mean(), 0, atol=1e-5)
     assert np.linalg.norm(out[0]) < 2 * np.sqrt(3)  # LayerNorm scale, no blow-up
+
+
+def test_accidental_hits_and_temperature_change_the_loss(data):
+    def loss(**options):
+        tf.random.set_seed(0)
+        model = TwoTowersModel(
+            data=data,
+            user_features_config=USER_CONFIG,
+            item_features_config=ITEM_CONFIG,
+            user_columns=input_columns(USER_CONFIG),
+            item_columns=input_columns(ITEM_CONFIG),
+            embedding_size=4,
+            vector_tables={
+                "item_metadata_embedding": (
+                    np.array(["a", "b", "c"]),
+                    np.arange(18, dtype=np.float32).reshape(3, 6),
+                )
+            },
+            id_vocabularies=id_vocabularies(data, USER_CONFIG, ITEM_CONFIG),
+            **options,
+        )
+        model.set_task()
+        features = {
+            column: tf.constant(
+                data[column].to_numpy(),
+                dtype=tf.string if data[column].dtype == object else None,
+            )
+            for column in data.columns
+        }
+        return float(model.compute_loss(features, training=False))
+
+    base = loss()
+    # the batch has items a, b and c twice: their other rows are accidental hits
+    assert loss(remove_accidental_hits=True) != base
+    assert loss(temperature=0.2) != base

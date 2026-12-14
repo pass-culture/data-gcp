@@ -42,15 +42,22 @@ class TwoTowersModel(tfrs.models.Model):
         embedding_size: int,
         vector_tables: dict = None,
         id_vocabularies: dict = None,
+        temperature: float = TEMPERATURE,
+        remove_accidental_hits: bool = False,
     ):
-        """user_columns / item_columns: the data columns each tower reads (a
-        "vector_lookup" feature reads its "input" column, e.g. item_id).
-        vector_tables: for each "vector_lookup" feature, (ids, vectors) of its table
-        (see VectorLookupLayer), e.g. the item metadata embeddings by item_id.
-        id_vocabularies: {feature: ids} vocabulary of a "string" feature instead of all
-        its training values, e.g. the user and item ids of the k-core
-        (train.id_vocabularies): the other ids get the unknown-id embedding."""
+        """temperature: the in-batch softmax scores are divided by it (lower = sharper).
+                remove_accidental_hits: in the in-batch softmax, ignore the other rows of the
+                batch that have the same item as the positive: they are not negatives.
+        user_columns / item_columns: the data columns each tower reads (a
+                "vector_lookup" feature reads its "input" column, e.g. item_id).
+                vector_tables: for each "vector_lookup" feature, (ids, vectors) of its table
+                (see VectorLookupLayer), e.g. the item metadata embeddings by item_id.
+                id_vocabularies: {feature: ids} vocabulary of a "string" feature instead of all
+                its training values, e.g. the user and item ids of the k-core
+                (train.id_vocabularies): the other ids get the unknown-id embedding."""
         super().__init__()
+        self._temperature = float(temperature)
+        self._remove_accidental_hits = bool(remove_accidental_hits)
         vector_tables = vector_tables or {}
         self._user_feature_names = user_columns
         self._item_feature_names = item_columns
@@ -104,7 +111,8 @@ class TwoTowersModel(tfrs.models.Model):
                 reduction=tf.keras.losses.Reduction.SUM_OVER_BATCH_SIZE,
             ),
             metrics=self.get_metrics(item_dataset) if item_dataset else None,
-            temperature=TEMPERATURE,
+            temperature=self._temperature,
+            remove_accidental_hits=self._remove_accidental_hits,
         )
 
     def get_metrics(self, item_dataset):
@@ -176,6 +184,8 @@ class TwoTowersModel(tfrs.models.Model):
             compute_metrics=not training,
             compute_batch_metrics=not training,
             candidate_sampling_probability=candidate_sampling_probability,
+            # Item ids are only needed to remove accidental hits
+            candidate_ids=features["item_id"] if self._remove_accidental_hits else None,
         )
 
 

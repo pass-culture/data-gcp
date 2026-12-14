@@ -20,6 +20,13 @@ sources:
         pc-data-stg
       {%- endif -%}
     tables:
+      - name: adage
+      - name: adage_involved_student
+      - name: contentful_entry
+      - name: contentful_relationship
+      - name: contentful_tag
+      - name: raw_dms_jeunes
+      - name: raw_dms_pro
       - name: gsheet_backoffice_log_reference
       - name: gsheet_company_contact
       - name: gsheet_eac_webinar
@@ -41,8 +48,6 @@ sources:
       {%- else -%} passculture-data-ehp
       {%- endif -%}
     tables:
-      - name: adage
-      - name: adage_involved_student
       - name: allocine_movie
       - name: applicative_database_accessibility_provider
       - name: applicative_database_activation_code
@@ -173,9 +178,6 @@ sources:
       - name: applicative_database_venue_registration
       - name: appsflyer_cost_channel
       - name: brevo_transactional
-      - name: contentful_entry
-      - name: contentful_relationship
-      - name: contentful_tag
       - name: firebase_android_performance
       - name: firebase_events
       - name: firebase_institutional_events
@@ -202,8 +204,6 @@ sources:
       - name: qualtrics_opt_out_users
       - name: qpi_answers_historical
       - name: qpi_answers_v4
-      - name: raw_dms_jeunes
-      - name: raw_dms_pro
       - name: run_googleapis_com_stderr
       - name: sendinblue_transactional
       - name: sensitive_item_recommendation

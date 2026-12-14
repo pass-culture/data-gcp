@@ -30,20 +30,38 @@ with
                 {{ last_quarter }}, interval 2 month
             )
         group by td.territory_code, quarter_month
+    ),
+
+    quarters as (
+        select territory_code, quarter_month
+        from (select distinct territory_code from by_quarter) as territories
+        cross join
+            unnest(
+                generate_date_array(
+                    date_sub({{ last_quarter }}, interval 24 month),
+                    {{ last_quarter }},
+                    interval 3 month
+                )
+            ) as quarter_month
     )
 
 select
-    territory_code,
+    q.territory_code,
     date("{{ last_month }}") as last_month,
-    quarter_month,
-    format_date("%Y-Q%Q", quarter_month) as period,
+    q.quarter_month,
+    format_date("%Y-Q%Q", q.quarter_month) as period,
     cast(
         round(
-            safe_divide(total_deposit_amount, total_beneficiaries_with_amount)
+            safe_divide(b.total_deposit_amount, b.total_beneficiaries_with_amount)
         ) as int64
     ) as avg_deposit_amount_at_expiration,
     cast(
-        round(safe_divide(total_amount_spent, total_beneficiaries_with_amount)) as int64
+        round(
+            safe_divide(b.total_amount_spent, b.total_beneficiaries_with_amount)
+        ) as int64
     ) as avg_actual_amount_spent_at_expiration
-from by_quarter
-where total_beneficiaries_with_amount > 0
+from quarters as q
+left join
+    by_quarter as b
+    on q.territory_code = b.territory_code
+    and q.quarter_month = b.quarter_month

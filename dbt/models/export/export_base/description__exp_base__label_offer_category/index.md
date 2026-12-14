@@ -1,0 +1,1 @@
+Public French label of each offer category (offer_category_id), shared by the observatory site, data.gouv.fr and VIDOC exports. Built from the public_label key of the macro get_categories(), the single list of codes and labels.

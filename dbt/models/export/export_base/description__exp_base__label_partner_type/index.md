@@ -1,0 +1,1 @@
+Public French label of each cultural partner type (partner_type; label types tag\_\* have none), shared by the observatory site, data.gouv.fr and VIDOC exports. Built from the public_label key of the macro get_partner_types(), the single list of codes and labels.

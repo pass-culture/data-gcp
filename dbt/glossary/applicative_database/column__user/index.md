@@ -166,7 +166,7 @@
 
 **user_density_macro_level**: Two-class density of the address of this history row: 'urbain' (municipal grid levels 1 to 4) or 'rural' (5 to 7), NULL when not located. Located like user_density_label of this table (geocoded coordinates when the address matches the latest geocoded one, else postal-code centroid).
 
-**user_history_density_label**: String column. Density label of the address as entered at that point of the history. It is located from the user's geocoded coordinates when the row's address matches their latest geocoded address, otherwise from the centroid of the postal code. It often differs from user_density_label on the beneficiary tables even without a move, so do not compare the two.
+**user_history_density_label**: String column. Density label of the address as entered at that point of the history. It is located from the geocode of that version's address, the same geocoding as user_density_label on the beneficiary tables, or from the centroid of the postal code while that address is waiting to be geocoded.
 
 **info_history_rank**: Sequential rank of information changes for each user (0 = first record, 1 = second, etc.).
 
@@ -181,3 +181,17 @@
 **has_modified_city**: Boolean flag indicating if user city changed compared to previous record.
 
 **has_modified_postal_code**: Boolean flag indicating if user postal code changed compared to previous record.
+
+**user_address_month**: First day of the month the address applies to (state at the end of that month).
+
+**user_address_declared_at**: When the address that applies to this month was declared (profile completion or profile modification).
+
+**user_postal_code_department_code**: Department code derived from the declared postal code (postal_code_to_department_code macro, overseas collectivities and Corsica included).
+
+**user_full_address**: Address string sent to the geocoding job, built with the user_full_address macro from the address, postal code and city. Key of the geocode of an address version.
+
+**user_geocode_longitude**: Longitude returned by the geocoder for this address string.
+
+**user_geocode_latitude**: Latitude returned by the geocoder for this address string.
+
+**user_address_geocode_updated_at**: When the geocoding job produced this result.

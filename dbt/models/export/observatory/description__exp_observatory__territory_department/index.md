@@ -1,0 +1,1 @@
+Departments summed into each page of the observatory site: FR (every department), R (its departments; an overseas region is its own department), D (metropolitan departments) and COM (the overseas collectivities). Page names and slugs live in the export job (static/territories.json).

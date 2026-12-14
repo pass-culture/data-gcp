@@ -21,5 +21,5 @@ Rules on eligible levels, known ADAGE gaps and overseas collectivities: see [exp
 | academy_name            |           | The name of the educational academy (académie) associated with the IRIS area.                                                                |
 | department_code         |           | The official code of the department (département) containing the IRIS area.                                                                  |
 | department_name         |           | The official name of the department containing the IRIS area.                                                                                |
-| total_eligible_students |           | Total number of students eligible for EAC (Education Artistique et Culturelle) within the territory for the specified month and school year. |
-| total_engaged_students  |           | Total number of students who participated in at least one EAC activity within the territory for the specified month and school year.         |
+| total_eligible_students | INT64     | Total number of students eligible for EAC (Education Artistique et Culturelle) within the territory for the specified month and school year. |
+| total_engaged_students  | INT64     | Total number of students who participated in at least one EAC activity within the territory for the specified month and school year.         |

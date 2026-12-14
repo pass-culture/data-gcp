@@ -3012,6 +3012,12 @@ Grain, sources and rules: see [exp_vidoc\_\_institution_booking_collective_by_fo
 | total_collective_institutions            |           | Total number of distinct educational institutions that made at least one collective booking.                                                                                                                                       |
 | cumulative_total_collective_institutions |           | Number of distinct educational institutions with at least one EAC collective booking in the offer format since the start of the scholar year, up to and including the specified month (each institution counted once).             |
 
+Public French label of each collective offer format (collective_offer_format), shared by the observatory site, data.gouv.fr and VIDOC exports. Built from the public_label key of the macro get_collective_offer_formats(), the single list of codes and labels.
+
+Public French label of each offer category (offer_category_id), shared by the observatory site, data.gouv.fr and VIDOC exports. Built from the public_label key of the macro get_categories(), the single list of codes and labels.
+
+Public French label of each cultural partner type (partner_type; label types tag\_\* have none), shared by the observatory site, data.gouv.fr and VIDOC exports. Built from the public_label key of the macro get_partner_types(), the single list of codes and labels.
+
 # Table: Population of the coverage rates (export base)
 
 The `exp_base__population_coverage` table holds the monthly INSEE population estimation by department, birth month and milestone age: the denominator of the coverage rates whose numerator is [exp_base\_\_beneficiary_coverage](https://pass-culture.github.io/data-gcp/dbt/models/export/export_base/description__exp_base__population_coverage/description__exp_base__beneficiary_coverage.md).
@@ -3057,8 +3063,8 @@ Rules on eligible levels, known ADAGE gaps and overseas collectivities: see [exp
 | academy_name            |           | The name of the educational academy (académie) associated with the IRIS area.                                                                |
 | department_code         |           | The official code of the department (département) containing the IRIS area.                                                                  |
 | department_name         |           | The official name of the department containing the IRIS area.                                                                                |
-| total_eligible_students |           | Total number of students eligible for EAC (Education Artistique et Culturelle) within the territory for the specified month and school year. |
-| total_engaged_students  |           | Total number of students who participated in at least one EAC activity within the territory for the specified month and school year.         |
+| total_eligible_students | INT64     | Total number of students eligible for EAC (Education Artistique et Culturelle) within the territory for the specified month and school year. |
+| total_engaged_students  | INT64     | Total number of students who participated in at least one EAC activity within the territory for the specified month and school year.         |
 
 # Table: Address
 
@@ -3513,6 +3519,66 @@ This model exports venues removed data for ministry use. It contains only remove
 | venue_postal_code       |           | Postal code of the venue.                                                                                                                                                                                                                                                                                                                                                                                       |
 | venue_latitude          |           | Latitude coordinate of the venue.                                                                                                                                                                                                                                                                                                                                                                               |
 | venue_longitude         |           | Longitude coordinate of the venue.                                                                                                                                                                                                                                                                                                                                                                              |
+
+Block beneficiary of the observatory site files: young people credited since 2021, current beneficiaries, and the shares of current beneficiaries in a QPV or a rural municipality, at the last month. Sums of the perturbed department cells of exp_base\_\_beneficiary.
+
+Display layer of the observatory export: values as published on the site (shares from 0 to 100 rounded as on screen, amounts in whole euros, public labels). The raw values are in export_base.
+
+Breakdown of the block beneficiary_booking: used bookings of the young people living in the territory since EXPORT_START_DATE (January 2022), by offer category: the 5 first and « Autres ».
+
+Display layer of the observatory export: values as published on the site (shares from 0 to 100 rounded as on screen, amounts in whole euros, public labels). The raw values are in export_base.
+
+Series of the block beneficiary_coverage: coverage rate at 18 (series 19) and 17 (series 18) by month over the 24 months up to the last month. Beneficiaries over 12 months over the INSEE population over 12 months, on the population departments, as external_reporting\_\_coverage. Not capped.
+
+Display layer of the observatory export: values as published on the site (shares from 0 to 100 rounded as on screen, amounts in whole euros, public labels). The raw values are in export_base.
+
+Block cultural_partner_activity: active cultural partners at the last month (a bookable offer in the last 365 days) by channel, partners that ever had a bookable offer, and shares.
+
+Display layer of the observatory export: values as published on the site (shares from 0 to 100 rounded as on screen, amounts in whole euros, public labels). The raw values are in export_base.
+
+Breakdown of the block cultural_partner_activity_by_type: the 8 partner types with the most active partners at the last month, without « Autres ». Label types (tag\_\*) are left out.
+
+Display layer of the observatory export: values as published on the site (shares from 0 to 100 rounded as on screen, amounts in whole euros, public labels). The raw values are in export_base.
+
+Block cultural_partner_booking: bookings received by the venues of the page since EXPORT_START_DATE, individual (used) and collective; a total is null when one of its months is under the statistical secret of businesses.
+
+The base evaluates the secret at each territory level (a region can be secret while none of its departments is, and the reverse), so a page reads the row of its own level and never sums departments: FR the NAT row, a metropolitan region its REG row, a department or an overseas region (one department) its DEP row, COM the GROUP row.
+
+Display layer of the observatory export: values as published on the site (shares from 0 to 100 rounded as on screen, amounts in whole euros, public labels). The raw values are in export_base.
+
+Block diversity: young people whose credit expired in the 12 months up to the last month, and the share who booked in 3 categories or more.
+
+Display layer of the observatory export: values as published on the site (shares from 0 to 100 rounded as on screen, amounts in whole euros, public labels). The raw values are in export_base.
+
+Series of the block diversity_amount: average amount granted and spent by the young people whose credit expired in the quarter, over the 9 last complete quarters. Every page has the 9 quarters: a quarter without young people whose credit expired has null averages.
+
+Display layer of the observatory export: values as published on the site (shares from 0 to 100 rounded as on screen, amounts in whole euros, public labels). The raw values are in export_base.
+
+Breakdown of the block diversity_by_category: share of the young people whose credit expired in the 12 months who booked in the category; the 6 first categories, without « Autres ».
+
+Display layer of the observatory export: values as published on the site (shares from 0 to 100 rounded as on screen, amounts in whole euros, public labels). The raw values are in export_base.
+
+Block institution_activity: credited schools of the school year shown, schools that booked, collective bookings and amounts, share of the credit spent.
+
+Display layer of the observatory export: values as published on the site (shares from 0 to 100 rounded as on screen, amounts in whole euros, public labels). The raw values are in export_base.
+
+Breakdown of the block institution_booking_collective_by_domain: collective bookings of the schools in the school year shown, by domain: the 5 first and « Autres ». A booking counts in each domain of its offer: the share is over the sum of the counts.
+
+Display layer of the observatory export: values as published on the site (shares from 0 to 100 rounded as on screen, amounts in whole euros, public labels). The raw values are in export_base.
+
+Breakdown of the block institution_booking_collective_by_format: collective bookings of the schools in the school year shown, by format: the 5 first and « Autres ». A booking counts in each format of its offer: the share is over the sum of the counts.
+
+Display layer of the observatory export: values as published on the site (shares from 0 to 100 rounded as on screen, amounts in whole euros, public labels). The raw values are in export_base.
+
+Series of the block institution_activity: cumulative share of the credited schools that booked at least once since September, by month, for the school year shown (scholar_year) and the whole previous school year, which the site draws for comparison.
+
+Display layer of the observatory export: values as published on the site (shares from 0 to 100 rounded as on screen, amounts in whole euros, public labels). The raw values are in export_base.
+
+Block student_coverage: pupils who took part in a collective project in the school year shown, and their share of the eligible pupils (ADAGE). The number of eligible pupils is private: only the share leaves the table.
+
+Display layer of the observatory export: values as published on the site (shares from 0 to 100 rounded as on screen, amounts in whole euros, public labels). The raw values are in export_base.
+
+Departments summed into each page of the observatory site: FR (every department), R (its departments; an overseas region is its own department), D (metropolitan departments) and COM (the overseas collectivities). Page names and slugs live in the export job (static/territories.json).
 
 Monthly random sample of pass Culture beneficiary users exported to Qualtrics for NPS reputation indicator surveys.
 
@@ -4608,6 +4674,8 @@ A lexique details the meaning of each kpi_name here: https://docs.google.com/spr
 | offerer_name                      |           | Name of the offerer.                                                                           |
 | total_venue_booking_amount_ranked |           | The rank of the venue, ordered by total amount generated by the bookings.                      |
 
+One successful geocode per user and address string, from the geocoding job output (`raw.user_address`). It is the single geocoding table every user location reads: the current address (`int_api_gouv__user_address`) and each version of the address history (`int_history__user_beneficiary_information_history`). Every address version is queued once by `int_api_gouv__user_address_candidate_queue`, so an address change is geocoded on its own.
+
 The `int_applicative__achievement`table lists all achievements earned by users following their bookings. The achievements feature helps users try different types of cultural activities. By collecting achievements across various categories, users are motivated to explore new cultural experiences they might not have tried otherwise.
 
 ## Table description
@@ -5344,6 +5412,8 @@ This table historizes devices identified as fraudulent by the Fraud team. It is 
 
 A device flagged by the Fraud team as having been used for fraudulent activity. Each row represents a device and the date it was identified.
 
+Address of each beneficiary at the end of each month: the last address declared (profile completion or profile modification) on or before that month, from `int_history__user_beneficiary_information_history`. One row per user and month, from the month of their first declared address. The current month is rewritten on each run and past months are kept, so a rate by territory uses the address declared at its date. The department comes from the declared postal code; IRIS, EPCI, QPV and density come from the geocode of that address version, or the postal code centroid while it is not geocoded yet.
+
 The `int_instagram__publication_detail` contains detailed metrics and information about Instagram publications, including reach, engagement metrics, and campaign tagging data. Each row represents a unique Instagram post with its associated metrics and tags.
 
 Key components:
@@ -5813,6 +5883,33 @@ The `QPV` table contains data on areas defined as priority neighborhoods under F
 The `qpv_population` table contains data on priority urban districts (QPV) as defined by France's urban policy. These districts are areas identified as having socio-economic disadvantages and requiring targeted public policies. The data is sourced from [INSEE's classification](https://www.data.gouv.fr/en/datasets/quartiers-prioritaires-de-la-politique-de-la-ville-qpv/).
 
 This table provides information on QPV codes, associated municipalities, administrative divisions, and population details.
+
+COM), fro description: Description of the `int_seed__region_department` table.
+
+______________________________________________________________________
+
+French departments with their region and territory group (METRO, DROM, COM), from the seed region_department.
+
+Staging only. Copy of the raw `adage_involved_student` table where the pupils of the department rows come from INSEE instead of the ADAGE sandbox (about 12,700 eligible pupils in France, none engaged). On staging, every `source("raw", "adage_involved_student")` reads this table (see `macros/stg_synthetic_data/source.sql`).
+
+## Rule
+
+- eligible pupils (`total_involved_students`): the 11 to 17 year olds of the department, estimated as its 15-17 year olds x 7/3 (latest `population_department` snapshot); the TOTAL row is their sum;
+- engaged pupils (`involved_students`): 15 % of them in September, +5 points a month up to 65 % in July, +/- 20 % by department;
+- academy and region rows are unchanged.
+
+Staging only. Copy of the raw `applicative_database_user` table where the anonymised date of birth (2001-01-01) is replaced by a date consistent with the credits of the user. On staging, every `source("raw", "applicative_database_user")` reads this table (see `macros/stg_synthetic_data/source.sql`).
+
+## Rule
+
+Deterministic, from the credit that fixes the age the most:
+
+- GRANT_18: 18 on the day of the credit, plus 0 to 300 days;
+- GRANT_17_18: 17 or 18, half and half until August 2025 (both ages entered), then 85 % at 17;
+- GRANT_15_17: 15, plus 0 to 1,000 days;
+- GRANT_FREE: 15, plus 0 to 1,800 days.
+
+Only 80 % of the users get one, so that coverage stays near its real level; the others keep the anonymised date. Staging figures are not real figures.
 
 The `int_tiktok__publication_detail` contains detailed metrics and information about TikTok publications, including reach, engagement metrics, and campaign tagging data. Each row represents a unique TikTok post with its associated metrics and tags.
 
@@ -7958,7 +8055,7 @@ All individual users who received a grant, irrespective of their grant status, a
 
 The `mrt_global__user_beneficiary_information_history` table tracks historical changes to user beneficiary information over time.
 
-Built on `int_history__user_beneficiary_information_history`, whose geographic attributes (IRIS, EPCI, QPV, density, region) are localized from the city and postal code only, not the full geocoded address. Its density differs from the geocoded address's (`user_density_label` on the beneficiary tables) in about 20% of cases even without a move: do not treat the two as comparable. Getting « the address at date X » would require geocoding this history at the full address.
+Built on `int_history__user_beneficiary_information_history`: one row per version of the declared profile (profile completion or profile modification), missing fields carried forward from the previous version. Each version is located from the geocode of its own address (`int_api_gouv__user_address_geocode`, the same geocoding table as the current address on the beneficiary tables), or from the postal code centroid while that address is waiting to be geocoded. The address declared at a given date is the last version created on or before that date.
 
 This table captures when users modify their profile information (activity status, address, city, postal code), allowing analysis of user behavior patterns while protecting privacy by excluding PII fields.
 
@@ -7977,33 +8074,33 @@ This table excludes user_address, user_city, user_postal_code, and coordinates t
 
 ## Table description
 
-| name                             | data_type | description                                                                                                                                                                                                                                                                                                                                                              |
-| -------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| user_id                          | STRING    | Unique identifier for a user.                                                                                                                                                                                                                                                                                                                                            |
-| user_information_rank            | INT64     | Sequential rank of information changes for each user (0 = first record, 1 = second, etc.).                                                                                                                                                                                                                                                                               |
-| user_information_action_type     | STRING    | Type of action that triggered the user information record. Possible values: INFO_MODIFIED (user modified their profile), PROFILE_COMPLETION (initial profile completion during registration).                                                                                                                                                                            |
-| user_information_created_at      | TIMESTAMP | Timestamp when the user information was modified (partitioning key with daily granularity)                                                                                                                                                                                                                                                                               |
-| user_activity                    | STRING    | User's registered activity (student, apprentice, unemployed etc). Registered at first grant deposit and updated when the user applies for its GRANT_18.                                                                                                                                                                                                                  |
-| user_city                        | STRING    | Name of the city associated with the user's registered address, at the arrondissement level for Paris, Lyon and Marseille (e.g. `Paris 1er Arrondissement`).                                                                                                                                                                                                             |
-| user_postal_code                 | STRING    | Postal code of the user's registered address.                                                                                                                                                                                                                                                                                                                            |
-| user_previous_activity           | STRING    | User's activity status before the current change.                                                                                                                                                                                                                                                                                                                        |
-| user_previous_city               | STRING    | User's city before the current change.                                                                                                                                                                                                                                                                                                                                   |
-| user_previous_postal_code        | STRING    | User's postal code before the current change.                                                                                                                                                                                                                                                                                                                            |
-| user_age_at_information_creation | INT64     | User's age in years at the time the information record was created.                                                                                                                                                                                                                                                                                                      |
-| user_has_confirmed_information   | BOOL      | Boolean flag indicating if the user confirmed their existing information (all fields remained the same compared to previous record).                                                                                                                                                                                                                                     |
-| user_has_modified_information    | BOOL      | Boolean flag indicating if the user modified any of their information (at least one field changed compared to previous record).                                                                                                                                                                                                                                          |
-| user_has_modified_activity       | BOOL      | Boolean flag indicating if user_activity changed compared to previous record.                                                                                                                                                                                                                                                                                            |
-| user_has_modified_address        | BOOL      | Boolean flag indicating if user address changed compared to previous record (normalized comparison).                                                                                                                                                                                                                                                                     |
-| user_has_modified_city           | BOOL      | Boolean flag indicating if user city changed compared to previous record.                                                                                                                                                                                                                                                                                                |
-| user_has_modified_postal_code    | BOOL      | Boolean flag indicating if user postal code changed compared to previous record.                                                                                                                                                                                                                                                                                         |
-| user_epci_code                   | STRING    | Code of the EPCI (Etablissement Public de Cooperation Intercommunale) where the user is located.                                                                                                                                                                                                                                                                         |
-| user_iris_internal_id            | STRING    | Internal IRIS identifier associated with the user's registered address. IRIS (Ilots Regroupés pour l'Information Statistique) are small, standardized geographic units used for detailed statistical analysis in France.                                                                                                                                                 |
-| user_region_name                 | STRING    | Region name of the user's registered address.                                                                                                                                                                                                                                                                                                                            |
-| user_department_name             | STRING    | Department name associated with the user's registered address.                                                                                                                                                                                                                                                                                                           |
-| user_density_label               | STRING    | String column. Density label of the address as entered at that point of the history. It is located from the user's geocoded coordinates when the row's address matches their latest geocoded address, otherwise from the centroid of the postal code. It often differs from user_density_label on the beneficiary tables even without a move, so do not compare the two. |
-| user_density_macro_level         | STRING    | Two-class density of the address of this history row: 'urbain' (municipal grid levels 1 to 4) or 'rural' (5 to 7), NULL when not located. Located like user_density_label of this table (geocoded coordinates when the address matches the latest geocoded one, else postal-code centroid).                                                                              |
-| user_qpv_code                    | STRING    | Code of the QPV (Quartier Prioritaire de la Ville) containing the location of this history row, null otherwise. Located from the postal-code centroid unless the row's address matches the latest geocoded address, so it is not the QPV of the user's current address.                                                                                                  |
-| user_qpv_name                    | STRING    | Name of the QPV (Quartier Prioritaire de la Ville) containing the location of this history row, null otherwise. Located from the postal-code centroid unless the row's address matches the latest geocoded address, so it is not the QPV of the user's current address.                                                                                                  |
+| name                             | data_type | description                                                                                                                                                                                                                                                                                              |
+| -------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| user_id                          | STRING    | Unique identifier for a user.                                                                                                                                                                                                                                                                            |
+| user_information_rank            | INT64     | Sequential rank of information changes for each user (0 = first record, 1 = second, etc.).                                                                                                                                                                                                               |
+| user_information_action_type     | STRING    | Type of action that triggered the user information record. Possible values: INFO_MODIFIED (user modified their profile), PROFILE_COMPLETION (initial profile completion during registration).                                                                                                            |
+| user_information_created_at      | DATETIME  | Timestamp when the user information was modified (partitioning key with daily granularity)                                                                                                                                                                                                               |
+| user_activity                    | STRING    | User's registered activity (student, apprentice, unemployed etc). Registered at first grant deposit and updated when the user applies for its GRANT_18.                                                                                                                                                  |
+| user_city                        | STRING    | Name of the city associated with the user's registered address, at the arrondissement level for Paris, Lyon and Marseille (e.g. `Paris 1er Arrondissement`).                                                                                                                                             |
+| user_postal_code                 | STRING    | Postal code of the user's registered address.                                                                                                                                                                                                                                                            |
+| user_previous_activity           | STRING    | User's activity status before the current change.                                                                                                                                                                                                                                                        |
+| user_previous_city               | STRING    | User's city before the current change.                                                                                                                                                                                                                                                                   |
+| user_previous_postal_code        | STRING    | User's postal code before the current change.                                                                                                                                                                                                                                                            |
+| user_age_at_information_creation | INT64     | User's age in years at the time the information record was created.                                                                                                                                                                                                                                      |
+| user_has_confirmed_information   | BOOL      | Boolean flag indicating if the user confirmed their existing information (all fields remained the same compared to previous record).                                                                                                                                                                     |
+| user_has_modified_information    | BOOL      | Boolean flag indicating if the user modified any of their information (at least one field changed compared to previous record).                                                                                                                                                                          |
+| user_has_modified_activity       | BOOL      | Boolean flag indicating if user_activity changed compared to previous record.                                                                                                                                                                                                                            |
+| user_has_modified_address        | BOOL      | Boolean flag indicating if user address changed compared to previous record (normalized comparison).                                                                                                                                                                                                     |
+| user_has_modified_city           | BOOL      | Boolean flag indicating if user city changed compared to previous record.                                                                                                                                                                                                                                |
+| user_has_modified_postal_code    | BOOL      | Boolean flag indicating if user postal code changed compared to previous record.                                                                                                                                                                                                                         |
+| user_epci_code                   | STRING    | Code of the EPCI (Etablissement Public de Cooperation Intercommunale) where the user is located.                                                                                                                                                                                                         |
+| user_iris_internal_id            | STRING    | Internal IRIS identifier associated with the user's registered address. IRIS (Ilots Regroupés pour l'Information Statistique) are small, standardized geographic units used for detailed statistical analysis in France.                                                                                 |
+| user_region_name                 | STRING    | Region name of the user's registered address.                                                                                                                                                                                                                                                            |
+| user_department_name             | STRING    | Department name associated with the user's registered address.                                                                                                                                                                                                                                           |
+| user_density_label               | STRING    | String column. Density label of the address as entered at that point of the history. It is located from the geocode of that version's address, the same geocoding as user_density_label on the beneficiary tables, or from the centroid of the postal code while that address is waiting to be geocoded. |
+| user_density_macro_level         | STRING    | Two-class density of the address of this history row: 'urbain' (municipal grid levels 1 to 4) or 'rural' (5 to 7), NULL when not located. Located like user_density_label of this table (geocoded coordinates when the address matches the latest geocoded one, else postal-code centroid).              |
+| user_qpv_code                    | STRING    | Code of the QPV (Quartier Prioritaire de la Ville) containing the location of this history row, null otherwise. Located from the postal-code centroid unless the row's address matches the latest geocoded address, so it is not the QPV of the user's current address.                                  |
+| user_qpv_name                    | STRING    | Name of the QPV (Quartier Prioritaire de la Ville) containing the location of this history row, null otherwise. Located from the postal-code centroid unless the row's address matches the latest geocoded address, so it is not the QPV of the user's current address.                                  |
 
 # Table: Global Offerer
 
@@ -10912,7 +11009,7 @@ Boolean field that indicates whether a reservation in this category will impact 
 
 **user_density_macro_level**: Two-class density of the address of this history row: 'urbain' (municipal grid levels 1 to 4) or 'rural' (5 to 7), NULL when not located. Located like user_density_label of this table (geocoded coordinates when the address matches the latest geocoded one, else postal-code centroid).
 
-**user_history_density_label**: String column. Density label of the address as entered at that point of the history. It is located from the user's geocoded coordinates when the row's address matches their latest geocoded address, otherwise from the centroid of the postal code. It often differs from user_density_label on the beneficiary tables even without a move, so do not compare the two.
+**user_history_density_label**: String column. Density label of the address as entered at that point of the history. It is located from the geocode of that version's address, the same geocoding as user_density_label on the beneficiary tables, or from the centroid of the postal code while that address is waiting to be geocoded.
 
 **info_history_rank**: Sequential rank of information changes for each user (0 = first record, 1 = second, etc.).
 
@@ -10927,6 +11024,20 @@ Boolean field that indicates whether a reservation in this category will impact 
 **has_modified_city**: Boolean flag indicating if user city changed compared to previous record.
 
 **has_modified_postal_code**: Boolean flag indicating if user postal code changed compared to previous record.
+
+**user_address_month**: First day of the month the address applies to (state at the end of that month).
+
+**user_address_declared_at**: When the address that applies to this month was declared (profile completion or profile modification).
+
+**user_postal_code_department_code**: Department code derived from the declared postal code (postal_code_to_department_code macro, overseas collectivities and Corsica included).
+
+**user_full_address**: Address string sent to the geocoding job, built with the user_full_address macro from the address, postal code and city. Key of the geocode of an address version.
+
+**user_geocode_longitude**: Longitude returned by the geocoder for this address string.
+
+**user_geocode_latitude**: Latitude returned by the geocoder for this address string.
+
+**user_address_geocode_updated_at**: When the geocoding job produced this result.
 
 **user_affiliation_rank**: This column assigns a ranking to each user based on the order of their account creation date within each offerer's group. If user_affiliation_rank equals 1, it means this user was the first registered user for a said offerer.
 
@@ -11341,6 +11452,14 @@ Work in progress
 **household_type**: Household type label.
 
 **household_size**: Number of people living in the household.
+
+# Public labels of internal codes
+
+**export_base\_\_offer_category_label**: Public French label of the offer category, e.g. « Livre, lecture » for LIVRE.
+
+**export_base\_\_partner_type_label**: Public French label of the cultural partner type, e.g. « Librairie » for librairies.
+
+**export_base\_\_collective_offer_format_label**: Public French label of the collective offer format, e.g. « Visite guidée » for VISITE_GUIDEE.
 
 **pricing_id**: Unique identifier for a pricing (valorisation).
 
@@ -12389,6 +12508,78 @@ The rank of a booking entity for a user, determined by the order of booking crea
 **wikidata_image_license**: License of the image from Wikidata.
 
 **wikidata_image_license_url**: URL of the image license from Wikidata.
+
+# Observatory site exports: dimensions
+
+Page, period, series and breakdown keys, and secret flags, of the exp_observatory\_\_\* tables.
+
+**observatory\_\_territory_code**: Page code of the observatory site: FR, R84 (region), R01 (overseas region), D69 (department), COM.
+
+**observatory\_\_last_month**: Last month of the export (export_last_month): the semester cut-off, 2026-12 in January.
+
+**observatory\_\_scholar_year**: School year shown (export_scholar_year): the school year of the last month, running or not (2026-2027 for 2026-11).
+
+**observatory\_\_scholar_year_last_month**: Last month of the school year read.
+
+**observatory\_\_snapshot_month**: Month of the ADAGE snapshot read.
+
+**observatory\_\_quarter_month**: First month of the quarter of expiration.
+
+**observatory\_\_period**: Quarter, YYYY-Qn (2026-Q4).
+
+**observatory\_\_age_label**: Age shown on the site: milestone_age - 1 (« 17 ans » for 18, « 18 ans » for 19).
+
+**observatory\_\_engaged_share_scholar_year**: School year of the point: the year shown (export_scholar_year) or the previous one.
+
+**observatory\_\_item_rank**: Rank of the row in the page, 1 = largest; « Autres » comes last.
+
+**observatory\_\_item_code**: Internal code of the row, stable from one file to the next; autres for « Autres ».
+
+**observatory\_\_item_label**: Public label of the row (exp_base\_\_label\_\* tables), the code when it has none.
+
+**observatory\_\_grouped_labels**: Labels grouped in « Autres »; empty on the other rows.
+
+**observatory\_\_is_individual_secret**: True when the individual totals are secret (null).
+
+**observatory\_\_is_collective_secret**: True when the collective totals are secret (null).
+
+# Observatory site exports: metrics
+
+Aggregated values of the exp_observatory\_\_\* tables, as published on the site: shares from 0 to 100 rounded as on screen, amounts in whole euros.
+
+**observatory\_\_avg_actual_amount_spent_at_expiration**: Average amount spent, in euros (série « Dépensé »).
+
+**observatory\_\_avg_deposit_amount_at_expiration**: Average amount granted over the whole pass Culture life, in euros (série « Octroyé »).
+
+**observatory\_\_coverage_rate**: Coverage rate in %, one decimal; can exceed 100 in a department.
+
+**observatory\_\_item_share**: Share of the row in the page, in % (integer, one decimal for formats).
+
+**observatory\_\_item_value**: Count of the row.
+
+**observatory\_\_share_3plus_category_booked_beneficiaries**: Share who booked in 3 categories or more, in % (integer).
+
+**observatory\_\_share_active_partners_collective**: total_active_partners_collective over total_active_partners_global, in % (integer).
+
+**observatory\_\_share_active_partners_collective_only**: total_active_partners_collective_only over total_active_partners_global, in % (integer).
+
+**observatory\_\_share_active_partners_dual_part**: total_active_partners_dual_part over total_active_partners_global, in % (integer).
+
+**observatory\_\_share_active_partners_individual_only**: total_active_partners_individual_only over total_active_partners_global, in % (integer).
+
+**observatory\_\_share_deposit_spent**: Credit spent over credit granted, in % (integer).
+
+**observatory\_\_share_engaged_institutions**: Credited schools that booked over credited schools, in %.
+
+**observatory\_\_share_engaged_students**: Over eligible pupils, in % (integer).
+
+**observatory\_\_share_in_qpv**: Current beneficiaries living in a QPV over current beneficiaries, in % (integer).
+
+**observatory\_\_share_rural**: Current beneficiaries living in a rural municipality (INSEE density grid) over current beneficiaries, in % (integer).
+
+**observatory\_\_total_bookings**: Used individual bookings received by the venues since EXPORT_START_DATE (January 2022); null when under the statistical secret.
+
+**observatory\_\_total_collective_bookings**: Confirmed collective bookings over the period of the block (school year, or since EXPORT_START_DATE for venues); null when under the statistical secret.
 
 Note
 

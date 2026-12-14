@@ -1,5 +1,6 @@
 from collections import OrderedDict
 
+import numpy as np
 import pandas as pd
 import tensorflow as tf
 import tensorflow_recommenders as tfrs
@@ -10,9 +11,24 @@ from two_towers_model.utils.layers import (
     PretainedEmbeddingLayer,
     StringEmbeddingLayer,
     TextEmbeddingLayer,
+    VectorLookupLayer,
 )
 
 TEMPERATURE = 0.05
+
+
+def block_input_columns(features_config: dict) -> dict:
+    """Data column read by each block: its own name, or the "input" column of a
+    "vector_lookup" block (e.g. item_id).
+
+    >>> block_input_columns({"item_id": {"type": "string"},
+    ...     "item_vector": {"type": "vector_lookup", "input": "item_id"}})
+    {'item_id': 'item_id', 'item_vector': 'item_id'}
+    """
+    return {
+        name: layer.get("input", name) if layer["type"] == "vector_lookup" else name
+        for name, layer in features_config.items()
+    }
 
 
 class TwoTowersModel(tfrs.models.Model):
@@ -24,8 +40,18 @@ class TwoTowersModel(tfrs.models.Model):
         user_columns: list,
         item_columns: list,
         embedding_size: int,
+        vector_tables: dict = None,
+        id_vocabularies: dict = None,
     ):
+        """user_columns / item_columns: the data columns each tower reads (a
+        "vector_lookup" feature reads its "input" column, e.g. item_id).
+        vector_tables: for each "vector_lookup" feature, (ids, vectors) of its table
+        (see VectorLookupLayer), e.g. the item metadata embeddings by item_id.
+        id_vocabularies: {feature: ids} vocabulary of a "string" feature instead of all
+        its training values, e.g. the user and item ids of the k-core
+        (train.id_vocabularies): the other ids get the unknown-id embedding."""
         super().__init__()
+        vector_tables = vector_tables or {}
         self._user_feature_names = user_columns
         self._item_feature_names = item_columns
         self._item_idx = self._item_feature_names.index("item_id")
@@ -38,10 +64,15 @@ class TwoTowersModel(tfrs.models.Model):
                 name: self.load_embedding_layer(
                     layer_type=layer["type"],
                     embedding_size=layer["embedding_size"],
+                    id_dropout=layer.get("id_dropout", 0.0),
+                    vector_table=vector_tables.get(name),
+                    input_dim=layer.get("input_dim", 128),
                 )
                 for name, layer in user_features_config.items()
             },
             embedding_size=embedding_size,
+            input_columns=block_input_columns(user_features_config),
+            vocabularies=id_vocabularies,
         )
 
         self.item_model = SingleTowerModel(
@@ -55,10 +86,15 @@ class TwoTowersModel(tfrs.models.Model):
                     .tolist()
                     if layer["type"] == "pretrained"
                     else None,
+                    id_dropout=layer.get("id_dropout", 0.0),
+                    vector_table=vector_tables.get(name),
+                    input_dim=layer.get("input_dim", 128),
                 )
                 for name, layer in item_features_config.items()
             },
             embedding_size=embedding_size,
+            input_columns=block_input_columns(item_features_config),
+            vocabularies=id_vocabularies,
         )
 
     def set_task(self, item_dataset=None):
@@ -88,9 +124,31 @@ class TwoTowersModel(tfrs.models.Model):
         layer_type: str,
         embedding_size: int,
         embedding_initialisation_weights: pd.DataFrame = None,
+        id_dropout: float = 0.0,
+        vector_table: tuple = None,
+        input_dim: int = 128,
     ):
+        """id_dropout: share of the ids of a "string" feature sent to the unknown index
+        during training (IdDropout), e.g. for user_id and item_id.
+        vector_table / input_dim: (ids, vectors) and kept dimensions of a
+        "vector_lookup" feature (VectorLookupLayer)."""
+        if layer_type == "vector_lookup":
+            if vector_table is None:
+                raise ValueError(
+                    "A vector_lookup feature needs its table: pass vector_tables "
+                    "(train.py --item-vector-table-name)"
+                )
+            ids, vectors = vector_table
+            return VectorLookupLayer(
+                embedding_size=embedding_size,
+                ids=ids,
+                vectors=vectors,
+                input_dim=input_dim,
+            )
         embedding_layers = {
-            "string": StringEmbeddingLayer(embedding_size=embedding_size),
+            "string": StringEmbeddingLayer(
+                embedding_size=embedding_size, id_dropout=id_dropout
+            ),
             "int": NumericalFeatureProcessor(output_size=embedding_size),
             "text": TextEmbeddingLayer(embedding_size=embedding_size),
             "pretrained": PretainedEmbeddingLayer(
@@ -127,16 +185,26 @@ class SingleTowerModel(tf.keras.models.Model):
         data: pd.DataFrame,
         input_embedding_layers: dict,
         embedding_size: int,
+        input_columns: dict = None,
+        vocabularies: dict = None,
     ):
+        """input_columns: data column read by each block (default: its name).
+        vocabularies: {block: ids} vocabulary of a block instead of its training values."""
         super().__init__()
 
         self.data = data
+        self._input_columns = dict(input_columns or {})
+        vocabularies = vocabularies or {}
         self.input_embedding_layers = input_embedding_layers
 
         self._embedding_layers = {}
         for layer_name, layer_class in self.input_embedding_layers.items():
             if isinstance(layer_class, NumericalFeatureProcessor):
                 training_data = self.data[layer_name]
+            elif isinstance(layer_class, VectorLookupLayer):
+                training_data = None  # the vectors come with their own table
+            elif layer_name in vocabularies:
+                training_data = np.asarray(vocabularies[layer_name])
             else:
                 training_data = self.data[layer_name].unique()
             self._embedding_layers[layer_name] = layer_class.build_sequential_layer(
@@ -153,7 +221,10 @@ class SingleTowerModel(tf.keras.models.Model):
 
         feature_embeddings = []
         for feature_name, embedding_layer in self._embedding_layers.items():
-            processed = embedding_layer(features[feature_name])
+            processed = embedding_layer(
+                features[self._input_columns.get(feature_name, feature_name)],
+                training=training,
+            )
             logger.debug(f"Processed {feature_name} embedding shape: {processed.shape}")
             feature_embeddings.append(processed)
 

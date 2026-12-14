@@ -1,0 +1,123 @@
+import os
+
+################################  To use Keras 2 instead of 3  ################################
+# See [TensorFlow + Keras 2 backwards compatibility section](https://keras.io/getting_started/)
+os.environ["TF_USE_LEGACY_KERAS"] = "1"
+###############################################################################################
+
+import numpy as np
+import pandas as pd
+import pytest
+import tensorflow as tf
+
+from two_towers_model.models.two_towers_model import TwoTowersModel
+from two_towers_model.train import id_vocabularies, input_columns
+from two_towers_model.utils.layers import IdDropout
+
+USER_CONFIG = {
+    "user_id": {
+        "type": "string",
+        "embedding_size": 4,
+        "min_core": 2,
+        "id_dropout": 0.2,
+    },
+    "booking_cnt": {"type": "int", "embedding_size": 1},
+}
+ITEM_CONFIG = {
+    "item_id": {
+        "type": "string",
+        "embedding_size": 4,
+        "min_core": 2,
+        "id_dropout": 0.2,
+    },
+    "item_metadata_embedding": {
+        "type": "vector_lookup",
+        "input": "item_id",
+        "embedding_size": 3,
+        "input_dim": 4,
+    },
+}
+
+
+@pytest.fixture
+def data():
+    # u1, u2 x a, b form the 2-core; u3 and c are outside it
+    return pd.DataFrame(
+        {
+            "user_id": ["u1", "u1", "u2", "u2", "u3", "u1"],
+            "booking_cnt": [1, 1, 3, 3, 0, 1],
+            "item_id": ["a", "b", "a", "b", "c", "c"],
+            "candidate_sampling_probability": np.full(6, 0.2, dtype=np.float32),
+        }
+    )
+
+
+@pytest.fixture
+def model(data):
+    vectors = np.arange(3 * 6, dtype=np.float32).reshape(3, 6)
+    model = TwoTowersModel(
+        data=data,
+        user_features_config=USER_CONFIG,
+        item_features_config=ITEM_CONFIG,
+        user_columns=input_columns(USER_CONFIG),
+        item_columns=input_columns(ITEM_CONFIG),
+        embedding_size=4,
+        vector_tables={"item_metadata_embedding": (np.array(["a", "b", "c"]), vectors)},
+        id_vocabularies=id_vocabularies(data, USER_CONFIG, ITEM_CONFIG),
+    )
+    model.set_task()
+    return model
+
+
+def test_id_dropout_only_in_training():
+    ids = tf.constant(np.arange(1, 10_001, dtype=np.int64))
+    layer = IdDropout(0.3)
+    assert np.array_equal(layer(ids, training=False).numpy(), ids.numpy())
+    dropped = (layer(ids, training=True).numpy() == 0).mean()
+    assert 0.25 < dropped < 0.35
+
+
+def test_id_dropout_rejects_rate_one():
+    with pytest.raises(ValueError):
+        IdDropout(1.0)
+
+
+def test_ids_outside_the_k_core_map_to_unknown(model):
+    user_lookup = model.user_model._embedding_layers["user_id"].layers[0]
+    item_lookup = model.item_model._embedding_layers["item_id"].layers[0]
+    assert user_lookup(tf.constant(["u3"])).numpy().tolist() == [0]
+    assert item_lookup(tf.constant(["c"])).numpy().tolist() == [0]
+    assert 0 not in user_lookup(tf.constant(["u1", "u2"])).numpy()
+    assert sorted(item_lookup.get_vocabulary()[1:]) == ["a", "b"]
+
+
+def test_vector_lookup_keeps_every_item_and_is_frozen(model):
+    block = model.item_model._embedding_layers["item_metadata_embedding"]
+    # the semantic table is not gated: item c (outside the k-core) has its vector
+    assert block.layers[0](tf.constant(["c"])).numpy().tolist() == [3]
+    embedding = block.layers[1]
+    assert not embedding.trainable
+    assert embedding.get_weights()[0].shape == (4, 4)
+    assert np.all(embedding.get_weights()[0][0] == 0)
+    out = block(tf.constant(["a", "c"])).numpy()
+    assert out.shape == (2, 3)  # LayerNorm output: mean 0 per row
+    assert np.allclose(out.mean(axis=1), 0, atol=1e-5)
+
+
+def test_model_trains_one_step(model, data):
+    features = {
+        column: tf.constant(
+            data[column].to_numpy(),
+            dtype=tf.string if data[column].dtype == object else None,
+        )
+        for column in data.columns
+    }
+    optimizer = tf.keras.optimizers.Adam(0.1)
+    frozen = model.item_model._embedding_layers["item_metadata_embedding"].layers[1]
+    before = frozen.get_weights()[0].copy()
+    with tf.GradientTape() as tape:
+        loss = model.compute_loss(features, training=True)
+    gradients = tape.gradient(loss, model.trainable_variables)
+    optimizer.apply_gradients(zip(gradients, model.trainable_variables))
+    assert np.isfinite(loss.numpy())
+    assert np.array_equal(frozen.get_weights()[0], before)

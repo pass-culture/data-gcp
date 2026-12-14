@@ -1,9 +1,11 @@
+import re
 from datetime import datetime, timedelta
 
 from airflow import DAG
+from airflow.exceptions import AirflowFailException
 from airflow.models import Param
 from airflow.operators.empty import EmptyOperator
-from airflow.operators.python import BranchPythonOperator
+from airflow.operators.python import BranchPythonOperator, PythonOperator
 from airflow.providers.google.cloud.operators.bigquery import (
     BigQueryInsertJobOperator,
 )
@@ -19,6 +21,7 @@ from common.config import (
     DAG_FOLDER,
     DAG_TAGS,
     ENV_SHORT_NAME,
+    GCE_BASE_PREFIX,
     GCE_ZONES,
     GCP_PROJECT_ID,
     INSTANCES_TYPES,
@@ -70,6 +73,10 @@ gce_params = {
         "prod": "n1-highmem-32",
     },
 }
+# VM of the scheduled run
+DEFAULT_INSTANCE_NAME = (
+    gce_params["instance_name"] + "-" + train_params["config_file_name"]
+)
 
 default_args = {
     "start_date": datetime(2022, 11, 30),
@@ -77,6 +84,79 @@ default_args = {
     "retries": 0,
     "retry_delay": timedelta(minutes=2),
 }
+
+
+def run_isolation_problems(params: dict, env: str) -> list[str]:
+    """Why a prod run of a branch other than production would write where the
+    production runs do: the MLflow experiment read by the retrieval API build and the
+    endpoint monitoring, the embedding tables uploaded to BigQuery, or the VM of the
+    scheduled run. Empty when the run is isolated, or not a prod experiment.
+
+    Inputs are only read, and the temporary tables (BigQuery tmp dataset, GCS
+    STORAGE_PATH) are already named after the run's timestamp.
+    """
+    if env != "prod" or params["branch"] == "production":
+        return []
+    problems = []
+    if params["experiment_name"] == train_params["experiment_name"]:
+        problems.append(
+            f"experiment_name is the production experiment "
+            f"{train_params['experiment_name']}: use another one"
+        )
+    if params["upload_embeddings"]:
+        problems.append("upload_embeddings must be false")
+    if params["instance_name"] == DEFAULT_INSTANCE_NAME:
+        problems.append(
+            f"instance_name is the scheduled run's VM {DEFAULT_INSTANCE_NAME}: "
+            "use another one"
+        )
+    return problems
+
+
+# GCE instance names: 1 to 63 characters, lowercase letters, digits and dashes,
+# starting with a letter and not ending with a dash
+GCE_INSTANCE_NAME_MAX_LENGTH = 63
+GCE_INSTANCE_NAME_RE = re.compile(r"[a-z]([-a-z0-9]*[a-z0-9])?")
+
+
+def instance_name_problems(instance_name: str, prefix: str = GCE_BASE_PREFIX) -> list:
+    """Why the VM name the GCE operators build, "<prefix>-<instance_name>", would be
+    rejected by GCE. Empty when valid.
+
+    >>> instance_name_problems("two-towers-kcore", prefix="airflow-prod")
+    []
+    >>> instance_name_problems("Two_Towers", prefix="airflow-prod")
+    ['VM name airflow-prod-Two_Towers: only lowercase letters, digits and dashes, starting with a letter and not ending with a dash']
+    >>> instance_name_problems("x" * 60, prefix="airflow-prod")[0][-48:]
+    'is 73 characters long, GCE allows 63: shorten it'
+    """
+    name = f"{prefix}-{instance_name}"
+    problems = []
+    if len(name) > GCE_INSTANCE_NAME_MAX_LENGTH:
+        problems.append(
+            f"VM name {name} (instance_name prefixed by {prefix}-) is {len(name)} "
+            f"characters long, GCE allows {GCE_INSTANCE_NAME_MAX_LENGTH}: shorten it"
+        )
+    if not GCE_INSTANCE_NAME_RE.fullmatch(name):
+        problems.append(
+            f"VM name {name}: only lowercase letters, digits and dashes, starting "
+            "with a letter and not ending with a dash"
+        )
+    return problems
+
+
+def check_run_params(**kwargs):
+    """Fails the run before anything is written or started: invalid VM name (any
+    run), or prod run of another branch than production that is not isolated."""
+    params = kwargs["params"]
+    problems = instance_name_problems(params["instance_name"]) + (
+        run_isolation_problems(params, ENV_SHORT_NAME)
+    )
+    if problems:
+        raise AirflowFailException(
+            f"Invalid run parameters (branch {params['branch']}): "
+            + "; ".join(problems)
+        )
 
 
 def should_upload_embeddings(**kwargs):
@@ -136,9 +216,7 @@ with (
             ),
             "gpu_count": Param(default=1, enum=INSTANCES_TYPES["gpu"]["count"]),
             "instance_name": Param(
-                default=gce_params["instance_name"]
-                + "-"
-                + train_params["config_file_name"],
+                default=DEFAULT_INSTANCE_NAME,
                 type="string",
             ),
             "gce_zone": Param(default="europe-west1-b", enum=GCE_ZONES),
@@ -194,6 +272,15 @@ with (
 ):
     start = EmptyOperator(task_id="start", dag=dag)
 
+    # Fails before anything is written or started: invalid VM name, or prod run of
+    # another branch than production using the production experiment, embedding
+    # tables or VM
+    check_params = PythonOperator(
+        task_id="check_run_params",
+        python_callable=check_run_params,
+        dag=dag,
+    )
+
     gce_instance_start = StartGCEOperator(
         task_id="gce_start_task",
         preemptible=False,
@@ -248,6 +335,27 @@ with (
 
         split_tasks["training"] >> split_tasks["validation"] >> split_tasks["test"]
 
+        # Item metadata vectors of the vector_lookup feature, one row per item
+        split_tasks["item_vectors"] = BigQueryInsertJobOperator(
+            project_id=GCP_PROJECT_ID,
+            task_id="create_item_vectors_table",
+            configuration={
+                "query": {
+                    "query": (
+                        IMPORT_TRAINING_SQL_PATH / "recommendation_item_vectors.sql"
+                    ).as_posix(),
+                    "useLegacySql": False,
+                    "destinationTable": {
+                        "projectId": GCP_PROJECT_ID,
+                        "datasetId": BIGQUERY_TMP_DATASET,
+                        "tableId": f"{DATE}_recommendation_item_vectors",
+                    },
+                    "writeDisposition": "WRITE_TRUNCATE",
+                }
+            },
+            dag=dag,
+        )
+
     with TaskGroup(group_id="import_tables_to_bucket") as import_tables:
         import_tasks = {}
         for split in ["training", "validation", "test"]:
@@ -268,6 +376,24 @@ with (
                 },
                 dag=dag,
             )
+
+        import_tasks["item_vectors"] = BigQueryInsertJobOperator(
+            project_id=GCP_PROJECT_ID,
+            task_id="store_item_vectors",
+            configuration={
+                "extract": {
+                    "sourceTable": {
+                        "projectId": GCP_PROJECT_ID,
+                        "datasetId": BIGQUERY_TMP_DATASET,
+                        "tableId": f"{DATE}_recommendation_item_vectors",
+                    },
+                    "compression": None,
+                    "destinationUris": f"{dag_config['STORAGE_PATH']}/item_vectors/data-*.parquet",
+                    "destinationFormat": "PARQUET",
+                }
+            },
+            dag=dag,
+        )
 
         import_tasks["booking"] = BigQueryInsertJobOperator(
             project_id=GCP_PROJECT_ID,
@@ -318,7 +444,8 @@ with (
         "--batch-size {{ params.batch_size }} "
         "--embedding-size {{ params.embedding_size }} "
         "--seed {{ ds_nodash }} "
-        "--run-name {{ params.run_name }}",
+        "--run-name {{ params.run_name }} "
+        "--item-vector-table-name item_vectors",
         dag=dag,
         deferrable=True,
     )
@@ -374,6 +501,7 @@ with (
 
     (
         start
+        >> check_params
         >> gce_instance_start
         >> fetch_install_code
         >> preprocess_data
@@ -384,4 +512,4 @@ with (
         >> gce_instance_stop
         >> send_slack_notif_success
     )
-    (start >> split_train_val_test >> import_tables >> preprocess_data)
+    (check_params >> split_train_val_test >> import_tables >> preprocess_data)

@@ -26,6 +26,7 @@ from two_towers_model.utils.baseline_prediction import (
     generate_random_baseline,
     generate_svd_baseline,
 )
+from two_towers_model.utils.k_core import core_bucket, core_numbers, distinct_pairs
 
 
 def load_data_for_evaluation(
@@ -267,6 +268,69 @@ def compute_metrics(
     return metrics
 
 
+def core_buckets(
+    train_data: pd.DataFrame, test_data: pd.DataFrame
+) -> Tuple[pd.Series, pd.Series]:
+    """Core-number bucket (core_1, core_2_4, ..., unseen) of each test user and item,
+    from the k-core decomposition of the training clicks (utils/k_core.py)."""
+    user_core, item_core = core_numbers(distinct_pairs(train_data))
+    test_users = pd.unique(test_data["user_id"])
+    test_items = pd.unique(test_data["item_id"])
+    return (
+        core_bucket(user_core.reindex(test_users)),
+        core_bucket(item_core.reindex(test_items)),
+    )
+
+
+def compute_core_bucket_recalls(
+    test_data: pd.DataFrame,
+    df_predictions: pd.DataFrame,
+    user_buckets: pd.Series,
+    item_buckets: pd.Series,
+    k: int,
+    prefix: Optional[str] = "",
+) -> Dict[str, float]:
+    """Recall@k by core-number bucket:
+    - {prefix}core_recall_at_{k}_user_{bucket}: users of the bucket only;
+    - {prefix}core_recall_at_{k}_item_{bucket}: test items of the bucket only (share of the
+      bucket's relevant items found in the top-k), all users.
+
+    >>> test = pd.DataFrame({"user_id": ["u1", "u1", "u2"], "item_id": ["a", "b", "a"]})
+    >>> predictions = pd.DataFrame({"user_id": ["u1", "u2"], "item_id": ["a", "c"],
+    ...     "score": [1.0, 1.0]})
+    >>> users = pd.Series({"u1": "core_1", "u2": "core_5_9"})
+    >>> items = pd.Series({"a": "core_5_9", "b": "unseen"})
+    >>> metrics = compute_core_bucket_recalls(test, predictions, users, items, k=1)
+    >>> {name: round(value, 2) for name, value in sorted(metrics.items())}
+    {'core_recall_at_1_item_core_5_9': 0.5, 'core_recall_at_1_item_unseen': 0.0, 'core_recall_at_1_user_core_1': 0.5, 'core_recall_at_1_user_core_5_9': 0.0}
+    """
+    metrics = {}
+    for side, column, buckets in (
+        ("user", "user_id", user_buckets),
+        ("item", "item_id", item_buckets),
+    ):
+        test_bucket = test_data[column].map(buckets)
+        for bucket in sorted(test_bucket.dropna().unique()):
+            test_subset = test_data[test_bucket == bucket]
+            predictions_subset = (
+                df_predictions[df_predictions["user_id"].isin(test_subset["user_id"])]
+                if side == "user"
+                else df_predictions
+            )
+            metrics[f"{prefix}core_recall_at_{k}_{side}_{bucket}"] = float(
+                recall_at_k(
+                    test_subset,
+                    predictions_subset,
+                    col_user="user_id",
+                    col_item="item_id",
+                    col_prediction="score",
+                    relevancy_method="top_k",
+                    k=k,
+                )
+            )
+    return metrics
+
+
 def evaluate(
     model: tf.keras.models.Model,
     storage_path: str,
@@ -361,6 +425,29 @@ def evaluate(
                     test_data=data_dict["test"],
                     df_predictions=predictions["predictions"],
                     train_data=data_dict["train"],
+                    k=k,
+                    prefix=predictions["prefix"],
+                )
+            )
+
+    logger.info("Computing recall by core-number bucket")
+    # Only the users the model was evaluated on (EVALUATION_USER_NUMBER sample)
+    test_data = data_dict["test"][
+        data_dict["test"]["user_id"].isin(df_predictions["user_id"].unique())
+    ]
+    user_buckets, item_buckets = core_buckets(data_dict["train"], test_data)
+    for side, buckets in (("users", user_buckets), ("items", item_buckets)):
+        # buckets: one row per distinct test user / item
+        for bucket, count in buckets.value_counts().items():
+            metrics[f"n_test_{side}_{bucket}"] = int(count)
+    for predictions in list_predictions_to_evaluate:
+        for k in LIST_K:
+            metrics.update(
+                compute_core_bucket_recalls(
+                    test_data=test_data,
+                    df_predictions=predictions["predictions"],
+                    user_buckets=user_buckets,
+                    item_buckets=item_buckets,
                     k=k,
                     prefix=predictions["prefix"],
                 )

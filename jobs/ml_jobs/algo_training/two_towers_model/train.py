@@ -9,6 +9,7 @@ import json
 from collections import OrderedDict
 
 import mlflow
+import numpy as np
 import pandas as pd
 import tensorflow as tf
 import typer
@@ -27,6 +28,7 @@ from commons.mlflow_tools import connect_remote_mlflow, get_mlflow_experiment
 from two_towers_model.models.match_model import MatchModel
 from two_towers_model.models.two_towers_model import TwoTowersModel
 from two_towers_model.utils.callbacks import MLFlowLogging
+from two_towers_model.utils.k_core import distinct_pairs, k_core
 from two_towers_model.utils.logging import get_git_current_branch
 
 N_EPOCHS = 100
@@ -71,6 +73,107 @@ def convert_df_to_tensor_dict(df: pd.DataFrame) -> dict[str, tf.Tensor]:
         else:
             features_dict[column] = df[column].values
     return features_dict
+
+
+def input_columns(features_config: dict) -> list[str]:
+    """Data columns a tower's config reads, in order, without duplicates: each
+    feature's own column, or the "input" column of a vector_lookup feature (its
+    vectors come from a separate table, see load_vector_tables).
+
+    >>> input_columns({"item_id": {"type": "string"},
+    ...     "item_metadata_embedding": {"type": "vector_lookup", "input": "item_id"},
+    ...     "min_price": {"type": "int"}})
+    ['item_id', 'min_price']
+    """
+    columns = []
+    for name, layer in features_config.items():
+        column = layer.get("input", name) if layer["type"] == "vector_lookup" else name
+        if column not in columns:
+            columns.append(column)
+    return columns
+
+
+def vector_table_arrays(
+    table: pd.DataFrame, feature: str, key: str, input_dim: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """(ids, vectors) of one vector_lookup feature from its table: ids from the `key`
+    column, vectors cut to `input_dim` (missing or short vectors -> zeros).
+
+    >>> table = pd.DataFrame({"item_id": ["a", "b", "c"], "v": [[1.0, 2.0, 3.0], [], None]})
+    >>> ids, vectors = vector_table_arrays(table, "v", "item_id", 2)
+    >>> ids.tolist(), vectors.tolist()
+    (['a', 'b', 'c'], [[1.0, 2.0], [0.0, 0.0], [0.0, 0.0]])
+    """
+    vectors = np.zeros((len(table), input_dim), dtype=np.float32)
+    for row, vector in enumerate(table[feature]):
+        if vector is not None and len(vector) >= input_dim:
+            vectors[row] = np.asarray(vector, dtype=np.float32)[:input_dim]
+    return table[key].astype(str).to_numpy(), vectors
+
+
+def load_vector_tables(features_config: dict, table_name: str) -> dict:
+    """Tables of the vector_lookup features of a config: {feature: (ids, vectors)},
+    read from <STORAGE_PATH>/<table_name>/. Empty when the config has none."""
+    lookups = {
+        name: layer
+        for name, layer in features_config.items()
+        if layer["type"] == "vector_lookup"
+    }
+    if not lookups:
+        return {}
+    if not table_name:
+        raise ValueError(
+            f"Features {list(lookups)} are vector_lookup: pass --item-vector-table-name"
+        )
+    keys = {layer.get("input", name) for name, layer in lookups.items()}
+    table = read_from_gcs(
+        storage_path=STORAGE_PATH,
+        table_name=table_name,
+        columns=sorted(keys) + list(lookups),
+    ).drop_duplicates(subset=sorted(keys))
+    logger.info(f"Loaded {len(table)} rows of vector table {table_name}")
+    return {
+        name: vector_table_arrays(
+            table, name, layer.get("input", name), layer.get("input_dim", 128)
+        )
+        for name, layer in lookups.items()
+    }
+
+
+def id_vocabularies(
+    train_data: pd.DataFrame,
+    user_features_config: dict,
+    item_features_config: dict,
+) -> dict:
+    """Vocabularies of user_id / item_id restricted to the (k_user, k_item)-core of the
+    training clicks, when their config sets "min_core": the other ids get the
+    unknown-id embedding, in training and at serving (the vocabulary is frozen in the
+    model). Computed on the training split only. Empty when no min_core is set.
+
+    >>> data = pd.DataFrame({"user_id": ["1", "1", "2", "2", "3"],
+    ...     "item_id": ["a", "b", "a", "b", "a"]})
+    >>> config = {"type": "string", "min_core": 2}
+    >>> vocabularies = id_vocabularies(data, {"user_id": config}, {"item_id": config})
+    >>> {name: sorted(ids) for name, ids in vocabularies.items()}
+    {'user_id': ['1', '2'], 'item_id': ['a', 'b']}
+    """
+    k_user = user_features_config.get("user_id", {}).get("min_core")
+    k_item = item_features_config.get("item_id", {}).get("min_core")
+    if k_user is None and k_item is None:
+        return {}
+    core = k_core(distinct_pairs(train_data), k_user or 1, k_item or 1)
+    vocabularies = {}
+    if k_user is not None:
+        vocabularies["user_id"] = pd.unique(core["user_id"])
+    if k_item is not None:
+        vocabularies["item_id"] = pd.unique(core["item_id"])
+    for name, ids in vocabularies.items():
+        logger.info(
+            f"{name} vocabulary: {len(ids)} ids of the k-core "
+            f"(k_user={k_user or 1}, k_item={k_item or 1}) "
+            f"out of {train_data[name].nunique()}"
+        )
+    return vocabularies
 
 
 def load_datasets(
@@ -311,6 +414,12 @@ def train(
         help="BigQuery table containing validation data",
     ),
     run_name: str = typer.Option(None, help="Name of the MLflow run if set"),
+    item_vector_table_name: str = typer.Option(
+        "",
+        help="Table of the vector_lookup features (one row per item: item_id and the "
+        "vector columns), exported to <STORAGE_PATH>/<name>/. Required when the config "
+        "has a vector_lookup feature.",
+    ),
 ):
     setup_gpu_environment()
     tf.random.set_seed(seed)
@@ -320,8 +429,12 @@ def train(
         load_features(config_file_name)
     )
 
-    user_columns = list(user_features_config.keys())
-    item_columns = list(item_features_config.keys())
+    # Data columns read by each tower (a vector_lookup feature reads its "input")
+    user_columns = input_columns(user_features_config)
+    item_columns = input_columns(item_features_config)
+    vector_tables = load_vector_tables(
+        {**user_features_config, **item_features_config}, item_vector_table_name
+    )
 
     train_data, validation_data, train_user_data, train_item_data = load_datasets(
         training_table_name,
@@ -334,6 +447,9 @@ def train(
     train_dataset, validation_dataset, user_dataset, item_dataset = build_tf_datasets(
         train_data, validation_data, train_user_data, train_item_data, batch_size
     )
+    vocabularies = id_vocabularies(
+        train_data, user_features_config, item_features_config
+    )
     log_mlflow_params(
         config_file_name=config_file_name,
         extra_params={
@@ -344,6 +460,7 @@ def train(
             "item_count": len(train_item_data),
             "item_feature_count": len(item_features_config.keys()),
             "epoch_count_per_shuffle": EPOCH_COUNT_PER_SHUFFLE,
+            **{f"{name}_vocab_size": len(ids) for name, ids in vocabularies.items()},
         },
     )
 
@@ -355,6 +472,8 @@ def train(
         user_columns=user_columns,
         item_columns=item_columns,
         embedding_size=embedding_size,
+        vector_tables=vector_tables,
+        id_vocabularies=vocabularies,
     )
 
     logger.info("Training Model")

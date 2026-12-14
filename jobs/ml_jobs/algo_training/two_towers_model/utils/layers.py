@@ -18,6 +18,36 @@ class CustomInputLayer(ABC):
         return NotImplementedError
 
 
+class IdDropout(tf.keras.layers.Layer):
+    """During training only, replaces each looked-up id by the unknown index (0) with
+    probability `rate`, so the tower also learns to encode a row from its features alone
+    and the unknown-id embedding row is trained (cold start). No weights; identity at
+    inference. Ids already unknown (e.g. outside the k-core vocabulary) stay at 0."""
+
+    def __init__(self, rate: float, oov_index: int = 0, **kwargs):
+        kwargs["trainable"] = False
+        super().__init__(**kwargs)
+        if not 0.0 <= rate < 1.0:
+            raise ValueError(f"IdDropout rate must be in [0, 1), got {rate}")
+        self.rate = float(rate)
+        self.oov_index = int(oov_index)
+
+    def call(self, inputs, training=None):
+        if not training or self.rate == 0.0:
+            return inputs
+        dropped = tf.random.uniform(tf.shape(inputs)) < self.rate
+        return tf.where(
+            dropped,
+            tf.fill(tf.shape(inputs), tf.cast(self.oov_index, inputs.dtype)),
+            inputs,
+        )
+
+    def get_config(self):
+        config = super().get_config()
+        config.pop("trainable", None)
+        return {**config, "rate": self.rate, "oov_index": self.oov_index}
+
+
 @dataclass
 class StringEmbeddingLayer(CustomInputLayer):
     """StringEmbeddingLayer for creating string embedding layers.
@@ -34,10 +64,13 @@ class StringEmbeddingLayer(CustomInputLayer):
     """
 
     embedding_size: int
+    id_dropout: float = 0.0
 
     def build_sequential_layer(self, input_data: np.ndarray) -> tf.keras.Sequential:
         """
         Creates a sequential layer with string lookup and embedding.
+        With id_dropout > 0, an IdDropout layer between them sends a share of the ids
+        to the unknown index during training.
         This method builds a sequential model that first converts string inputs to indices
         using a vocabulary derived from the input data, then maps those indices to
         dense embeddings of the specified size.
@@ -48,9 +81,11 @@ class StringEmbeddingLayer(CustomInputLayer):
             tf.keras.Sequential: A sequential model with StringLookup and Embedding layers.
         """
 
+        id_dropout = [IdDropout(self.id_dropout)] if self.id_dropout > 0 else []
         return tf.keras.Sequential(
             [
                 StringLookup(vocabulary=input_data),
+                *id_dropout,
                 # We add an additional embedding to account for unknown tokens.
                 Embedding(
                     input_dim=len(input_data) + 1,
@@ -236,3 +271,60 @@ class PretainedEmbeddingLayer(CustomInputLayer):
         )
         logger.info("Return pretrained_layer")
         return pretained_layer
+
+
+@dataclass
+class VectorLookupLayer(CustomInputLayer):
+    """Encoder of a precomputed embedding stored once per id (e.g. the item metadata
+    embedding-gemma vector), looked up by the block's input column (e.g. item_id).
+
+    StringLookup on the ids -> frozen Embedding holding the vectors (cut to `input_dim`;
+    row 0, unknown ids, is zeros) -> L2 normalisation -> linear Dense of
+    `embedding_size` units -> LayerNormalization. The LayerNorm is the block's only
+    nonlinearity: it brings the coordinates around 1, like the standardised numeric
+    features. The vectors are not trained and not repeated on every training row.
+
+    Attributes:
+        embedding_size: Output dimension of the projection.
+        ids: (N,) ids of the table (strings).
+        vectors: (N, >= input_dim) vectors, row i for ids[i].
+        input_dim: Number of leading dimensions kept from each vector.
+    """
+
+    embedding_size: int
+    ids: np.ndarray
+    vectors: np.ndarray
+    input_dim: int = 128
+
+    def build_sequential_layer(
+        self, input_data: np.ndarray = None
+    ) -> tf.keras.Sequential:
+        ids = np.asarray(self.ids).astype(str)
+        if len(np.unique(ids)) != len(ids):
+            raise ValueError("VectorLookupLayer ids must be unique")
+        vectors = np.asarray(self.vectors, dtype=np.float32)
+        if vectors.ndim != 2 or vectors.shape[1] < self.input_dim:
+            raise ValueError(
+                f"vectors must be (N, >= {self.input_dim}), got {vectors.shape}"
+            )
+        table = np.vstack(
+            [np.zeros((1, self.input_dim), np.float32), vectors[:, : self.input_dim]]
+        )
+        # Filled with set_weights, not a Constant initializer, which would copy the
+        # whole table into the saved model's config.
+        embedding = Embedding(
+            input_dim=len(table), output_dim=self.input_dim, trainable=False
+        )
+        embedding.build((None,))
+        embedding.set_weights([table])
+        return tf.keras.Sequential(
+            [
+                StringLookup(vocabulary=ids),
+                embedding,
+                tf.keras.layers.UnitNormalization(axis=-1),
+                tf.keras.layers.Dense(self.embedding_size),
+                # Small epsilon: the projection of a unit vector has a variance around
+                # 1 / input_dim, which Keras' default 1e-3 would shrink.
+                tf.keras.layers.LayerNormalization(axis=-1, epsilon=1e-6),
+            ]
+        )

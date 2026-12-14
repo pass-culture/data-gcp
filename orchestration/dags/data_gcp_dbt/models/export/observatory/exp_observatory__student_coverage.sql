@@ -16,7 +16,7 @@ select
     date("{{ export_last_month() }}") as last_month,
     s.scholar_year,
     s.partition_month as snapshot_month,
-    cast(sum(s.total_engaged_students) as int64) as total_engaged_students,
+    sum(s.total_engaged_students) as total_engaged_students,
     cast(
         round(
             100

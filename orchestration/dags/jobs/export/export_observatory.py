@@ -18,6 +18,14 @@ SITE_BUCKETS = {
     "stg": "de-bigquery-observatory-export-eu-stg",
     "prod": "de-bigquery-observatory-export-eu-prd",
 }
+# Legacy infra (passculture-data-*) until the move to pc-data-*: made by hand
+LEGACY_SITE_BUCKETS = {
+    "dev": "de-bigquery-observatory-export-dev",
+    "stg": "de-bigquery-observatory-export-stg",
+}
+SITE_BUCKET = (
+    SITE_BUCKETS if GCP_PROJECT_ID.startswith("pc-data-") else LEGACY_SITE_BUCKETS
+).get(ENV_SHORT_NAME, "")
 ENABLED_ENVS = ("dev", "stg")
 
 LAST_MONTH = (
@@ -50,7 +58,7 @@ if ENV_SHORT_NAME in ENABLED_ENVS:
                 pattern="^([0-9]{4}-[0-9]{2})?$",
                 description="YYYY-MM, empty for the month before the run date",
             ),
-            "bucket": Param(default=SITE_BUCKETS[ENV_SHORT_NAME], type="string"),
+            "bucket": Param(default=SITE_BUCKET, type="string"),
             "codes": Param(
                 default="",
                 type="string",

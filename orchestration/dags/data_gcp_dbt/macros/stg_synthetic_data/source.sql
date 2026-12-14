@@ -10,10 +10,18 @@
 
 {% macro source(source_name, table_name) %}
     {%- set synthetic_model = "int_stg_synthetic__" ~ table_name -%}
+    {%- set full_source_name = source_name ~ "." ~ table_name -%}
+    {%- set invoking_node_path = (
+        model.original_file_path
+        if (model is defined and model is not none)
+        else ""
+    ) -%}
+    {%- set is_inside_synthetic_folder = "stg_synthetic" in invoking_node_path -%}
+
     {%- if (
         var("ENV_SHORT_NAME") == "stg"
-        and source_name ~ "." ~ table_name in stg_synthetic_sources()
-        and "stg_synthetic" not in model.original_file_path
+        and full_source_name in stg_synthetic_sources()
+        and not is_inside_synthetic_folder
     ) -%}
         {{ return(builtins.ref(synthetic_model)) }}
     {%- endif -%}

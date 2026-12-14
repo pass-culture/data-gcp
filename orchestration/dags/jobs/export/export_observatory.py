@@ -5,7 +5,12 @@ import datetime
 from airflow import DAG
 from airflow.models import Param
 from common.callback import on_failure_base_callback
-from common.config import DAG_TAGS, ENV_SHORT_NAME, GCP_PROJECT_ID
+from common.config import (
+    DAG_TAGS,
+    DE_BIGQUERY_DATA_EXPORT_BUCKET_NAME,
+    ENV_SHORT_NAME,
+    GCP_PROJECT_ID,
+)
 from common.operators.kubernetes import (
     DEFAULT_CONTAINER_RESOURCES,
     CustomKubernetesPodOperator,
@@ -18,14 +23,15 @@ SITE_BUCKETS = {
     "stg": "de-bigquery-observatory-export-eu-stg",
     "prod": "de-bigquery-observatory-export-eu-prd",
 }
-# Legacy infra (passculture-data-*) until the move to pc-data-*: made by hand
-LEGACY_SITE_BUCKETS = {
-    "dev": "de-bigquery-observatory-export-dev",
-    "stg": "de-bigquery-observatory-export-stg",
-}
+# Legacy infra (passculture-data-*) until the move to pc-data-*: the shared
+# export bucket, which Airflow already writes to, in an observatory folder
+IS_NEW_INFRA = GCP_PROJECT_ID.startswith("pc-data-")
 SITE_BUCKET = (
-    SITE_BUCKETS if GCP_PROJECT_ID.startswith("pc-data-") else LEGACY_SITE_BUCKETS
-).get(ENV_SHORT_NAME, "")
+    SITE_BUCKETS.get(ENV_SHORT_NAME, "")
+    if IS_NEW_INFRA
+    else DE_BIGQUERY_DATA_EXPORT_BUCKET_NAME
+)
+SITE_PREFIX = "" if IS_NEW_INFRA else "observatory"
 ENABLED_ENVS = ("dev", "stg")
 
 LAST_MONTH = (
@@ -59,6 +65,11 @@ if ENV_SHORT_NAME in ENABLED_ENVS:
                 description="YYYY-MM, empty for the month before the run date",
             ),
             "bucket": Param(default=SITE_BUCKET, type="string"),
+            "prefix": Param(
+                default=SITE_PREFIX,
+                type="string",
+                description="Folder in the bucket, empty for its root",
+            ),
             "codes": Param(
                 default="",
                 type="string",
@@ -86,6 +97,8 @@ if ENV_SHORT_NAME in ENABLED_ENVS:
                 LAST_MONTH,
                 "--bucket",
                 "{{ params.bucket }}",
+                "--prefix",
+                "'{{ params.prefix }}'",
                 "--codes",
                 "'{{ params.codes }}'",
             ],

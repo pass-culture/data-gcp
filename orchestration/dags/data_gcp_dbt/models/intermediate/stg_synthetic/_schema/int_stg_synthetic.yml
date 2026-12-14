@@ -1,0 +1,21 @@
+version: 2
+
+models:
+  - name: int_stg_synthetic__applicative_database_user
+    description: "{{ doc('description__int_stg_synthetic__applicative_database_user') }}"
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: source("raw", "applicative_database_user")
+    columns:
+      - name: user_id
+        data_tests:
+          - unique
+          - not_null
+
+  - name: int_stg_synthetic__adage_involved_student
+    description: "{{ doc('description__int_stg_synthetic__adage_involved_student') }}"
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: source("raw", "adage_involved_student")

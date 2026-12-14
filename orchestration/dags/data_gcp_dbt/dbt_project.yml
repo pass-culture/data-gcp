@@ -72,6 +72,9 @@ models:
       pcreco:
         +meta:
           owner: "@data-science"
+      stg_synthetic:
+        +enabled: "{{ var('ENV_SHORT_NAME') == 'stg' }}"
+        +materialized: "{{ var('CI_MATERIALIZATION', 'table') }}"
     mart:
       +meta:
         owner: "@analytics"

@@ -128,11 +128,9 @@ def load_vector_tables(features_config: dict, table_name: str) -> dict:
             f"Features {list(lookups)} are vector_lookup: pass --item-vector-table-name"
         )
     keys = {layer.get("input", name) for name, layer in lookups.items()}
-    table = read_from_gcs(
-        storage_path=STORAGE_PATH,
-        table_name=table_name,
-        columns=sorted(keys) + list(lookups),
-    ).drop_duplicates(subset=sorted(keys))
+    table = read_from_gcs(storage_path=STORAGE_PATH, table_name=table_name)[
+        sorted(keys) + list(lookups)
+    ].drop_duplicates(subset=sorted(keys))
     logger.info(f"Loaded {len(table)} rows of vector table {table_name}")
     return {
         name: vector_table_arrays(

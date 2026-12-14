@@ -163,3 +163,35 @@ def test_export_towers_reload_with_the_same_embeddings(model, data, tmp_path):
 
 def model_weight_names(model):
     return {v.name for v in model.variables if isinstance(v, tf.Variable)}
+
+
+def test_load_vector_tables_from_the_exported_table():
+    from unittest import mock
+
+    from two_towers_model import train
+
+    # As read back from the BigQuery parquet export: arrays, missing vectors, duplicates
+    exported = pd.DataFrame(
+        {
+            "item_id": ["a", "b", "b", "c"],
+            "item_metadata_embedding": [
+                np.arange(6, dtype=np.float64),
+                np.ones(6),
+                np.ones(6),
+                None,
+            ],
+            "unused": [1, 2, 2, 3],
+        }
+    )
+    with mock.patch.object(train, "read_from_gcs", return_value=exported) as read:
+        tables = train.load_vector_tables(ITEM_CONFIG, "item_vectors")
+
+    assert read.call_args.kwargs == {
+        "storage_path": train.STORAGE_PATH,
+        "table_name": "item_vectors",
+    }
+    ids, vectors = tables["item_metadata_embedding"]
+    assert ids.tolist() == ["a", "b", "c"]
+    assert vectors.shape == (3, 4)
+    assert vectors[0].tolist() == [0.0, 1.0, 2.0, 3.0]
+    assert vectors[2].tolist() == [0.0] * 4  # missing vector -> zeros

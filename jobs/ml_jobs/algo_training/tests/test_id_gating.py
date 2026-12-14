@@ -121,3 +121,45 @@ def test_model_trains_one_step(model, data):
     optimizer.apply_gradients(zip(gradients, model.trainable_variables))
     assert np.isfinite(loss.numpy())
     assert np.array_equal(frozen.get_weights()[0], before)
+
+
+def test_export_towers_reload_with_the_same_embeddings(model, data, tmp_path):
+    import json
+
+    from two_towers_model.utils.export import export_two_tower_model
+
+    user_columns, item_columns = input_columns(USER_CONFIG), input_columns(ITEM_CONFIG)
+    users = data[user_columns].drop_duplicates("user_id").reset_index(drop=True)
+    items = data[item_columns].drop_duplicates("item_id").reset_index(drop=True)
+    export_two_tower_model(
+        model, users, items, user_columns, item_columns, str(tmp_path)
+    )
+
+    for tower, rows, columns, name in (
+        (model.user_model, users, user_columns, "user_tower"),
+        (model.item_model, items, item_columns, "item_tower"),
+    ):
+        features = {
+            column: tf.constant(
+                rows[column].to_numpy(),
+                dtype=tf.string if rows[column].dtype == object else None,
+            )
+            for column in columns
+        }
+        serve = tf.saved_model.load(str(tmp_path / name)).signatures["serving_default"]
+        np.testing.assert_allclose(
+            serve(**features)["embedding"].numpy(),
+            tower(features, training=False).numpy(),
+            rtol=1e-6,
+        )
+
+    weights = np.load(tmp_path / "weights.npz")
+    assert len(weights.files) == len(model_weight_names(model))
+    vocabularies = json.loads((tmp_path / "vocabularies.json").read_text())
+    # k-core vocabulary: index 0 is the unknown id, then the ids of the 2-core
+    assert sorted(vocabularies["item_tower"]["item_id"][1:]) == ["a", "b"]
+    assert vocabularies["item_tower"]["item_metadata_embedding"][1:] == ["a", "b", "c"]
+
+
+def model_weight_names(model):
+    return {v.name for v in model.variables if isinstance(v, tf.Variable)}

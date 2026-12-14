@@ -42,6 +42,12 @@ from jobs.ml.constants import IMPORT_TRAINING_SQL_PATH
 
 DATE = "{{ ts_nodash }}"
 DAG_NAME = "algo_training_two_towers"
+# dag_id and MLflow experiment of the production runs, which test copies
+# (orchestration/scripts/create_test_dag.py renames DAG_NAME) must never write to.
+# Named so that the test copy script does not rename it (it renames the first
+# "DAG_NAME =" / "DAG_ID =" it finds).
+PRODUCTION_RUN_DAG = "algo_training_two_towers"
+PRODUCTION_EXPERIMENT_NAME = f"{PRODUCTION_RUN_DAG}_v1.2_{ENV_SHORT_NAME}"
 
 # Environment variables to export before running commands
 dag_config = {
@@ -86,25 +92,32 @@ default_args = {
 }
 
 
-def run_isolation_problems(params: dict, env: str) -> list[str]:
-    """Why a prod run of a branch other than production would write where the
-    production runs do: the MLflow experiment read by the retrieval API build and the
-    endpoint monitoring, the embedding tables uploaded to BigQuery, or the VM of the
-    scheduled run. Empty when the run is isolated, or not a prod experiment.
+def run_isolation_problems(params: dict, env: str, dag_id: str) -> list[str]:
+    """Why a prod experiment, i.e. a run of a branch other than production or a run of a
+    test copy of this DAG (any branch), would write where the production runs do: the
+    MLflow experiment read by the retrieval API build and the endpoint monitoring, the
+    embedding tables uploaded to BigQuery, or the VM of the scheduled run. Empty when
+    the run is isolated, or is a production run.
 
     Inputs are only read, and the temporary tables (BigQuery tmp dataset, GCS
     STORAGE_PATH) are already named after the run's timestamp.
     """
-    if env != "prod" or params["branch"] == "production":
+    is_production_run = (
+        dag_id == PRODUCTION_RUN_DAG and params["branch"] == "production"
+    )
+    if env != "prod" or is_production_run:
         return []
     problems = []
-    if params["experiment_name"] == train_params["experiment_name"]:
+    if params["experiment_name"] == PRODUCTION_EXPERIMENT_NAME:
         problems.append(
             f"experiment_name is the production experiment "
-            f"{train_params['experiment_name']}: use another one"
+            f"{PRODUCTION_EXPERIMENT_NAME}: use another one"
         )
-    if params["upload_embeddings"]:
-        problems.append("upload_embeddings must be false")
+    if params["upload_embeddings"] and not params["embeddings_table_suffix"]:
+        problems.append(
+            "upload_embeddings writes to the production embedding tables: set "
+            "embeddings_table_suffix (e.g. _sandbox) or upload_embeddings to false"
+        )
     if params["instance_name"] == DEFAULT_INSTANCE_NAME:
         problems.append(
             f"instance_name is the scheduled run's VM {DEFAULT_INSTANCE_NAME}: "
@@ -147,14 +160,16 @@ def instance_name_problems(instance_name: str, prefix: str = GCE_BASE_PREFIX) ->
 
 def check_run_params(**kwargs):
     """Fails the run before anything is written or started: invalid VM name (any
-    run), or prod run of another branch than production that is not isolated."""
+    run), or prod experiment (other branch than production, or test copy of this DAG)
+    that is not isolated."""
     params = kwargs["params"]
+    dag_id = kwargs["dag"].dag_id
     problems = instance_name_problems(params["instance_name"]) + (
-        run_isolation_problems(params, ENV_SHORT_NAME)
+        run_isolation_problems(params, ENV_SHORT_NAME, dag_id)
     )
     if problems:
         raise AirflowFailException(
-            f"Invalid run parameters (branch {params['branch']}): "
+            f"Invalid run parameters (dag {dag_id}, branch {params['branch']}): "
             + "; ".join(problems)
         )
 
@@ -262,6 +277,23 @@ with (
                 type="boolean",
                 description="Whether to upload embeddings to BigQuery after training",
             ),
+            "export_towers": Param(
+                default=False,
+                type="boolean",
+                description="Also export each tower (SavedModel), the model weights "
+                "and the lookup vocabularies, to the run's MLflow artifacts (export/) "
+                "and GCS folder (export/).",
+            ),
+            "embeddings_table_suffix": Param(
+                default="",
+                type="string",
+                pattern="^[a-z0-9_]*$",
+                description="Suffix of the embedding tables, e.g. _sandbox: "
+                "two_tower_{user,item}_embedding_history<suffix>. Empty: production "
+                "tables. Required to upload embeddings from a test run in prod. The "
+                "embeddings are also written as parquet to the run's GCS folder "
+                "(embeddings/{user,item}/).",
+            ),
             "evaluate_on_dummy": Param(
                 default=False,
                 type="boolean",
@@ -272,9 +304,9 @@ with (
 ):
     start = EmptyOperator(task_id="start", dag=dag)
 
-    # Fails before anything is written or started: invalid VM name, or prod run of
-    # another branch than production using the production experiment, embedding
-    # tables or VM
+    # Fails before anything is written or started: invalid VM name, or prod
+    # experiment (other branch than production, or test copy) using the production
+    # experiment, embedding tables or VM
     check_params = PythonOperator(
         task_id="check_run_params",
         python_callable=check_run_params,
@@ -445,7 +477,8 @@ with (
         "--embedding-size {{ params.embedding_size }} "
         "--seed {{ ds_nodash }} "
         "--run-name {{ params.run_name }} "
-        "--item-vector-table-name item_vectors",
+        "--item-vector-table-name item_vectors "
+        "{{ '--export-towers' if params.export_towers else '--no-export-towers' }}",
         dag=dag,
         deferrable=True,
     )
@@ -480,7 +513,9 @@ with (
         command=f"PYTHONPATH=. python {dag_config['MODEL_DIR']}/upload_embeddings_to_bq.py "
         "--experiment-name {{ params.experiment_name }} "
         "--run-name {{ params.run_name }} "
-        f"--dataset-id {BIGQUERY_ML_PREPROCESSING_DATASET}",
+        f"--dataset-id {BIGQUERY_ML_PREPROCESSING_DATASET} "
+        "--table-suffix '{{ params.embeddings_table_suffix }}' "
+        f"--gcs-output-path {dag_config['STORAGE_PATH']}/embeddings",
         dag=dag,
     )
 

@@ -5,6 +5,7 @@ import os
 os.environ["TF_USE_LEGACY_KERAS"] = "1"
 ###############################################################################################
 import datetime
+import re
 
 import mlflow
 import numpy as np
@@ -32,9 +33,16 @@ def upload_embeddings_to_bigquery(
     run_name: str,
     ids_list: list[str],
     embeddings_list: list[list[float]],
+    table_suffix: str = "",
+    gcs_output_path: str = "",
 ) -> None:
     """
     Uploads embeddings to a BigQuery table with time partitioning.
+
+    table_suffix: appended to the table name, e.g. "_sandbox" ->
+    two_tower_{field_str}_embedding_history_sandbox, so that test runs never write to
+    the production tables. gcs_output_path: when set, also writes the same rows as
+    parquet to <gcs_output_path>/{field_str}/data.parquet.
 
     Parameters:
         field_str (str): The field name used to identify the embeddings  "user" or "item".
@@ -66,7 +74,10 @@ def upload_embeddings_to_bigquery(
 
     bq_client = bigquery.Client(project=GCP_PROJECT_ID)
 
-    table_id = f"{GCP_PROJECT_ID}.{dataset_id}.two_tower_{field_str}_embedding_history"
+    table_id = (
+        f"{GCP_PROJECT_ID}.{dataset_id}"
+        f".two_tower_{field_str}_embedding_history{table_suffix}"
+    )
 
     embedding_df = pd.DataFrame(
         {
@@ -79,6 +90,11 @@ def upload_embeddings_to_bigquery(
         mlflow_experiment_name=experiment_name,
         mlflow_run_name=run_name,
     )
+
+    if gcs_output_path:
+        parquet_path = f"{gcs_output_path}/{field_str}/data.parquet"
+        embedding_df.to_parquet(parquet_path)
+        logger.info(f"Written {len(embedding_df)} rows to {parquet_path}")
 
     embed_job_config = bigquery.LoadJobConfig(
         schema=[
@@ -111,6 +127,17 @@ def main(
     ),
     dataset_id: str = typer.Option(
         None, help="GCP BQ dataset to put users and items embeddings tables in"
+    ),
+    table_suffix: str = typer.Option(
+        "",
+        help="Suffix of the embedding tables (lowercase letters, digits, underscores), "
+        "e.g. _sandbox: test runs write to two_tower_{user,item}_embedding_history"
+        "<suffix> instead of the production tables. Empty: production tables.",
+    ),
+    gcs_output_path: str = typer.Option(
+        "",
+        help="If set, also writes the embeddings as parquet to "
+        "<gcs_output_path>/{user,item}/data.parquet",
     ),
 ):
     """
@@ -148,6 +175,10 @@ def main(
         - The BigQuery tables are time-partitioned by the `train_date`.
         - Ensure the model directory and file structure are correctly set up before running.
     """
+    if not re.fullmatch(r"[a-z0-9_]*", table_suffix):
+        raise typer.BadParameter(
+            f"table_suffix {table_suffix!r}: only lowercase letters, digits and underscores"
+        )
     connect_remote_mlflow()
     experiment_id = mlflow.get_experiment_by_name(experiment_name).experiment_id
     with open(f"{MODEL_DIR}/{MLFLOW_RUN_ID_FILENAME}.txt", mode="r") as file:
@@ -180,6 +211,8 @@ def main(
         run_name=run_name,
         ids_list=user_ids_list,
         embeddings_list=user_embedding_list,
+        table_suffix=table_suffix,
+        gcs_output_path=gcs_output_path,
     )
 
     ## Items embeddings
@@ -196,6 +229,8 @@ def main(
         run_name=run_name,
         ids_list=item_ids_list,
         embeddings_list=item_embedding_list,
+        table_suffix=table_suffix,
+        gcs_output_path=gcs_output_path,
     )
 
     logger.info(

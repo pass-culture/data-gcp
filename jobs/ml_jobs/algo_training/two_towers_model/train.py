@@ -6,6 +6,7 @@ os.environ["TF_USE_LEGACY_KERAS"] = "1"
 ###############################################################################################
 
 import json
+import subprocess
 from collections import OrderedDict
 
 import mlflow
@@ -28,6 +29,7 @@ from commons.mlflow_tools import connect_remote_mlflow, get_mlflow_experiment
 from two_towers_model.models.match_model import MatchModel
 from two_towers_model.models.two_towers_model import TwoTowersModel
 from two_towers_model.utils.callbacks import MLFlowLogging
+from two_towers_model.utils.export import export_two_tower_model
 from two_towers_model.utils.k_core import distinct_pairs, k_core
 from two_towers_model.utils.logging import get_git_current_branch
 
@@ -420,6 +422,12 @@ def train(
         "vector columns), exported to <STORAGE_PATH>/<name>/. Required when the config "
         "has a vector_lookup feature.",
     ),
+    export_towers: bool = typer.Option(
+        False,
+        help="Also export each tower (SavedModel), the model weights (weights.npz) and "
+        "the lookup vocabularies, to the run's MLflow artifacts (export/) and to "
+        "<STORAGE_PATH>/export/.",
+    ),
 ):
     setup_gpu_environment()
     tf.random.set_seed(seed)
@@ -498,6 +506,23 @@ def train(
         embedding_size,
         run_id,
     )
+    if export_towers:
+        export_path = f"{TRAIN_DIR}/{ENV_SHORT_NAME}/{run_id}/export"
+        export_two_tower_model(
+            two_tower_model,
+            train_user_data,
+            train_item_data,
+            user_columns,
+            item_columns,
+            export_path,
+        )
+        mlflow.log_artifacts(export_path, "export")
+        subprocess.run(
+            # the export folder itself, landing as <STORAGE_PATH>/export/
+            ["gsutil", "-m", "cp", "-r", export_path, f"{STORAGE_PATH}/"],
+            check=True,
+        )
+        logger.info(f"Towers and weights exported to {STORAGE_PATH}/export/")
 
 
 if __name__ == "__main__":

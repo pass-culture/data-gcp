@@ -11,7 +11,7 @@ jobs:
     permissions:
       contents: read  # checkout the repository
       id-token: write  # OIDC authentication to Google Cloud
-    uses: ./.github/workflows/reusable_linter.yml
+    uses: ./.github/workflows/reusable_linter.yml  # zizmor: ignore[self-repository] actionlint rejects the $/ syntax
     secrets:
       GCP_EHP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_EHP_WORKLOAD_IDENTITY_PROVIDER }}
       GCP_EHP_SERVICE_ACCOUNT: ${{ secrets.GCP_EHP_SERVICE_ACCOUNT }}
@@ -19,6 +19,7 @@ jobs:
       PASSCULTURE_GITHUB_ACTION_APP_PRIVATE_KEY: ${{ secrets.PASSCULTURE_GITHUB_ACTION_APP_PRIVATE_KEY }}
 
   find-dbt-changes:
+    name: find-dbt-changes
     outputs:
       changes: ${{ steps.dbt-changes.outputs.changes }}
     runs-on: ubuntu-latest
@@ -38,7 +39,7 @@ jobs:
     permissions:
       contents: read  # checkout the repository
       id-token: write  # OIDC authentication to Google Cloud
-    uses: ./.github/workflows/reusable_dbt_workflow.yml
+    uses: ./.github/workflows/reusable_dbt_workflow.yml  # zizmor: ignore[self-repository] actionlint rejects the $/ syntax
     with:
       TARGET_AIRFLOW_BUCKET: ${{ vars.GKE_AIRFLOW_DAGS_BUCKET_PROD }}
       ENV_SHORT_NAME: "prod"
@@ -55,7 +56,7 @@ jobs:
     permissions:
       contents: read  # checkout the repository
       id-token: write  # OIDC authentication to Google Cloud
-    uses: ./.github/workflows/reusable_dbt_workflow.yml
+    uses: ./.github/workflows/reusable_dbt_workflow.yml  # zizmor: ignore[self-repository] actionlint rejects the $/ syntax
     with:
       TARGET_AIRFLOW_BUCKET: ${{ vars.GKE_AIRFLOW_DAGS_BUCKET_STG }}
       ENV_SHORT_NAME: "stg"
@@ -67,6 +68,7 @@ jobs:
       PASSCULTURE_GITHUB_ACTION_APP_PRIVATE_KEY: ${{ secrets.PASSCULTURE_GITHUB_ACTION_APP_PRIVATE_KEY }}
 
   find-test-jobs:
+    name: find-test-jobs
     outputs:
       jobs: ${{ steps.compute.outputs.jobs }}
     runs-on: ubuntu-latest
@@ -106,6 +108,7 @@ jobs:
           TESTABLE_JOBS: ${{ steps.find-testable-jobs.outputs.testable_jobs }}
 
   assert-matrix-not-empty:
+    name: assert-matrix-not-empty
     needs: find-test-jobs
     if: ${{ needs.find-test-jobs.outputs.jobs != '' && toJson(fromJson(needs.find-test-jobs.outputs.jobs)) != '[]' }}
     runs-on: ubuntu-latest
@@ -116,7 +119,7 @@ jobs:
     permissions:
       contents: read  # checkout the repository
       id-token: write  # OIDC authentication to Google Cloud
-    uses: ./.github/workflows/reusable_job_test.yml
+    uses: ./.github/workflows/reusable_job_test.yml  # zizmor: ignore[self-repository] actionlint rejects the $/ syntax
     secrets:
       GCP_EHP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_EHP_WORKLOAD_IDENTITY_PROVIDER }}
       GCP_EHP_SERVICE_ACCOUNT: ${{ secrets.GCP_EHP_SERVICE_ACCOUNT }}
@@ -131,6 +134,7 @@ jobs:
       JOB_PATH: ${{ matrix.job }}
 
   find-changed-orchestration:
+    name: find-changed-orchestration
     runs-on: ubuntu-latest
     outputs:
       run_tests: ${{ steps.changed-orchestration-files.outputs.any_modified }}
@@ -149,7 +153,7 @@ jobs:
     permissions:
       contents: read  # checkout the repository
       id-token: write  # OIDC authentication to Google Cloud
-    uses: ./.github/workflows/reusable_test_orchestration.yml
+    uses: ./.github/workflows/reusable_test_orchestration.yml  # zizmor: ignore[self-repository] actionlint rejects the $/ syntax
     secrets:
       GCP_EHP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_EHP_WORKLOAD_IDENTITY_PROVIDER }}
       GCP_EHP_SERVICE_ACCOUNT: ${{ secrets.GCP_EHP_SERVICE_ACCOUNT }}

@@ -42,7 +42,7 @@ make sqlfmt_check   # only if SQL under orchestration/dags changed; fix with: ma
 
 Then run the tests of the area you touched (see its `AGENTS.md`).
 
-Finally, run the checks that only pre-commit covers (YAML/JSON, whitespace, sqlfluff, ggshield secrets, uv-secure):
+Finally, run the checks that only pre-commit covers (YAML/JSON, whitespace, sqlfluff, ggshield secrets, uv audit):
 
 ```bash
 pre-commit run --files <changed files>

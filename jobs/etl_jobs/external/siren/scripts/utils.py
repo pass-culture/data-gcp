@@ -9,7 +9,6 @@ BIGQUERY_RAW_DATASET = os.environ.get("BIGQUERY_RAW_DATASET", f"raw_{ENV_SHORT_N
 BIGQUERY_INT_RAW_DATASET = os.environ.get(
     "BIGQUERY_INT_RAW_DATASET", f"int_raw_{ENV_SHORT_NAME}"
 )
-BUCKET_NAME = f"data-bucket-{ENV_SHORT_NAME}"
 
 
 def access_secret_data(project_id, secret_id, version_id="latest", default=None):

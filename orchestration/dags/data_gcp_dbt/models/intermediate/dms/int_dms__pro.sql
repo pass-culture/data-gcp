@@ -37,7 +37,7 @@ select
         else academie_groupe_instructeur
     end as academie_groupe_instructeur,
     trim(erreur_traitement_pass_culture) as erreur_traitement_pass_culture
-from {{ source("raw", "raw_dms_pro") }}
+from {{ source("raw_eu9", "raw_dms_pro") }}
 qualify
     row_number() over (
         partition by application_number order by update_date desc, last_update_at desc

@@ -63,7 +63,7 @@ with
             coalesce(
                 sum(safe_cast(total_involved_students as float64)), 0
             ) as total_involved_students
-        from {{ source("raw", "adage_involved_student") }} as ais
+        from {{ source("raw_eu9", "adage_involved_student") }} as ais
         left join
             {{ source("raw", "applicative_database_educational_year") }} as ey
             on safe_cast(ey.adage_id as int)

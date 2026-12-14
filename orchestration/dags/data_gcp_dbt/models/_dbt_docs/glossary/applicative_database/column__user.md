@@ -97,3 +97,9 @@
 {% docs column__user_geocode_longitude %} Longitude returned by the geocoder for this address string. {% enddocs %}
 {% docs column__user_geocode_latitude %} Latitude returned by the geocoder for this address string. {% enddocs %}
 {% docs column__user_address_geocode_updated_at %} When the geocoding job produced this result. {% enddocs %}
+{% docs column__is_email_deleted %}
+Indicates whether the user's email address has been anonymized following an account deletion (matching the `{user_id}@email.supprime` pattern).
+{% enddocs %}
+{% docs column__user_identity_hash %}
+SHA-256 hash of the concatenated and normalized user's first name, last name, and date of birth, used to detect duplicate accounts without exposing raw personally identifiable information (PII).
+{% enddocs %}

@@ -78,7 +78,9 @@ select
     last_recredit_date,
     total_recredit,
     total_recredit_amount,
-    user_seniority
+    user_seniority,
+    is_email_deleted,
+    user_identity_hash
 from {{ ref("int_global__user_beneficiary") }}
 where
     (user_is_active or user_suspension_reason = 'upon user request')

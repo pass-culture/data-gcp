@@ -273,6 +273,35 @@ class PretainedEmbeddingLayer(CustomInputLayer):
         return pretained_layer
 
 
+class MaskedVectorProjection(tf.keras.layers.Layer):
+    """L2 normalisation -> linear Dense(units) -> LayerNormalization, then zeroed for
+    the rows whose input vector is all zeros (item without a vector, or unknown id).
+
+    Without the mask, a zero vector gives the Dense bias alone, a nearly constant row
+    that the LayerNorm divides by sqrt(var + epsilon), var close to 0: up to x1000,
+    i.e. extreme embeddings and loss spikes. Zero output = no semantic signal: the
+    tower relies on the other features for those rows."""
+
+    def __init__(self, units: int, **kwargs):
+        super().__init__(**kwargs)
+        self.units = int(units)
+        self.l2 = tf.keras.layers.UnitNormalization(axis=-1)
+        self.projection = tf.keras.layers.Dense(self.units)
+        # Small epsilon: the projection of a unit vector has a variance around
+        # 1 / input_dim, which Keras' default 1e-3 would shrink.
+        self.norm = tf.keras.layers.LayerNormalization(axis=-1, epsilon=1e-6)
+
+    def call(self, inputs):
+        has_vector = tf.cast(
+            tf.reduce_any(tf.not_equal(inputs, 0.0), axis=-1, keepdims=True),
+            inputs.dtype,
+        )
+        return self.norm(self.projection(self.l2(inputs))) * has_vector
+
+    def get_config(self):
+        return {**super().get_config(), "units": self.units}
+
+
 @dataclass
 class VectorLookupLayer(CustomInputLayer):
     """Encoder of a precomputed embedding stored once per id (e.g. the item metadata
@@ -280,7 +309,8 @@ class VectorLookupLayer(CustomInputLayer):
 
     StringLookup on the ids -> frozen Embedding holding the vectors (cut to `input_dim`;
     row 0, unknown ids, is zeros) -> L2 normalisation -> linear Dense of
-    `embedding_size` units -> LayerNormalization. The LayerNorm is the block's only
+    `embedding_size` units -> LayerNormalization, zeroed for items without a vector
+    (MaskedVectorProjection). The LayerNorm is the block's only
     nonlinearity: it brings the coordinates around 1, like the standardised numeric
     features. The vectors are not trained and not repeated on every training row.
 
@@ -321,10 +351,6 @@ class VectorLookupLayer(CustomInputLayer):
             [
                 StringLookup(vocabulary=ids),
                 embedding,
-                tf.keras.layers.UnitNormalization(axis=-1),
-                tf.keras.layers.Dense(self.embedding_size),
-                # Small epsilon: the projection of a unit vector has a variance around
-                # 1 / input_dim, which Keras' default 1e-3 would shrink.
-                tf.keras.layers.LayerNormalization(axis=-1, epsilon=1e-6),
+                MaskedVectorProjection(self.embedding_size),
             ]
         )

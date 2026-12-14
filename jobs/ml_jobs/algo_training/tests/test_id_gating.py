@@ -195,3 +195,23 @@ def test_load_vector_tables_from_the_exported_table():
     assert vectors.shape == (3, 4)
     assert vectors[0].tolist() == [0.0, 1.0, 2.0, 3.0]
     assert vectors[2].tolist() == [0.0] * 4  # missing vector -> zeros
+
+
+def test_items_without_vector_get_a_zero_semantic_embedding():
+    from two_towers_model.utils.layers import VectorLookupLayer
+
+    vectors = np.array([[1.0, 2.0, 3.0, 4.0], [0.0, 0.0, 0.0, 0.0]], np.float32)
+    block = VectorLookupLayer(
+        embedding_size=3, ids=np.array(["has", "missing"]), vectors=vectors, input_dim=4
+    ).build_sequential_layer()
+    # A drifted Dense bias: without the mask, a zero vector would give this bias alone,
+    # nearly constant, amplified up to x1000 by the LayerNorm
+    projection = block.layers[-1].projection
+    projection(tf.zeros((1, 4)))  # build
+    projection.bias.assign([1e-3, 2e-3, 0.0])
+
+    out = block(tf.constant(["has", "missing", "unknown"])).numpy()
+
+    assert np.all(out[1] == 0) and np.all(out[2] == 0)
+    assert np.allclose(out[0].mean(), 0, atol=1e-5)
+    assert np.linalg.norm(out[0]) < 2 * np.sqrt(3)  # LayerNorm scale, no blow-up

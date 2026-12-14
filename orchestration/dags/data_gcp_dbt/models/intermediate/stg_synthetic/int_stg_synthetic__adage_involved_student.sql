@@ -22,7 +22,7 @@ with
                 ),
                 month
             ) as months_into_school_year
-        from {{ source("raw", "adage_involved_student") }}
+        from {{ source("raw_eu9", "adage_involved_student") }}
     ),
 
     department_pupils as (

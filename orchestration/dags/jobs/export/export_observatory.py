@@ -18,20 +18,7 @@ from common.operators.kubernetes import (
 
 DAG_NAME = "export_observatory"
 MICROSERVICE_PATH = "jobs/etl_jobs/internal/export_observatory"
-SITE_BUCKETS = {
-    "dev": "de-bigquery-observatory-export-eu-tst",
-    "stg": "de-bigquery-observatory-export-eu-stg",
-    "prod": "de-bigquery-observatory-export-eu-prd",
-}
-# Legacy infra (passculture-data-*) until the move to pc-data-*: the shared
-# export bucket, which Airflow already writes to, in an observatory folder
-IS_NEW_INFRA = GCP_PROJECT_ID.startswith("pc-data-")
-SITE_BUCKET = (
-    SITE_BUCKETS.get(ENV_SHORT_NAME, "")
-    if IS_NEW_INFRA
-    else DE_BIGQUERY_DATA_EXPORT_BUCKET_NAME
-)
-SITE_PREFIX = "" if IS_NEW_INFRA else "observatory"
+SITE_PREFIX = "observatory"
 ENABLED_ENVS = ("dev", "stg")
 
 LAST_MONTH = (
@@ -64,7 +51,7 @@ if ENV_SHORT_NAME in ENABLED_ENVS:
                 pattern="^([0-9]{4}-[0-9]{2})?$",
                 description="YYYY-MM, empty for the month before the run date",
             ),
-            "bucket": Param(default=SITE_BUCKET, type="string"),
+            "bucket": Param(default=DE_BIGQUERY_DATA_EXPORT_BUCKET_NAME, type="string"),
             "prefix": Param(
                 default=SITE_PREFIX,
                 type="string",

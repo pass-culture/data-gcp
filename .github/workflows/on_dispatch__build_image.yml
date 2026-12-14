@@ -25,7 +25,7 @@ jobs:
     permissions:
       contents: read  # checkout the repository
       id-token: write  # OIDC authentication to Google Cloud
-    uses: ./.github/workflows/reusable_build_image.yml
+    uses: ./.github/workflows/reusable_build_image.yml  # zizmor: ignore[self-repository] actionlint rejects the $/ syntax
     with:
       GITHUB_ENV_NAME: ${{ inputs.environment }}
       TARGET_ENV: dev

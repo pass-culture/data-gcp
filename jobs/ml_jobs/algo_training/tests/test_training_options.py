@@ -91,6 +91,18 @@ def test_training_options_reject_typos(options):
         train.get_training_options(options)
 
 
+def test_step_schedule_divides_the_learning_rate_at_each_pass():
+    options = train.get_training_options(
+        {"learning_rate": 0.003, "lr_schedule": "step", "lr_decay_per_pass": 0.1}
+    )
+    schedule = train.get_learning_rate(options, steps_per_epoch=10)
+
+    # 5 epochs of 10 steps per pass
+    rates = [float(schedule(step)) for step in (0, 49, 50, 99, 100)]
+
+    assert rates == pytest.approx([3e-3, 3e-3, 3e-4, 3e-4, 3e-5])
+
+
 @pytest.mark.parametrize("config_file", sorted(CONFIG_PATH.glob("*.json")))
 def test_every_config_has_valid_training_options(config_file):
     config = load_config(config_file.stem)
@@ -181,6 +193,12 @@ def test_recall_from_embeddings_removes_items_seen_in_training():
     "options",
     [
         {"epochs": 2, "monitor": "val_recall_at_50"},
+        {
+            "epochs": 2,
+            "epoch_count_per_shuffle": 1,
+            "lr_schedule": "step",
+            "monitor": "val_recall_at_50",
+        },
         {
             "epochs": 2,
             "lr_schedule": "cosine",

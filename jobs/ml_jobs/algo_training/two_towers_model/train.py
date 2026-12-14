@@ -35,6 +35,7 @@ from two_towers_model.utils.logging import get_git_current_branch
 
 VERBOSE = 2
 RECALL_K = 50
+LR_SCHEDULES = ("plateau", "cosine", "step")
 VALIDATION_SEED = 0
 # Defaults of the optional "training" block of a features config (see
 # get_training_options)
@@ -44,6 +45,7 @@ DEFAULT_TRAINING_OPTIONS = {
     "epoch_count_per_shuffle": 5,
     "lr_schedule": "plateau",
     "warmup_ratio": 0.0,
+    "lr_decay_per_pass": 0.1,
     "lr_patience": 2,
     "early_stopping_patience": 10,
     "min_delta": 0.001,
@@ -88,7 +90,8 @@ def get_training_options(options: dict) -> dict:
     An epoch is 1 / epoch_count_per_shuffle of the training data. lr_schedule
     "plateau" halves the learning rate when `monitor` has not improved for lr_patience
     epochs; "cosine" decays it to 0 over all the epochs, after a linear warmup over
-    warmup_ratio of the steps. monitor: val_recall_at_50 (computed on
+    warmup_ratio of the steps; "step" multiplies it by lr_decay_per_pass at the start
+    of each new pass on the data, every epoch_count_per_shuffle epochs. monitor: val_recall_at_50 (computed on
     recall_user_count validation users), or val_epoch_loss. The validation loss keeps
     rising after the first pass on the data while the recall still improves: it
     measures the confidence of the model on new pairs more than their ranking."""
@@ -96,9 +99,10 @@ def get_training_options(options: dict) -> dict:
     if unknown_options:
         raise ValueError(f"Unknown training options: {sorted(unknown_options)}")
     training_options = {**DEFAULT_TRAINING_OPTIONS, **options}
-    if training_options["lr_schedule"] not in ("plateau", "cosine"):
+    if training_options["lr_schedule"] not in LR_SCHEDULES:
         raise ValueError(
-            f"lr_schedule must be plateau or cosine, not {training_options['lr_schedule']}"
+            f"lr_schedule must be one of {LR_SCHEDULES}, "
+            f"not {training_options['lr_schedule']}"
         )
     return training_options
 
@@ -318,11 +322,19 @@ def build_validation_recall(
 
 
 def get_learning_rate(training_options: dict, steps_per_epoch: int):
-    """The initial Adam learning rate with the plateau schedule, else a cosine decay
-    to 0 over all the steps, after a linear warmup from 0."""
+    """The initial Adam learning rate with the plateau schedule, a constant rate per
+    pass on the data with the step schedule, else a cosine decay to 0 over all the
+    steps, after a linear warmup from 0."""
     learning_rate = training_options["learning_rate"]
     if training_options["lr_schedule"] == "plateau":
         return learning_rate
+    if training_options["lr_schedule"] == "step":
+        return tf.keras.optimizers.schedules.ExponentialDecay(
+            initial_learning_rate=learning_rate,
+            decay_steps=training_options["epoch_count_per_shuffle"] * steps_per_epoch,
+            decay_rate=training_options["lr_decay_per_pass"],
+            staircase=True,
+        )
     total_steps = training_options["epochs"] * steps_per_epoch
     warmup_steps = int(training_options["warmup_ratio"] * total_steps)
     if warmup_steps == 0:

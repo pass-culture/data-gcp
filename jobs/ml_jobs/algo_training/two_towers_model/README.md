@@ -60,7 +60,7 @@ A config can also hold an optional `"training"` block; absent keys keep the defa
 ```
 
 -   An epoch is `1 / epoch_count_per_shuffle` of the training data: with the default of 5, epochs 1-5 are the first pass on the data.
--   `lr_schedule`: `"plateau"` (default) halves the learning rate when `monitor` has not improved for `lr_patience` epochs; `"cosine"` decays it to 0 over all the epochs, after a linear warmup over `warmup_ratio` of the steps.
+-   `lr_schedule`: `"plateau"` (default) halves the learning rate when `monitor` has not improved for `lr_patience` epochs; `"cosine"` decays it to 0 over all the epochs, after a linear warmup over `warmup_ratio` of the steps; `"step"` multiplies it by `lr_decay_per_pass` (default 0.1) at the start of each new pass on the data.
 -   `monitor` (early stopping, plateau and best weights): `"val_recall_at_50"` (default), the recall@50 of `recall_user_count` validation users with the protocol of the final evaluation, logged at each epoch, or `"val_epoch_loss"`, the mean validation loss. The validation loss starts rising at the second pass on the data while the recall keeps improving, so selecting on the loss keeps a model from the first pass.
 -   Also: `lr_patience`, `early_stopping_patience`, `min_delta`, `temperature`, `remove_accidental_hits`.
 

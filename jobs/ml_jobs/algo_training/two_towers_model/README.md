@@ -50,6 +50,20 @@ The two-tower model consists of two separate neural networks: a user single towe
 
 *: *note that there are two parameters named `embedding_size`, one is for the size of the user and item final embedding vector that is created at the end of each single tower. And another `embedding size` defined for each feature type in the config file.*
 
+### Training options
+
+A config can have an optional `"training"` section (see `TRAINING_DEFAULTS` in `train.py`); options left out keep their default, so configs without it train as before:
+
+| Option | Default | Effect |
+|---|---|---|
+| `learning_rate` | `0.1` | Initial Adam learning rate (halved by `ReduceLROnPlateau` on plateaus) |
+| `temperature` | `0.05` | The in-batch softmax scores are divided by it: lower = sharper, more weight on hard negatives |
+| `remove_accidental_hits` | `false` | Ignore the other rows of the batch with the same item as the positive (they are not negatives) |
+| `warmup_epochs` | `0` | Linear ramp of the learning rate over the first epochs (1 epoch = 1/5 of a pass over the data) |
+| `learnable_temperature` | `false` | Learn the temperature, starting from `temperature`, clipped to [0.01, 1]; its epoch mean is logged as `epoch_temperature` |
+
+> **Use a learnable or annealed temperature only when the user tower has enough user features to tell users apart.** Lowering the temperature makes the loss separate each user's positive from its hardest negatives. When users are hard to distinguish (few user features, and the user id gated to the unknown embedding for users outside the k-core), similar users get near-identical embeddings while their positives differ: a sharper softmax then mostly fits noise, and a learnable temperature drifts low trying to separate them. With few user features, keep a fixed temperature.
+
 Below is an example architecture of the two-tower model with features from `default-features.json` as of March 2025. Please review yourself current architecture and not rely entirely on this graph:
 ```mermaid
 graph LR

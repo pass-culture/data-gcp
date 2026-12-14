@@ -162,7 +162,13 @@ def test_export_towers_reload_with_the_same_embeddings(model, data, tmp_path):
 
 
 def model_weight_names(model):
-    return {v.name for v in model.variables if isinstance(v, tf.Variable)}
+    """Variables of the model except the metrics' accumulators (not weights)."""
+    metric_variables = {id(v) for metric in model.metrics for v in metric.variables}
+    return {
+        v.name
+        for v in model.variables
+        if isinstance(v, tf.Variable) and id(v) not in metric_variables
+    }
 
 
 def test_load_vector_tables_from_the_exported_table():
@@ -269,4 +275,138 @@ def test_epoch_losses_are_means_over_the_batches(model, data):
     assert np.isclose(history["val_epoch_loss"][0], np.mean(batch_losses), rtol=1e-5)
     # Keras' val_loss is the last batch only
     assert np.isclose(history["val_loss"][0], batch_losses[-1], rtol=1e-5)
+    # ... so with several validation batches the two differ
+    assert not np.isclose(history["val_loss"][0], history["val_epoch_loss"][0])
     assert "epoch_loss" in history
+
+
+def test_epoch_losses_coincide_with_a_single_validation_batch(model, data):
+    """As in train.py, validation_steps = len(validation_data) // batch_size: with
+    one validation step, val_loss and val_epoch_loss are the same number."""
+    features = {
+        column: data[column].to_numpy().astype(str)
+        if data[column].dtype == object
+        else data[column].to_numpy()
+        for column in data.columns
+    }
+    dataset = tf.data.Dataset.from_tensor_slices(features).batch(2)
+    model.compile(optimizer=tf.keras.optimizers.Adam(0.01))
+    history = model.fit(
+        dataset, validation_data=dataset, validation_steps=1, epochs=1, verbose=0
+    ).history
+    assert np.isclose(history["val_loss"][0], history["val_epoch_loss"][0])
+
+
+def make_model(data, **options):
+    tf.random.set_seed(0)
+    model = TwoTowersModel(
+        data=data,
+        user_features_config=USER_CONFIG,
+        item_features_config=ITEM_CONFIG,
+        user_columns=input_columns(USER_CONFIG),
+        item_columns=input_columns(ITEM_CONFIG),
+        embedding_size=4,
+        vector_tables={
+            "item_metadata_embedding": (
+                np.array(["a", "b", "c"]),
+                np.arange(18, dtype=np.float32).reshape(3, 6),
+            )
+        },
+        id_vocabularies=id_vocabularies(data, USER_CONFIG, ITEM_CONFIG),
+        **options,
+    )
+    model.set_task()
+    return model
+
+
+def as_dataset(data, batch_size=2):
+    features = {
+        column: data[column].to_numpy().astype(str)
+        if data[column].dtype == object
+        else data[column].to_numpy()
+        for column in data.columns
+    }
+    return tf.data.Dataset.from_tensor_slices(features).batch(batch_size)
+
+
+def test_learnable_temperature_starts_equal_to_the_fixed_one(data):
+    batch = next(iter(as_dataset(data, batch_size=6)))
+    model = make_model(
+        data, temperature=0.2, remove_accidental_hits=True, learnable_temperature=True
+    )
+    learnt = model.compute_loss(batch, training=False)
+    # Same weights, temperature passed to TFRS as a constant instead
+    model._learnable_temperature = False
+    model.set_task()
+    fixed = model.compute_loss(batch, training=False)
+    np.testing.assert_allclose(float(learnt), float(fixed), rtol=1e-5)
+
+
+def test_learnable_temperature_is_trained_and_logged(data):
+    from unittest import mock
+
+    from two_towers_model.utils.callbacks import MLFlowLogging
+
+    model = make_model(data, temperature=0.2, learnable_temperature=True)
+    model.compile(optimizer=tf.keras.optimizers.Adam(0.1))
+    logged = []
+    with (
+        mock.patch("two_towers_model.utils.callbacks.connect_remote_mlflow"),
+        mock.patch(
+            "two_towers_model.utils.callbacks.mlflow.log_metrics",
+            side_effect=lambda metrics, step: logged.append(metrics),
+        ),
+    ):
+        history = model.fit(
+            as_dataset(data),
+            epochs=2,
+            verbose=0,
+            callbacks=[MLFlowLogging(export_path="unused")],
+        ).history
+    assert any("log_temperature" in v.name for v in model.trainable_variables)
+    temperature = float(np.exp(model._log_temperature.numpy()))
+    assert temperature != 0.2  # trained
+    assert len(history["epoch_temperature"]) == 2
+    epoch_logs = [metrics for metrics in logged if "val_loss" in metrics]
+    assert [m["epoch_temperature"] for m in epoch_logs] == history["epoch_temperature"]
+
+
+def test_linear_warmup_ramps_then_holds(data):
+    from two_towers_model.utils.callbacks import LinearWarmup
+
+    model = make_model(data)
+    model.compile(optimizer=tf.keras.optimizers.Adam(0.01))
+    rates = []
+
+    class Record(tf.keras.callbacks.Callback):
+        def on_train_batch_begin(self, batch, logs=None):
+            rates.append(float(self.model.optimizer.learning_rate.numpy()))
+
+    model.fit(
+        as_dataset(data),  # 3 batches per epoch
+        epochs=2,
+        verbose=0,
+        callbacks=[LinearWarmup(target=0.01, steps=4), Record()],
+    )
+    np.testing.assert_allclose(rates, [0.0025, 0.005, 0.0075, 0.01, 0.01, 0.01])
+
+
+def test_export_with_learnable_temperature(data, tmp_path):
+    from two_towers_model.utils.export import export_two_tower_model
+
+    model = make_model(data, temperature=0.2, learnable_temperature=True)
+    model.compile(optimizer=tf.keras.optimizers.Adam(0.01))
+    # fit + validation: both epoch-mean trackers (loss, temperature) get their variables
+    model.fit(as_dataset(data), validation_data=as_dataset(data), epochs=1, verbose=0)
+    user_columns, item_columns = input_columns(USER_CONFIG), input_columns(ITEM_CONFIG)
+    export_two_tower_model(
+        model,
+        data[user_columns].drop_duplicates("user_id"),
+        data[item_columns].drop_duplicates("item_id"),
+        user_columns,
+        item_columns,
+        str(tmp_path),
+    )
+    weights = np.load(tmp_path / "weights.npz")
+    assert any("log_temperature" in name for name in weights.files)
+    assert not any(name.split("/")[-1] in ("total", "count") for name in weights.files)

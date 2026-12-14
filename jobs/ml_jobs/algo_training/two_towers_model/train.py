@@ -28,7 +28,7 @@ from commons.data_collect_queries import read_from_gcs
 from commons.mlflow_tools import connect_remote_mlflow, get_mlflow_experiment
 from two_towers_model.models.match_model import MatchModel
 from two_towers_model.models.two_towers_model import TEMPERATURE, TwoTowersModel
-from two_towers_model.utils.callbacks import MLFlowLogging
+from two_towers_model.utils.callbacks import LinearWarmup, MLFlowLogging
 from two_towers_model.utils.export import export_two_tower_model
 from two_towers_model.utils.k_core import distinct_pairs, k_core
 from two_towers_model.utils.logging import get_git_current_branch
@@ -56,6 +56,11 @@ TRAINING_DEFAULTS = {
     "learning_rate": LEARNING_RATE,
     "temperature": TEMPERATURE,
     "remove_accidental_hits": False,
+    # linear ramp of the learning rate over the first epochs (0: none)
+    "warmup_epochs": 0.0,
+    # Learnable (or annealed) temperature: only with enough user features to tell
+    # users apart; otherwise a sharper softmax fits noise (see README, Training options)
+    "learnable_temperature": False,
 }
 
 
@@ -64,12 +69,13 @@ def training_options(config: dict) -> dict:
 
     >>> training_options({})["learning_rate"]
     0.1
-    >>> sorted(training_options({"training": {"temperature": 0.2}}).items())
-    [('learning_rate', 0.1), ('remove_accidental_hits', False), ('temperature', 0.2)]
+    >>> options = training_options({"training": {"temperature": 0.2}})
+    >>> options["temperature"], options["learning_rate"], options["warmup_epochs"]
+    (0.2, 0.1, 0.0)
     >>> training_options({"training": {"learning_rat": 0.01}})
     Traceback (most recent call last):
     ...
-    ValueError: Unknown training options ['learning_rat']: use some of ['learning_rate', 'remove_accidental_hits', 'temperature']
+    ValueError: Unknown training options ['learning_rat']: use some of ['learnable_temperature', 'learning_rate', 'remove_accidental_hits', 'temperature', 'warmup_epochs']
     """
     options = config.get("training", {})
     unknown = sorted(set(options) - set(TRAINING_DEFAULTS))
@@ -77,7 +83,10 @@ def training_options(config: dict) -> dict:
         raise ValueError(
             f"Unknown training options {unknown}: use some of {sorted(TRAINING_DEFAULTS)}"
         )
-    return {**TRAINING_DEFAULTS, **options}
+    options = {**TRAINING_DEFAULTS, **options}
+    if options["warmup_epochs"] < 0:
+        raise ValueError(f"warmup_epochs must be >= 0, got {options['warmup_epochs']}")
+    return options
 
 
 def load_training_options(config_file_name: str) -> dict:
@@ -346,6 +355,7 @@ def train_two_tower_model(
     validation_steps: int,
     run_id: int,
     learning_rate: float = LEARNING_RATE,
+    warmup_steps: int = 0,
 ):
     """
     Trains a two-tower model with early stopping and learning rate reduction.
@@ -383,7 +393,12 @@ def train_two_tower_model(
         steps_per_epoch=training_steps,
         validation_data=validation_dataset,
         validation_steps=validation_steps,
-        callbacks=[
+        callbacks=(
+            [LinearWarmup(target=learning_rate, steps=warmup_steps)]
+            if warmup_steps > 0
+            else []
+        )
+        + [
             tf.keras.callbacks.ReduceLROnPlateau(
                 monitor="val_epoch_loss",
                 factor=0.5,
@@ -525,6 +540,7 @@ def train(
         id_vocabularies=vocabularies,
         temperature=options["temperature"],
         remove_accidental_hits=options["remove_accidental_hits"],
+        learnable_temperature=options["learnable_temperature"],
     )
 
     logger.info("Training Model")
@@ -538,6 +554,7 @@ def train(
         validation_steps=validation_steps,
         run_id=run_id,
         learning_rate=options["learning_rate"],
+        warmup_steps=round(options["warmup_epochs"] * training_steps),
     )
 
     logger.info("Compute embeddings and save Model")

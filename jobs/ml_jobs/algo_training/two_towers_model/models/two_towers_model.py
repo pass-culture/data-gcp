@@ -15,6 +15,8 @@ from two_towers_model.utils.layers import (
 )
 
 TEMPERATURE = 0.05
+# Lower bound of a learnable temperature (CLIP clips its logit scale at 100)
+LEARNABLE_TEMPERATURE_MIN = 0.01
 
 
 def block_input_columns(features_config: dict) -> dict:
@@ -44,9 +46,13 @@ class TwoTowersModel(tfrs.models.Model):
         id_vocabularies: dict = None,
         temperature: float = TEMPERATURE,
         remove_accidental_hits: bool = False,
+        learnable_temperature: bool = False,
     ):
         """temperature: the in-batch softmax scores are divided by it (lower = sharper).
-                remove_accidental_hits: in the in-batch softmax, ignore the other rows of the
+                learnable_temperature: learn the temperature, starting from `temperature`, as
+        log(temperature) clipped to [LEARNABLE_TEMPERATURE_MIN, 1] (as in CLIP); its
+        epoch mean is logged as "epoch_temperature".
+        remove_accidental_hits: in the in-batch softmax, ignore the other rows of the
                 batch that have the same item as the positive: they are not negatives.
         user_columns / item_columns: the data columns each tower reads (a
                 "vector_lookup" feature reads its "input" column, e.g. item_id).
@@ -58,6 +64,15 @@ class TwoTowersModel(tfrs.models.Model):
         super().__init__()
         self._temperature = float(temperature)
         self._remove_accidental_hits = bool(remove_accidental_hits)
+        self._learnable_temperature = bool(learnable_temperature)
+        if self._learnable_temperature:
+            self._log_temperature = tf.Variable(
+                np.log(self._temperature),
+                dtype=tf.float32,
+                trainable=True,
+                name="log_temperature",
+            )
+            self._temperature_tracker = tf.keras.metrics.Mean(name="epoch_temperature")
         # Mean of the loss over the epoch's batches, logged by Keras as "epoch_loss"
         # (training) and "val_epoch_loss" (whole validation set). Keras' own "loss" /
         # "val_loss" are the last batch's value only: TFRS returns the batch loss.
@@ -115,7 +130,8 @@ class TwoTowersModel(tfrs.models.Model):
                 reduction=tf.keras.losses.Reduction.SUM_OVER_BATCH_SIZE,
             ),
             metrics=self.get_metrics(item_dataset) if item_dataset else None,
-            temperature=self._temperature,
+            # A learnable temperature is applied in compute_loss instead
+            temperature=None if self._learnable_temperature else self._temperature,
             remove_accidental_hits=self._remove_accidental_hits,
         )
 
@@ -182,6 +198,16 @@ class TwoTowersModel(tfrs.models.Model):
         user_embeddings = self.user_model(user_features, training=training)
         item_embeddings = self.item_model(item_features, training=training)
 
+        if self._learnable_temperature:
+            # TFRS divides the scores by the temperature, then applies the log-Q
+            # correction: dividing the user embeddings by it is the same.
+            temperature = tf.exp(
+                tf.clip_by_value(
+                    self._log_temperature, np.log(LEARNABLE_TEMPERATURE_MIN), 0.0
+                )
+            )
+            user_embeddings = user_embeddings / temperature
+            self._temperature_tracker.update_state(temperature)
         loss = self.task(
             query_embeddings=user_embeddings,
             candidate_embeddings=item_embeddings,

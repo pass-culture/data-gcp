@@ -35,7 +35,36 @@ class MLFlowLogging(tf.keras.callbacks.Callback):
                     # means over all the epoch's batches / the whole validation set
                     "epoch_loss": logs.get("epoch_loss", 0),
                     "val_epoch_loss": logs.get("val_epoch_loss", 0),
+                    # epoch mean of a learnable temperature (absent otherwise)
+                    **{
+                        name: logs[name]
+                        for name in ("epoch_temperature",)
+                        if name in logs
+                    },
                 }
             ),
             step=self.total_epoch,
         )
+
+
+class LinearWarmup(tf.keras.callbacks.Callback):
+    """Raises the learning rate linearly from target / steps to `target` over the
+    first `steps` training steps, then leaves it alone (ReduceLROnPlateau can lower
+    it afterwards). Keeps Adam's first updates small while its per-parameter
+    statistics are estimated from few gradients."""
+
+    def __init__(self, target: float, steps: int):
+        super().__init__()
+        if steps <= 0:
+            raise ValueError(f"LinearWarmup steps must be > 0, got {steps}")
+        self.target = float(target)
+        self.steps = int(steps)
+        self.step = 0
+
+    def on_train_batch_begin(self, batch, logs=None):
+        if self.step < self.steps:
+            tf.keras.backend.set_value(
+                self.model.optimizer.learning_rate,
+                self.target * (self.step + 1) / self.steps,
+            )
+        self.step += 1

@@ -58,10 +58,13 @@ def export_tower(
 
 
 def model_weights(model: tf.keras.Model) -> dict[str, np.ndarray]:
-    """Every weight of the model by variable name (lookup tables are not variables)."""
+    """Every weight of the model by variable name. Lookup tables are not variables;
+    the accumulators of the metrics (e.g. the epoch-mean trackers' "total" and
+    "count", same names in each tracker) are training state, not weights."""
+    metric_variables = {id(v) for metric in model.metrics for v in metric.variables}
     weights = {}
     for variable in model.variables:
-        if not isinstance(variable, tf.Variable):
+        if not isinstance(variable, tf.Variable) or id(variable) in metric_variables:
             continue
         name = variable.name.removesuffix(":0")
         if name in weights:

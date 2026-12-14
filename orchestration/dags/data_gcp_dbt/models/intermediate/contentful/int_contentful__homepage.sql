@@ -4,24 +4,24 @@ with
             date_imported,
             id as home_id,
             title as home_name,
-            replace(modules, '\"', "") as module_id
+            replace(modules, '"', '') as module_id
         from
-            {{ source("raw", "contentful_entry") }},
+            {{ source("raw_eu9", "contentful_entry") }},
             unnest(json_extract_array(modules, '$')) as modules
-        where content_type = "homepageNatif"
+        where content_type = 'homepageNatif'
     ),
 
     home_and_modules as (
         select
-            date(home.date_imported) as date,
             home_id,
             home_name,
             title as module_name,
             module_id,
-            content_type
+            content_type,
+            date(home.date_imported) as date
         from home
         left join
-            {{ source("raw", "contentful_entry") }} module
+            {{ source("raw_eu9", "contentful_entry") }} as module
             on home.module_id = module.id
             and home.date_imported = module.date_imported
     )

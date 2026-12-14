@@ -11,7 +11,7 @@ select
     instructors,
     applicant_department,
     applicant_postal_code
-from {{ source("raw", "raw_dms_jeunes") }}
+from {{ source("raw_eu9", "raw_dms_jeunes") }}
 qualify
     row_number() over (
         partition by application_number order by update_date desc, last_update_at desc

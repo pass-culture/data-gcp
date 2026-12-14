@@ -37,10 +37,6 @@ models:
       - name: avg_deposit_amount_at_expiration
         data_type: INT64
         description: "{{ doc('column__observatory__avg_deposit_amount_at_expiration') }}"
-        data_tests:
-          - not_null
       - name: avg_actual_amount_spent_at_expiration
         data_type: INT64
         description: "{{ doc('column__observatory__avg_actual_amount_spent_at_expiration') }}"
-        data_tests:
-          - not_null

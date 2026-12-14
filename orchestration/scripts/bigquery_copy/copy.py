@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import logging
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 
 from google.cloud import bigquery
 
 from .config import (
     COPY_JOB_POLL_INTERVAL_SECONDS,
+    DEFAULT_COPY_PARALLELISM,
     ESTIMATED_TRANSFER_USD_PER_GIB,
     CopyPlan,
     DagCopyConfig,
@@ -133,37 +135,42 @@ def wait_for_job(job: bigquery.job.CopyJob) -> None:
     )
 
 
-def get_partition_bounds(
+def get_partition_row_counts(
     client: bigquery.Client,
     table_ref: bigquery.TableReference,
     location: str,
-) -> tuple[str | None, str | None]:
-    """Return the first and last partition for a table."""
+) -> dict[str, int]:
+    """Return {partition_id: total_rows} from metadata (no table scan)."""
 
     query = f"""
-        SELECT
-            MIN(partition_id) AS first_partition,
-            MAX(partition_id) AS last_partition
+        SELECT partition_id, total_rows
         FROM `{table_ref.project}.{table_ref.dataset_id}.INFORMATION_SCHEMA.PARTITIONS`
         WHERE table_name = @table_name
     """
     job_config = bigquery.QueryJobConfig(
         query_parameters=[
-            bigquery.ScalarQueryParameter(
-                "table_name",
-                "STRING",
-                table_ref.table_id,
-            )
+            bigquery.ScalarQueryParameter("table_name", "STRING", table_ref.table_id)
         ]
     )
-    result = next(
-        client.query(query, location=location, job_config=job_config).result(),
-        None,
-    )
-    if result is None:
-        return None, None
+    rows = client.query(query, location=location, job_config=job_config).result()
+    return {row.partition_id: row.total_rows or 0 for row in rows}
 
-    return result.first_partition, result.last_partition
+
+def get_content_fingerprint(
+    client: bigquery.Client,
+    table_ref: bigquery.TableReference,
+    location: str,
+) -> tuple[int, int | None]:
+    """Return (row_count, order-independent hash of every row). Full table scan."""
+
+    query = f"""
+        SELECT
+            COUNT(*) AS row_count,
+            BIT_XOR(FARM_FINGERPRINT(TO_JSON_STRING(t))) AS fingerprint
+        FROM `{table_ref.project}.{table_ref.dataset_id}.{table_ref.table_id}` AS t
+    """
+    row = next(iter(client.query(query, location=location).result()))
+    return row.row_count, row.fingerprint
 
 
 def check_copy_succeeded(
@@ -174,12 +181,14 @@ def check_copy_succeeded(
     destination_table: bigquery.Table,
     source_location: str,
     destination_location: str,
+    deep_check_max_bytes: int = 0,
 ) -> None:
     """
     Checks:
     - row count
     - schema names/types/modes
-    - first and last partition for time-partitioned tables
+    - row count of every partition (time or range partitioned tables)
+    - optional content fingerprint for tables up to ``deep_check_max_bytes``
     """
 
     if source_table.num_rows != destination_table.num_rows:
@@ -187,11 +196,7 @@ def check_copy_succeeded(
             f"Row count mismatch after copy for {source_ref.path}: "
             f"{source_table.num_rows} != {destination_table.num_rows}"
         )
-
-    LOGGER.info(
-        "%s rows copied",
-        destination_table.num_rows,
-    )
+    LOGGER.info("%s rows copied", destination_table.num_rows)
 
     source_schema = {
         field.name: (field.field_type, field.mode) for field in source_table.schema
@@ -212,31 +217,49 @@ def check_copy_succeeded(
             f"type_mismatches={type_mismatches}"
         )
 
-    source_is_partitioned = source_table.time_partitioning is not None
+    is_partitioned = (
+        source_table.time_partitioning is not None
+        or source_table.range_partitioning is not None
+    )
+    if is_partitioned:
+        source_partitions = get_partition_row_counts(
+            client, source_ref, source_location
+        )
+        destination_partitions = get_partition_row_counts(
+            client, destination_ref, destination_location
+        )
+        mismatches = sorted(
+            partition_id
+            for partition_id in set(source_partitions) | set(destination_partitions)
+            if source_partitions.get(partition_id)
+            != destination_partitions.get(partition_id)
+        )
+        if mismatches:
+            raise ValueError(
+                f"Partition mismatch after copy for {source_ref.path}: "
+                f"{len(mismatches)} partition(s) differ, first ones: {mismatches[:10]}"
+            )
+        LOGGER.info("%s partition(s) checked", len(source_partitions))
 
-    if not source_is_partitioned:
+    if not deep_check_max_bytes:
+        return
+    if (source_table.num_bytes or 0) > deep_check_max_bytes:
+        LOGGER.info(
+            "Content fingerprint skipped for %s (bigger than the deep check limit)",
+            source_ref.path,
+        )
         return
 
-    source_first_partition, source_last_partition = get_partition_bounds(
-        client,
-        source_ref,
-        source_location,
+    source_fingerprint = get_content_fingerprint(client, source_ref, source_location)
+    destination_fingerprint = get_content_fingerprint(
+        client, destination_ref, destination_location
     )
-    destination_first_partition, destination_last_partition = get_partition_bounds(
-        client,
-        destination_ref,
-        destination_location,
-    )
-
-    if (
-        source_first_partition != destination_first_partition
-        or source_last_partition != destination_last_partition
-    ):
+    if source_fingerprint != destination_fingerprint:
         raise ValueError(
-            "Partition bounds mismatch after copy for "
-            f"{source_ref.path}: source=({source_first_partition}, {source_last_partition}), "
-            f"destination=({destination_first_partition}, {destination_last_partition})"
+            f"Content fingerprint mismatch after copy for {source_ref.path}: "
+            f"{source_fingerprint} != {destination_fingerprint}"
         )
+    LOGGER.info("Content fingerprint OK for %s", source_ref.path)
 
 
 def copy_table(
@@ -248,6 +271,7 @@ def copy_table(
     source_location: str,
     destination_location: str,
     job_log_table: bigquery.TableReference | None = None,
+    deep_check_max_bytes: int = 0,
 ) -> None:
     """Copy one table from the source project to the destination project."""
 
@@ -342,6 +366,7 @@ def copy_table(
             destination_table,
             source_location,
             destination_location,
+            deep_check_max_bytes=deep_check_max_bytes,
         )
         copy_status = "SUCCESS"
         LOGGER.info(
@@ -401,8 +426,10 @@ def copy_dag_tables(
     dag_copy_config: DagCopyConfig,
     job_log_config: JobLogConfig | None = None,
     assume_yes: bool = False,
+    parallelism: int = DEFAULT_COPY_PARALLELISM,
+    deep_check_max_gib: float = 0,
 ) -> None:
-    """Copy every table declared for a migrated DAG."""
+    """Copy every table declared for a migrated DAG, several tables at a time."""
 
     if not dag_copy_config.has_tables:
         LOGGER.info("No tables to copy for this DAG.")
@@ -421,18 +448,21 @@ def copy_dag_tables(
         environment.destination_project,
         job_log_config or JobLogConfig(),
     )
+    deep_check_max_bytes = int(deep_check_max_gib * 1024**3)
+    max_workers = max(1, min(parallelism, len(plan.tables)))
+    LOGGER.info(
+        "Copying %s table(s) with %s parallel worker(s) (%s -> %s)",
+        len(plan.tables),
+        max_workers,
+        environment.source_project,
+        environment.destination_project,
+    )
 
     failed_tables: list[str] = []
-    for table in plan.tables:
-        LOGGER.info(
-            "Copying %s.%s (%s -> %s)",
-            table.dataset,
-            table.table_name,
-            environment.source_project,
-            environment.destination_project,
-        )
-        try:
-            copy_table(
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        futures = {
+            executor.submit(
+                copy_table,
                 client,
                 environment,
                 dag_name,
@@ -441,16 +471,23 @@ def copy_dag_tables(
                 table.source_location,
                 table.destination_location,
                 job_log_table,
-            )
-        except Exception:
-            LOGGER.exception(
-                "Failed to copy %s.%s; continuing with remaining tables.",
-                table.dataset,
-                table.table_name,
-            )
-            failed_tables.append(f"{table.dataset}.{table.table_name}")
+                deep_check_max_bytes,
+            ): f"{table.dataset}.{table.table_name}"
+            for table in plan.tables
+        }
+        for future in as_completed(futures):
+            table_label = futures[future]
+            try:
+                future.result()
+            except Exception:
+                LOGGER.exception(
+                    "Failed to copy %s; continuing with remaining tables.",
+                    table_label,
+                )
+                failed_tables.append(table_label)
 
     if failed_tables:
         raise RuntimeError(
-            f"Copy failed for {len(failed_tables)} table(s): {', '.join(failed_tables)}"
+            f"Copy failed for {len(failed_tables)} table(s): {', '.join(sorted(failed_tables))}"
         )
+    LOGGER.info("All %s table(s) copied and checked.", len(plan.tables))

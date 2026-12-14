@@ -8,6 +8,7 @@ from google.cloud import bigquery
 
 from .config import (
     DEFAULT_CONFIG_PATH,
+    DEFAULT_COPY_PARALLELISM,
     JobLogConfig,
     load_dag_copy_config,
     load_environment_config,
@@ -51,6 +52,21 @@ def main() -> None:
         action="store_true",
         help="Skip the confirmation prompt and start the copy immediately.",
     )
+    parser.add_argument(
+        "--parallel",
+        type=int,
+        default=DEFAULT_COPY_PARALLELISM,
+        help="Number of tables copied at the same time.",
+    )
+    parser.add_argument(
+        "--deep-check-max-gib",
+        type=float,
+        default=0,
+        help=(
+            "Also compare a content fingerprint (hash of every row) for tables up to this "
+            "size in GiB. Full scan of source and destination, billed as a query. 0 = off."
+        ),
+    )
     args = parser.parse_args()
 
     if args.list_copy_jobs:
@@ -76,6 +92,8 @@ def main() -> None:
         dag_copy_config,
         JobLogConfig(),
         assume_yes=args.yes,
+        parallelism=args.parallel,
+        deep_check_max_gib=args.deep_check_max_gib,
     )
 
 

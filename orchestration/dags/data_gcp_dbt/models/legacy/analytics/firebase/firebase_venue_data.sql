@@ -31,6 +31,8 @@ with
                 -- recalculate latest day's data + previous
                 and date(event_date)
                 >= date_sub(date(_dbt_max_partition), interval 1 day)
+            {% else %}
+                and date(event_date) >= date_sub(date("{{ ds() }}"), interval 24 month)
             {% endif %}
     ),
 

@@ -48,13 +48,13 @@ MUSIC_IDS_KEY = "music_ids"
 
 WIKIDATA_ENTITY_PREFIX = r"https?://www\.wikidata\.org/entity/"
 
-# QLever (https://qlever.cs.uni-freiburg.de/api/wikidata) HTTP client settings.
-QLEVER_ENDPOINT = "https://qlever.cs.uni-freiburg.de/api/wikidata"
-QLEVER_HEADERS = {
+# Wikidata SPARQL endpoint HTTP client settings.
+WIKIDATA_SPARQL_ENDPOINT = "https://query-next.wikidata.org/sparql"
+WIKIDATA_SPARQL_HEADERS = {
     "Accept": "text/csv",
     "Content-Type": "application/sparql-query",
     # Same identification string used for other external APIs (see
-    # src.similarity.constants.WIKIMEDIA_REQUEST_HEADER) — good practice for any
-    # shared third-party endpoint, and QLever's own docs ask for one explicitly.
+    # src.similarity.constants.WIKIMEDIA_REQUEST_HEADER). Required: Wikimedia
+    # rejects generic user agents (e.g. python-requests) with a 403.
     "User-Agent": "PassCulture/1.0 (https://passculture.app; contact@passculture.app) Python/requests",
 }

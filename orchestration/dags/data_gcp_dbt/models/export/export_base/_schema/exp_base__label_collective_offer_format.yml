@@ -1,0 +1,18 @@
+version: 2
+
+models:
+  - name: exp_base__label_collective_offer_format
+    description: "{{ doc('description__exp_base__label_collective_offer_format') }}"
+    columns:
+      - name: collective_offer_format
+        data_type: STRING
+        description: "{{ doc('column__collective_booking_offer_format') }}"
+        data_tests:
+          - unique
+          - not_null
+      - name: collective_offer_format_label
+        data_type: STRING
+        description: "{{ doc('column__export_base__collective_offer_format_label') }}"
+        data_tests:
+          - unique
+          - not_null

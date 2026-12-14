@@ -59,7 +59,6 @@ with
                 then u.user_birth_date
                 when u.user_role is null
                 then u.user_birth_date
-                else null
             end as user_birth_date,
             u.user_school_type,
             u.user_is_active,

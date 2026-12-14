@@ -79,7 +79,7 @@ dag = DAG(
             type="string",
         ),
         "send_slack_report": Param(
-            default=True if ENV_SHORT_NAME == "prod" else False,
+            default=ENV_SHORT_NAME in ("prod", "prd"),
             type="boolean",
         ),
         "slack_group_alerts_by": Param(
@@ -156,7 +156,9 @@ create_elementary_report = GenerateElementaryReportOperator(
     report_file_path="elementary_reports/{{ execution_date.year }}/elementary_report_{{ execution_date.strftime('%Y%m%d') }}.html",
     days_back=14,
     trigger_rule="none_failed_min_one_success",
-    queue="heavy" if (ENV_SHORT_NAME == "prod" and not LOCAL_ENV) else "default",
+    queue="heavy"
+    if (ENV_SHORT_NAME in ("prod", "prd") and not LOCAL_ENV)
+    else "default",
     dag=dag,
 )
 

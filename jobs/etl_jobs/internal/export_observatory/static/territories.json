@@ -1,0 +1,1291 @@
+[
+  {
+    "code": "FR",
+    "level": "country",
+    "slug": "france",
+    "label": "France",
+    "label_in": "en France",
+    "parent": null,
+    "children": [
+      "R84",
+      "R27",
+      "R53",
+      "R24",
+      "R94",
+      "R44",
+      "R32",
+      "R11",
+      "R28",
+      "R75",
+      "R76",
+      "R52",
+      "R93",
+      "R01",
+      "R03",
+      "R04",
+      "R02",
+      "R06",
+      "COM"
+    ],
+    "insee_code": null
+  },
+  {
+    "code": "R11",
+    "level": "region",
+    "slug": "ile-de-france",
+    "label": "Île-de-France",
+    "label_in": "en Île-de-France",
+    "parent": "FR",
+    "children": [
+      "D75",
+      "D77",
+      "D78",
+      "D91",
+      "D92",
+      "D93",
+      "D94",
+      "D95"
+    ],
+    "insee_code": "11"
+  },
+  {
+    "code": "R24",
+    "level": "region",
+    "slug": "centre-val-de-loire",
+    "label": "Centre-Val de Loire",
+    "label_in": "en Centre-Val de Loire",
+    "parent": "FR",
+    "children": [
+      "D18",
+      "D28",
+      "D36",
+      "D37",
+      "D41",
+      "D45"
+    ],
+    "insee_code": "24"
+  },
+  {
+    "code": "R27",
+    "level": "region",
+    "slug": "bourgogne-franche-comte",
+    "label": "Bourgogne-Franche-Comté",
+    "label_in": "en Bourgogne-Franche-Comté",
+    "parent": "FR",
+    "children": [
+      "D21",
+      "D25",
+      "D39",
+      "D58",
+      "D70",
+      "D71",
+      "D89",
+      "D90"
+    ],
+    "insee_code": "27"
+  },
+  {
+    "code": "R28",
+    "level": "region",
+    "slug": "normandie",
+    "label": "Normandie",
+    "label_in": "en Normandie",
+    "parent": "FR",
+    "children": [
+      "D14",
+      "D27",
+      "D50",
+      "D61",
+      "D76"
+    ],
+    "insee_code": "28"
+  },
+  {
+    "code": "R32",
+    "level": "region",
+    "slug": "hauts-de-france",
+    "label": "Hauts-de-France",
+    "label_in": "dans les Hauts-de-France",
+    "parent": "FR",
+    "children": [
+      "D02",
+      "D59",
+      "D60",
+      "D62",
+      "D80"
+    ],
+    "insee_code": "32"
+  },
+  {
+    "code": "R44",
+    "level": "region",
+    "slug": "grand-est",
+    "label": "Grand Est",
+    "label_in": "dans le Grand Est",
+    "parent": "FR",
+    "children": [
+      "D08",
+      "D10",
+      "D51",
+      "D52",
+      "D54",
+      "D55",
+      "D57",
+      "D67",
+      "D68",
+      "D88"
+    ],
+    "insee_code": "44"
+  },
+  {
+    "code": "R52",
+    "level": "region",
+    "slug": "pays-de-la-loire",
+    "label": "Pays de la Loire",
+    "label_in": "dans les Pays de la Loire",
+    "parent": "FR",
+    "children": [
+      "D44",
+      "D49",
+      "D53",
+      "D72",
+      "D85"
+    ],
+    "insee_code": "52"
+  },
+  {
+    "code": "R53",
+    "level": "region",
+    "slug": "bretagne",
+    "label": "Bretagne",
+    "label_in": "en Bretagne",
+    "parent": "FR",
+    "children": [
+      "D22",
+      "D29",
+      "D35",
+      "D56"
+    ],
+    "insee_code": "53"
+  },
+  {
+    "code": "R75",
+    "level": "region",
+    "slug": "nouvelle-aquitaine",
+    "label": "Nouvelle-Aquitaine",
+    "label_in": "en Nouvelle-Aquitaine",
+    "parent": "FR",
+    "children": [
+      "D16",
+      "D17",
+      "D19",
+      "D23",
+      "D24",
+      "D33",
+      "D40",
+      "D47",
+      "D64",
+      "D79",
+      "D86",
+      "D87"
+    ],
+    "insee_code": "75"
+  },
+  {
+    "code": "R76",
+    "level": "region",
+    "slug": "occitanie",
+    "label": "Occitanie",
+    "label_in": "en Occitanie",
+    "parent": "FR",
+    "children": [
+      "D09",
+      "D11",
+      "D12",
+      "D30",
+      "D31",
+      "D32",
+      "D34",
+      "D46",
+      "D48",
+      "D65",
+      "D66",
+      "D81",
+      "D82"
+    ],
+    "insee_code": "76"
+  },
+  {
+    "code": "R84",
+    "level": "region",
+    "slug": "auvergne-rhone-alpes",
+    "label": "Auvergne-Rhône-Alpes",
+    "label_in": "en Auvergne-Rhône-Alpes",
+    "parent": "FR",
+    "children": [
+      "D01",
+      "D03",
+      "D07",
+      "D15",
+      "D26",
+      "D38",
+      "D42",
+      "D43",
+      "D63",
+      "D69",
+      "D73",
+      "D74"
+    ],
+    "insee_code": "84"
+  },
+  {
+    "code": "R93",
+    "level": "region",
+    "slug": "provence-alpes-cote-d-azur",
+    "label": "Provence-Alpes-Côte d’Azur",
+    "label_in": "en Provence-Alpes-Côte d’Azur",
+    "parent": "FR",
+    "children": [
+      "D04",
+      "D05",
+      "D06",
+      "D13",
+      "D83",
+      "D84"
+    ],
+    "insee_code": "93"
+  },
+  {
+    "code": "R94",
+    "level": "region",
+    "slug": "corse",
+    "label": "Corse",
+    "label_in": "en Corse",
+    "parent": "FR",
+    "children": [
+      "D2A",
+      "D2B"
+    ],
+    "insee_code": "94"
+  },
+  {
+    "code": "R01",
+    "level": "drom",
+    "slug": "guadeloupe",
+    "label": "Guadeloupe",
+    "label_in": "en Guadeloupe",
+    "parent": "FR",
+    "children": [],
+    "insee_code": "01"
+  },
+  {
+    "code": "R02",
+    "level": "drom",
+    "slug": "martinique",
+    "label": "Martinique",
+    "label_in": "en Martinique",
+    "parent": "FR",
+    "children": [],
+    "insee_code": "02"
+  },
+  {
+    "code": "R03",
+    "level": "drom",
+    "slug": "guyane",
+    "label": "Guyane",
+    "label_in": "en Guyane",
+    "parent": "FR",
+    "children": [],
+    "insee_code": "03"
+  },
+  {
+    "code": "R04",
+    "level": "drom",
+    "slug": "la-reunion",
+    "label": "La Réunion",
+    "label_in": "à La Réunion",
+    "parent": "FR",
+    "children": [],
+    "insee_code": "04"
+  },
+  {
+    "code": "R06",
+    "level": "drom",
+    "slug": "mayotte",
+    "label": "Mayotte",
+    "label_in": "à Mayotte",
+    "parent": "FR",
+    "children": [],
+    "insee_code": "06"
+  },
+  {
+    "code": "COM",
+    "level": "com",
+    "slug": "collectivites-d-outre-mer",
+    "label": "Collectivités d’outre-mer",
+    "label_in": "dans les collectivités d’outre-mer",
+    "parent": "FR",
+    "children": [],
+    "insee_code": null
+  },
+  {
+    "code": "D01",
+    "level": "department",
+    "slug": "ain",
+    "label": "Ain",
+    "label_in": "dans l’Ain",
+    "parent": "R84",
+    "children": [],
+    "insee_code": "01"
+  },
+  {
+    "code": "D02",
+    "level": "department",
+    "slug": "aisne",
+    "label": "Aisne",
+    "label_in": "dans l’Aisne",
+    "parent": "R32",
+    "children": [],
+    "insee_code": "02"
+  },
+  {
+    "code": "D03",
+    "level": "department",
+    "slug": "allier",
+    "label": "Allier",
+    "label_in": "dans l’Allier",
+    "parent": "R84",
+    "children": [],
+    "insee_code": "03"
+  },
+  {
+    "code": "D04",
+    "level": "department",
+    "slug": "alpes-de-haute-provence",
+    "label": "Alpes-de-Haute-Provence",
+    "label_in": "dans les Alpes-de-Haute-Provence",
+    "parent": "R93",
+    "children": [],
+    "insee_code": "04"
+  },
+  {
+    "code": "D05",
+    "level": "department",
+    "slug": "hautes-alpes",
+    "label": "Hautes-Alpes",
+    "label_in": "dans les Hautes-Alpes",
+    "parent": "R93",
+    "children": [],
+    "insee_code": "05"
+  },
+  {
+    "code": "D06",
+    "level": "department",
+    "slug": "alpes-maritimes",
+    "label": "Alpes-Maritimes",
+    "label_in": "dans les Alpes-Maritimes",
+    "parent": "R93",
+    "children": [],
+    "insee_code": "06"
+  },
+  {
+    "code": "D07",
+    "level": "department",
+    "slug": "ardeche",
+    "label": "Ardèche",
+    "label_in": "en Ardèche",
+    "parent": "R84",
+    "children": [],
+    "insee_code": "07"
+  },
+  {
+    "code": "D08",
+    "level": "department",
+    "slug": "ardennes",
+    "label": "Ardennes",
+    "label_in": "dans les Ardennes",
+    "parent": "R44",
+    "children": [],
+    "insee_code": "08"
+  },
+  {
+    "code": "D09",
+    "level": "department",
+    "slug": "ariege",
+    "label": "Ariège",
+    "label_in": "en Ariège",
+    "parent": "R76",
+    "children": [],
+    "insee_code": "09"
+  },
+  {
+    "code": "D10",
+    "level": "department",
+    "slug": "aube",
+    "label": "Aube",
+    "label_in": "dans l’Aube",
+    "parent": "R44",
+    "children": [],
+    "insee_code": "10"
+  },
+  {
+    "code": "D11",
+    "level": "department",
+    "slug": "aude",
+    "label": "Aude",
+    "label_in": "dans l’Aude",
+    "parent": "R76",
+    "children": [],
+    "insee_code": "11"
+  },
+  {
+    "code": "D12",
+    "level": "department",
+    "slug": "aveyron",
+    "label": "Aveyron",
+    "label_in": "en Aveyron",
+    "parent": "R76",
+    "children": [],
+    "insee_code": "12"
+  },
+  {
+    "code": "D13",
+    "level": "department",
+    "slug": "bouches-du-rhone",
+    "label": "Bouches-du-Rhône",
+    "label_in": "dans les Bouches-du-Rhône",
+    "parent": "R93",
+    "children": [],
+    "insee_code": "13"
+  },
+  {
+    "code": "D14",
+    "level": "department",
+    "slug": "calvados",
+    "label": "Calvados",
+    "label_in": "dans le Calvados",
+    "parent": "R28",
+    "children": [],
+    "insee_code": "14"
+  },
+  {
+    "code": "D15",
+    "level": "department",
+    "slug": "cantal",
+    "label": "Cantal",
+    "label_in": "dans le Cantal",
+    "parent": "R84",
+    "children": [],
+    "insee_code": "15"
+  },
+  {
+    "code": "D16",
+    "level": "department",
+    "slug": "charente",
+    "label": "Charente",
+    "label_in": "en Charente",
+    "parent": "R75",
+    "children": [],
+    "insee_code": "16"
+  },
+  {
+    "code": "D17",
+    "level": "department",
+    "slug": "charente-maritime",
+    "label": "Charente-Maritime",
+    "label_in": "en Charente-Maritime",
+    "parent": "R75",
+    "children": [],
+    "insee_code": "17"
+  },
+  {
+    "code": "D18",
+    "level": "department",
+    "slug": "cher",
+    "label": "Cher",
+    "label_in": "dans le Cher",
+    "parent": "R24",
+    "children": [],
+    "insee_code": "18"
+  },
+  {
+    "code": "D19",
+    "level": "department",
+    "slug": "correze",
+    "label": "Corrèze",
+    "label_in": "en Corrèze",
+    "parent": "R75",
+    "children": [],
+    "insee_code": "19"
+  },
+  {
+    "code": "D21",
+    "level": "department",
+    "slug": "cote-d-or",
+    "label": "Côte-d’Or",
+    "label_in": "en Côte-d’Or",
+    "parent": "R27",
+    "children": [],
+    "insee_code": "21"
+  },
+  {
+    "code": "D22",
+    "level": "department",
+    "slug": "cotes-d-armor",
+    "label": "Côtes-d’Armor",
+    "label_in": "dans les Côtes-d’Armor",
+    "parent": "R53",
+    "children": [],
+    "insee_code": "22"
+  },
+  {
+    "code": "D23",
+    "level": "department",
+    "slug": "creuse",
+    "label": "Creuse",
+    "label_in": "dans la Creuse",
+    "parent": "R75",
+    "children": [],
+    "insee_code": "23"
+  },
+  {
+    "code": "D24",
+    "level": "department",
+    "slug": "dordogne",
+    "label": "Dordogne",
+    "label_in": "en Dordogne",
+    "parent": "R75",
+    "children": [],
+    "insee_code": "24"
+  },
+  {
+    "code": "D25",
+    "level": "department",
+    "slug": "doubs",
+    "label": "Doubs",
+    "label_in": "dans le Doubs",
+    "parent": "R27",
+    "children": [],
+    "insee_code": "25"
+  },
+  {
+    "code": "D26",
+    "level": "department",
+    "slug": "drome",
+    "label": "Drôme",
+    "label_in": "dans la Drôme",
+    "parent": "R84",
+    "children": [],
+    "insee_code": "26"
+  },
+  {
+    "code": "D27",
+    "level": "department",
+    "slug": "eure",
+    "label": "Eure",
+    "label_in": "dans l’Eure",
+    "parent": "R28",
+    "children": [],
+    "insee_code": "27"
+  },
+  {
+    "code": "D28",
+    "level": "department",
+    "slug": "eure-et-loir",
+    "label": "Eure-et-Loir",
+    "label_in": "en Eure-et-Loir",
+    "parent": "R24",
+    "children": [],
+    "insee_code": "28"
+  },
+  {
+    "code": "D29",
+    "level": "department",
+    "slug": "finistere",
+    "label": "Finistère",
+    "label_in": "dans le Finistère",
+    "parent": "R53",
+    "children": [],
+    "insee_code": "29"
+  },
+  {
+    "code": "D2A",
+    "level": "department",
+    "slug": "corse-du-sud",
+    "label": "Corse-du-Sud",
+    "label_in": "en Corse-du-Sud",
+    "parent": "R94",
+    "children": [],
+    "insee_code": "2A"
+  },
+  {
+    "code": "D2B",
+    "level": "department",
+    "slug": "haute-corse",
+    "label": "Haute-Corse",
+    "label_in": "en Haute-Corse",
+    "parent": "R94",
+    "children": [],
+    "insee_code": "2B"
+  },
+  {
+    "code": "D30",
+    "level": "department",
+    "slug": "gard",
+    "label": "Gard",
+    "label_in": "dans le Gard",
+    "parent": "R76",
+    "children": [],
+    "insee_code": "30"
+  },
+  {
+    "code": "D31",
+    "level": "department",
+    "slug": "haute-garonne",
+    "label": "Haute-Garonne",
+    "label_in": "en Haute-Garonne",
+    "parent": "R76",
+    "children": [],
+    "insee_code": "31"
+  },
+  {
+    "code": "D32",
+    "level": "department",
+    "slug": "gers",
+    "label": "Gers",
+    "label_in": "dans le Gers",
+    "parent": "R76",
+    "children": [],
+    "insee_code": "32"
+  },
+  {
+    "code": "D33",
+    "level": "department",
+    "slug": "gironde",
+    "label": "Gironde",
+    "label_in": "en Gironde",
+    "parent": "R75",
+    "children": [],
+    "insee_code": "33"
+  },
+  {
+    "code": "D34",
+    "level": "department",
+    "slug": "herault",
+    "label": "Hérault",
+    "label_in": "dans l’Hérault",
+    "parent": "R76",
+    "children": [],
+    "insee_code": "34"
+  },
+  {
+    "code": "D35",
+    "level": "department",
+    "slug": "ille-et-vilaine",
+    "label": "Ille-et-Vilaine",
+    "label_in": "en Ille-et-Vilaine",
+    "parent": "R53",
+    "children": [],
+    "insee_code": "35"
+  },
+  {
+    "code": "D36",
+    "level": "department",
+    "slug": "indre",
+    "label": "Indre",
+    "label_in": "dans l’Indre",
+    "parent": "R24",
+    "children": [],
+    "insee_code": "36"
+  },
+  {
+    "code": "D37",
+    "level": "department",
+    "slug": "indre-et-loire",
+    "label": "Indre-et-Loire",
+    "label_in": "en Indre-et-Loire",
+    "parent": "R24",
+    "children": [],
+    "insee_code": "37"
+  },
+  {
+    "code": "D38",
+    "level": "department",
+    "slug": "isere",
+    "label": "Isère",
+    "label_in": "en Isère",
+    "parent": "R84",
+    "children": [],
+    "insee_code": "38"
+  },
+  {
+    "code": "D39",
+    "level": "department",
+    "slug": "jura",
+    "label": "Jura",
+    "label_in": "dans le Jura",
+    "parent": "R27",
+    "children": [],
+    "insee_code": "39"
+  },
+  {
+    "code": "D40",
+    "level": "department",
+    "slug": "landes",
+    "label": "Landes",
+    "label_in": "dans les Landes",
+    "parent": "R75",
+    "children": [],
+    "insee_code": "40"
+  },
+  {
+    "code": "D41",
+    "level": "department",
+    "slug": "loir-et-cher",
+    "label": "Loir-et-Cher",
+    "label_in": "en Loir-et-Cher",
+    "parent": "R24",
+    "children": [],
+    "insee_code": "41"
+  },
+  {
+    "code": "D42",
+    "level": "department",
+    "slug": "loire",
+    "label": "Loire",
+    "label_in": "dans la Loire",
+    "parent": "R84",
+    "children": [],
+    "insee_code": "42"
+  },
+  {
+    "code": "D43",
+    "level": "department",
+    "slug": "haute-loire",
+    "label": "Haute-Loire",
+    "label_in": "en Haute-Loire",
+    "parent": "R84",
+    "children": [],
+    "insee_code": "43"
+  },
+  {
+    "code": "D44",
+    "level": "department",
+    "slug": "loire-atlantique",
+    "label": "Loire-Atlantique",
+    "label_in": "en Loire-Atlantique",
+    "parent": "R52",
+    "children": [],
+    "insee_code": "44"
+  },
+  {
+    "code": "D45",
+    "level": "department",
+    "slug": "loiret",
+    "label": "Loiret",
+    "label_in": "dans le Loiret",
+    "parent": "R24",
+    "children": [],
+    "insee_code": "45"
+  },
+  {
+    "code": "D46",
+    "level": "department",
+    "slug": "lot",
+    "label": "Lot",
+    "label_in": "dans le Lot",
+    "parent": "R76",
+    "children": [],
+    "insee_code": "46"
+  },
+  {
+    "code": "D47",
+    "level": "department",
+    "slug": "lot-et-garonne",
+    "label": "Lot-et-Garonne",
+    "label_in": "en Lot-et-Garonne",
+    "parent": "R75",
+    "children": [],
+    "insee_code": "47"
+  },
+  {
+    "code": "D48",
+    "level": "department",
+    "slug": "lozere",
+    "label": "Lozère",
+    "label_in": "en Lozère",
+    "parent": "R76",
+    "children": [],
+    "insee_code": "48"
+  },
+  {
+    "code": "D49",
+    "level": "department",
+    "slug": "maine-et-loire",
+    "label": "Maine-et-Loire",
+    "label_in": "en Maine-et-Loire",
+    "parent": "R52",
+    "children": [],
+    "insee_code": "49"
+  },
+  {
+    "code": "D50",
+    "level": "department",
+    "slug": "manche",
+    "label": "Manche",
+    "label_in": "dans la Manche",
+    "parent": "R28",
+    "children": [],
+    "insee_code": "50"
+  },
+  {
+    "code": "D51",
+    "level": "department",
+    "slug": "marne",
+    "label": "Marne",
+    "label_in": "dans la Marne",
+    "parent": "R44",
+    "children": [],
+    "insee_code": "51"
+  },
+  {
+    "code": "D52",
+    "level": "department",
+    "slug": "haute-marne",
+    "label": "Haute-Marne",
+    "label_in": "en Haute-Marne",
+    "parent": "R44",
+    "children": [],
+    "insee_code": "52"
+  },
+  {
+    "code": "D53",
+    "level": "department",
+    "slug": "mayenne",
+    "label": "Mayenne",
+    "label_in": "en Mayenne",
+    "parent": "R52",
+    "children": [],
+    "insee_code": "53"
+  },
+  {
+    "code": "D54",
+    "level": "department",
+    "slug": "meurthe-et-moselle",
+    "label": "Meurthe-et-Moselle",
+    "label_in": "en Meurthe-et-Moselle",
+    "parent": "R44",
+    "children": [],
+    "insee_code": "54"
+  },
+  {
+    "code": "D55",
+    "level": "department",
+    "slug": "meuse",
+    "label": "Meuse",
+    "label_in": "dans la Meuse",
+    "parent": "R44",
+    "children": [],
+    "insee_code": "55"
+  },
+  {
+    "code": "D56",
+    "level": "department",
+    "slug": "morbihan",
+    "label": "Morbihan",
+    "label_in": "dans le Morbihan",
+    "parent": "R53",
+    "children": [],
+    "insee_code": "56"
+  },
+  {
+    "code": "D57",
+    "level": "department",
+    "slug": "moselle",
+    "label": "Moselle",
+    "label_in": "en Moselle",
+    "parent": "R44",
+    "children": [],
+    "insee_code": "57"
+  },
+  {
+    "code": "D58",
+    "level": "department",
+    "slug": "nievre",
+    "label": "Nièvre",
+    "label_in": "dans la Nièvre",
+    "parent": "R27",
+    "children": [],
+    "insee_code": "58"
+  },
+  {
+    "code": "D59",
+    "level": "department",
+    "slug": "nord",
+    "label": "Nord",
+    "label_in": "dans le Nord",
+    "parent": "R32",
+    "children": [],
+    "insee_code": "59"
+  },
+  {
+    "code": "D60",
+    "level": "department",
+    "slug": "oise",
+    "label": "Oise",
+    "label_in": "dans l’Oise",
+    "parent": "R32",
+    "children": [],
+    "insee_code": "60"
+  },
+  {
+    "code": "D61",
+    "level": "department",
+    "slug": "orne",
+    "label": "Orne",
+    "label_in": "dans l’Orne",
+    "parent": "R28",
+    "children": [],
+    "insee_code": "61"
+  },
+  {
+    "code": "D62",
+    "level": "department",
+    "slug": "pas-de-calais",
+    "label": "Pas-de-Calais",
+    "label_in": "dans le Pas-de-Calais",
+    "parent": "R32",
+    "children": [],
+    "insee_code": "62"
+  },
+  {
+    "code": "D63",
+    "level": "department",
+    "slug": "puy-de-dome",
+    "label": "Puy-de-Dôme",
+    "label_in": "dans le Puy-de-Dôme",
+    "parent": "R84",
+    "children": [],
+    "insee_code": "63"
+  },
+  {
+    "code": "D64",
+    "level": "department",
+    "slug": "pyrenees-atlantiques",
+    "label": "Pyrénées-Atlantiques",
+    "label_in": "dans les Pyrénées-Atlantiques",
+    "parent": "R75",
+    "children": [],
+    "insee_code": "64"
+  },
+  {
+    "code": "D65",
+    "level": "department",
+    "slug": "hautes-pyrenees",
+    "label": "Hautes-Pyrénées",
+    "label_in": "dans les Hautes-Pyrénées",
+    "parent": "R76",
+    "children": [],
+    "insee_code": "65"
+  },
+  {
+    "code": "D66",
+    "level": "department",
+    "slug": "pyrenees-orientales",
+    "label": "Pyrénées-Orientales",
+    "label_in": "dans les Pyrénées-Orientales",
+    "parent": "R76",
+    "children": [],
+    "insee_code": "66"
+  },
+  {
+    "code": "D67",
+    "level": "department",
+    "slug": "bas-rhin",
+    "label": "Bas-Rhin",
+    "label_in": "dans le Bas-Rhin",
+    "parent": "R44",
+    "children": [],
+    "insee_code": "67"
+  },
+  {
+    "code": "D68",
+    "level": "department",
+    "slug": "haut-rhin",
+    "label": "Haut-Rhin",
+    "label_in": "dans le Haut-Rhin",
+    "parent": "R44",
+    "children": [],
+    "insee_code": "68"
+  },
+  {
+    "code": "D69",
+    "level": "department",
+    "slug": "rhone",
+    "label": "Rhône",
+    "label_in": "dans le Rhône",
+    "parent": "R84",
+    "children": [],
+    "insee_code": "69"
+  },
+  {
+    "code": "D70",
+    "level": "department",
+    "slug": "haute-saone",
+    "label": "Haute-Saône",
+    "label_in": "en Haute-Saône",
+    "parent": "R27",
+    "children": [],
+    "insee_code": "70"
+  },
+  {
+    "code": "D71",
+    "level": "department",
+    "slug": "saone-et-loire",
+    "label": "Saône-et-Loire",
+    "label_in": "en Saône-et-Loire",
+    "parent": "R27",
+    "children": [],
+    "insee_code": "71"
+  },
+  {
+    "code": "D72",
+    "level": "department",
+    "slug": "sarthe",
+    "label": "Sarthe",
+    "label_in": "dans la Sarthe",
+    "parent": "R52",
+    "children": [],
+    "insee_code": "72"
+  },
+  {
+    "code": "D73",
+    "level": "department",
+    "slug": "savoie",
+    "label": "Savoie",
+    "label_in": "en Savoie",
+    "parent": "R84",
+    "children": [],
+    "insee_code": "73"
+  },
+  {
+    "code": "D74",
+    "level": "department",
+    "slug": "haute-savoie",
+    "label": "Haute-Savoie",
+    "label_in": "en Haute-Savoie",
+    "parent": "R84",
+    "children": [],
+    "insee_code": "74"
+  },
+  {
+    "code": "D75",
+    "level": "department",
+    "slug": "paris",
+    "label": "Paris",
+    "label_in": "à Paris",
+    "parent": "R11",
+    "children": [],
+    "insee_code": "75"
+  },
+  {
+    "code": "D76",
+    "level": "department",
+    "slug": "seine-maritime",
+    "label": "Seine-Maritime",
+    "label_in": "en Seine-Maritime",
+    "parent": "R28",
+    "children": [],
+    "insee_code": "76"
+  },
+  {
+    "code": "D77",
+    "level": "department",
+    "slug": "seine-et-marne",
+    "label": "Seine-et-Marne",
+    "label_in": "en Seine-et-Marne",
+    "parent": "R11",
+    "children": [],
+    "insee_code": "77"
+  },
+  {
+    "code": "D78",
+    "level": "department",
+    "slug": "yvelines",
+    "label": "Yvelines",
+    "label_in": "dans les Yvelines",
+    "parent": "R11",
+    "children": [],
+    "insee_code": "78"
+  },
+  {
+    "code": "D79",
+    "level": "department",
+    "slug": "deux-sevres",
+    "label": "Deux-Sèvres",
+    "label_in": "dans les Deux-Sèvres",
+    "parent": "R75",
+    "children": [],
+    "insee_code": "79"
+  },
+  {
+    "code": "D80",
+    "level": "department",
+    "slug": "somme",
+    "label": "Somme",
+    "label_in": "dans la Somme",
+    "parent": "R32",
+    "children": [],
+    "insee_code": "80"
+  },
+  {
+    "code": "D81",
+    "level": "department",
+    "slug": "tarn",
+    "label": "Tarn",
+    "label_in": "dans le Tarn",
+    "parent": "R76",
+    "children": [],
+    "insee_code": "81"
+  },
+  {
+    "code": "D82",
+    "level": "department",
+    "slug": "tarn-et-garonne",
+    "label": "Tarn-et-Garonne",
+    "label_in": "en Tarn-et-Garonne",
+    "parent": "R76",
+    "children": [],
+    "insee_code": "82"
+  },
+  {
+    "code": "D83",
+    "level": "department",
+    "slug": "var",
+    "label": "Var",
+    "label_in": "dans le Var",
+    "parent": "R93",
+    "children": [],
+    "insee_code": "83"
+  },
+  {
+    "code": "D84",
+    "level": "department",
+    "slug": "vaucluse",
+    "label": "Vaucluse",
+    "label_in": "dans le Vaucluse",
+    "parent": "R93",
+    "children": [],
+    "insee_code": "84"
+  },
+  {
+    "code": "D85",
+    "level": "department",
+    "slug": "vendee",
+    "label": "Vendée",
+    "label_in": "en Vendée",
+    "parent": "R52",
+    "children": [],
+    "insee_code": "85"
+  },
+  {
+    "code": "D86",
+    "level": "department",
+    "slug": "vienne",
+    "label": "Vienne",
+    "label_in": "dans la Vienne",
+    "parent": "R75",
+    "children": [],
+    "insee_code": "86"
+  },
+  {
+    "code": "D87",
+    "level": "department",
+    "slug": "haute-vienne",
+    "label": "Haute-Vienne",
+    "label_in": "en Haute-Vienne",
+    "parent": "R75",
+    "children": [],
+    "insee_code": "87"
+  },
+  {
+    "code": "D88",
+    "level": "department",
+    "slug": "vosges",
+    "label": "Vosges",
+    "label_in": "dans les Vosges",
+    "parent": "R44",
+    "children": [],
+    "insee_code": "88"
+  },
+  {
+    "code": "D89",
+    "level": "department",
+    "slug": "yonne",
+    "label": "Yonne",
+    "label_in": "dans l’Yonne",
+    "parent": "R27",
+    "children": [],
+    "insee_code": "89"
+  },
+  {
+    "code": "D90",
+    "level": "department",
+    "slug": "territoire-de-belfort",
+    "label": "Territoire de Belfort",
+    "label_in": "dans le Territoire de Belfort",
+    "parent": "R27",
+    "children": [],
+    "insee_code": "90"
+  },
+  {
+    "code": "D91",
+    "level": "department",
+    "slug": "essonne",
+    "label": "Essonne",
+    "label_in": "dans l’Essonne",
+    "parent": "R11",
+    "children": [],
+    "insee_code": "91"
+  },
+  {
+    "code": "D92",
+    "level": "department",
+    "slug": "hauts-de-seine",
+    "label": "Hauts-de-Seine",
+    "label_in": "dans les Hauts-de-Seine",
+    "parent": "R11",
+    "children": [],
+    "insee_code": "92"
+  },
+  {
+    "code": "D93",
+    "level": "department",
+    "slug": "seine-saint-denis",
+    "label": "Seine-Saint-Denis",
+    "label_in": "en Seine-Saint-Denis",
+    "parent": "R11",
+    "children": [],
+    "insee_code": "93"
+  },
+  {
+    "code": "D94",
+    "level": "department",
+    "slug": "val-de-marne",
+    "label": "Val-de-Marne",
+    "label_in": "dans le Val-de-Marne",
+    "parent": "R11",
+    "children": [],
+    "insee_code": "94"
+  },
+  {
+    "code": "D95",
+    "level": "department",
+    "slug": "val-d-oise",
+    "label": "Val-d’Oise",
+    "label_in": "dans le Val-d’Oise",
+    "parent": "R11",
+    "children": [],
+    "insee_code": "95"
+  }
+]

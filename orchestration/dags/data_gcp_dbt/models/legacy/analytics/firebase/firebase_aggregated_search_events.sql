@@ -32,6 +32,7 @@ with
                 between date_sub(date('{{ ds() }}'), interval 3 day) and date(
                     '{{ ds() }}'
                 )
+            {% else %} and event_date >= date_sub(date("{{ ds() }}"), interval 24 month)
             {% endif %}
         qualify
             row_number() over (
@@ -63,6 +64,8 @@ with
                 between date_sub(date('{{ ds() }}'), interval 3 day) and date(
                     '{{ ds() }}'
                 )
+            {% else %}
+                and ne.event_date >= date_sub(date("{{ ds() }}"), interval 24 month)
             {% endif %}
         left join
             {{ ref("mrt_global__booking") }} as booking
@@ -126,6 +129,7 @@ with
                 between date_sub(date('{{ ds() }}'), interval 3 day) and date(
                     '{{ ds() }}'
                 )
+            {% else %} and event_date >= date_sub(date("{{ ds() }}"), interval 24 month)
             {% endif %}
             and not (
                 event_name = 'PerformSearch'
@@ -173,6 +177,7 @@ with
                 between date_sub(date('{{ ds() }}'), interval 3 day) and date(
                     '{{ ds() }}'
                 )
+            {% else %} and event_date >= date_sub(date("{{ ds() }}"), interval 24 month)
             {% endif %}
             and not (
                 event_name = 'PerformSearch'
@@ -240,6 +245,8 @@ with
             and ls.unique_session_id = ne.unique_session_id
             and ls.unique_search_id = ne.unique_search_id
             and ls.first_date = ne.event_date
+            -- constant bound so the partition filter of native_event is satisfied
+            and ne.event_date >= date_sub(date("{{ ds() }}"), interval 24 month)
         group by ls.unique_session_id, ls.unique_search_id
     ),
 

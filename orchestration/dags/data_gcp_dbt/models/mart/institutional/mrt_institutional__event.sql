@@ -41,4 +41,8 @@ from {{ ref("int_firebase__institutional_event") }}
         event_date between date_sub(
             date("{{ ds() }}"), interval {{ var("lookback_days", 3) }} day
         ) and date("{{ ds() }}")
+{% else %}
+    where
+        event_date
+        between date_sub(date("{{ ds() }}"), interval 24 month) and date("{{ ds() }}")
 {% endif %}

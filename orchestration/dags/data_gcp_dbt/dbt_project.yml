@@ -72,6 +72,9 @@ models:
       pcreco:
         +meta:
           owner: "@data-science"
+      stg_synthetic:
+        +enabled: "{{ var('ENV_SHORT_NAME') == 'stg' }}"
+        +materialized: "{{ var('CI_MATERIALIZATION', 'table') }}"
     mart:
       +meta:
         owner: "@analytics"
@@ -129,6 +132,10 @@ models:
         # perturbed base of every export (vidoc, data_gouv, external_reporting)
         +schema: export_base_{{ target.name }}
         +materialized: "{{ var('CI_MATERIALIZATION', 'table') }}"
+      observatory:
+        +schema: export_observatory_{{ target.name }}
+        +materialized: "{{ var('CI_MATERIALIZATION', 'table') }}"
+        +tags: ["observatory"]
       data_gouv:
         +schema: export_data_gouv_{{ target.name }}
         +materialized: "{{ var('CI_MATERIALIZATION', 'table') }}"
@@ -169,11 +176,12 @@ data_tests:
       collective:
         +tags: "weekly"
     export:
-      +severity: "{{ 'error' if target.name in ['prod', 'stg'] else 'warn' }}"
+      +severity: "{{ 'error' if target.name in ['prod', 'stg', 'prd'] else 'warn' }}"
 vars:
   disable_dbt_artifacts_autoupload: true
   ENV_SHORT_NAME: dev
   PASS_START_DATE: "2018-01-01"
+  EXPORT_START_DATE: "2022-01-01"
   INSEE_DATA_LAST_VALID_YEAR: 2026
   CI_MATERIALIZATION: none
   # BigQuery region of the project dbt writes to (new datacenter = Paris)

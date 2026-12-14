@@ -102,6 +102,8 @@ with
                 between date_sub(date("{{ ds() }}"), interval 1 day) and date(
                     "{{ ds() }}"
                 )
+            {% else %}
+                and ne.event_date >= date_sub(date("{{ ds() }}"), interval 24 month)
             {% endif %}
     ),
 

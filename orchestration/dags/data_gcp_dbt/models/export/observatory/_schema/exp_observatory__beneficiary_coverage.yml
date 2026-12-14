@@ -1,0 +1,51 @@
+version: 2
+
+models:
+  - name: exp_observatory__beneficiary_coverage
+    description: "{{ doc('description__exp_observatory__beneficiary_coverage') }}"
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - territory_code
+              - milestone_age
+              - partition_month
+    columns:
+      - name: territory_code
+        data_type: STRING
+        description: "{{ doc('column__observatory__territory_code') }}"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('exp_observatory__territory_department')
+                field: territory_code
+      - name: last_month
+        data_type: DATE
+        description: "{{ doc('column__observatory__last_month') }}"
+        data_tests:
+          - not_null
+      - name: milestone_age
+        data_type: INT64
+        description: "{{ doc('column__milestone_age') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [18, 19]
+                quote: false
+      - name: age_label
+        data_type: STRING
+        description: "{{ doc('column__observatory__age_label') }}"
+        data_tests:
+          - not_null
+      - name: partition_month
+        data_type: DATE
+        description: "{{ doc('column__partition_month') }}"
+        data_tests:
+          - not_null
+      - name: coverage_rate
+        data_type: FLOAT64
+        description: "{{ doc('column__observatory__coverage_rate') }}"
+        data_tests:
+          - not_null

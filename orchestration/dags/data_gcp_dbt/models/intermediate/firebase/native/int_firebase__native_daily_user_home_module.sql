@@ -29,6 +29,7 @@ with
                 between date_sub(date("{{ ds() }}"), interval 1 day) and date(
                     "{{ ds() }}"
                 )
+            {% else %} and event_date >= date_sub(date("{{ ds() }}"), interval 24 month)
             {% endif %}
     ),
 
@@ -69,6 +70,7 @@ with
                 between date_sub(date("{{ ds() }}"), interval 1 day) and date(
                     "{{ ds() }}"
                 )
+            {% else %} and event_date >= date_sub(date("{{ ds() }}"), interval 24 month)
             {% endif %}
         qualify
             row_number() over (
@@ -102,6 +104,7 @@ with
                 between date_sub(date("{{ ds() }}"), interval 1 day) and date(
                     "{{ ds() }}"
                 )
+            {% else %} and event_date >= date_sub(date("{{ ds() }}"), interval 24 month)
             {% endif %}
         qualify
             row_number() over (
@@ -138,6 +141,7 @@ with
                 between date_sub(date("{{ ds() }}"), interval 1 day) and date(
                     "{{ ds() }}"
                 )
+            {% else %} and event_date >= date_sub(date("{{ ds() }}"), interval 24 month)
             {% endif %}
         qualify
             row_number() over (
@@ -165,6 +169,7 @@ with
                 between date_sub(date("{{ ds() }}"), interval 1 day) and date(
                     "{{ ds() }}"
                 )
+            {% else %} and event_date >= date_sub(date("{{ ds() }}"), interval 24 month)
             {% endif %}
         qualify
             row_number() over (
@@ -218,8 +223,8 @@ with
                 between date_sub(date("{{ ds() }}"), interval 1 day) and date(
                     "{{ ds() }}"
                 )
-            {% endif %}
-            and consult_offer_timestamp <= events.event_timestamp
+            {% else %} and event_date >= date_sub(date("{{ ds() }}"), interval 24 month)
+            {% endif %} and consult_offer_timestamp <= events.event_timestamp
         qualify
             row_number() over (
                 partition by unique_session_id, offer_id order by event_timestamp desc

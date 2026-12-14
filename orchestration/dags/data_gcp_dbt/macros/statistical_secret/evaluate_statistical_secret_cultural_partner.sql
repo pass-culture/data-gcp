@@ -7,12 +7,17 @@
     min_partners_threshold=3,
     max_concentration_threshold=0.85
 ) %}
+    {# staging has few venues per territory: a higher threshold masks some
+       published territories, so that masked cells can be tested end to end #}
+    {% if var("ENV_SHORT_NAME") == "stg" %}
+        {% set min_partners_threshold = var("STG_SECRET_MIN_PARTNERS", 20) %}
+    {% endif %}
 
     with
         calendar_months as (
             select distinct date_trunc({{ date_column }}, month) as partition_month
             from {{ booking_ref }}
-            where {{ date_column }} >= '2022-01-01'
+            where {{ date_column }} >= '{{ var("EXPORT_START_DATE") }}'
         ),
 
         base_venue_revenue as (

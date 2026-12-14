@@ -67,4 +67,7 @@ where
         and event_date between date_sub(
             date("{{ ds() }}"), interval {{ var("lookback_days", 3) }} day
         ) and date("{{ ds() }}")
+    {% else %}
+        and event_date
+        between date_sub(date("{{ ds() }}"), interval 24 month) and date("{{ ds() }}")
     {% endif %}

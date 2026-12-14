@@ -40,11 +40,11 @@ dag = DAG(
         ),
         "target": Param(
             ENV_SHORT_NAME,
-            enum=["None", "dev", "stg", "prod"],
+            enum=["None", "dev", "stg", "prod", "tst", "prd"],
         ),
         "source_env": Param(
             ENV_SHORT_NAME,
-            enum=["None", "dev", "stg", "prod"],
+            enum=["None", "dev", "stg", "prod", "tst", "prd"],
         ),
     },
     tags=[DAG_TAGS.DBT.value, DAG_TAGS.DE.value],

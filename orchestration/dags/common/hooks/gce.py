@@ -3,8 +3,10 @@ import datetime
 import json
 import os
 import re
+import shlex
 import time
 import typing as t
+import weakref
 from base64 import b64encode
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -30,6 +32,26 @@ from common.hooks.image import CPUImage
 from common.hooks.network import BASE_NETWORK_LIST, VPCNetwork
 from googleapiclient.errors import HttpError
 from paramiko import SSHException
+
+# At most this many SSH commands from deferrable job monitors run at the same time in the
+# triggerer: through IAP, each one starts a gcloud tunnel process, and all monitored jobs
+# check at once when the triggerer restarts (it was OOMKilled with 4). The others wait
+# their turn; polls are minutes apart, so the delay does not matter.
+_SSH_CHECK_SEMAPHORES: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore]" = weakref.WeakKeyDictionary()
+
+
+def ssh_check_semaphore() -> asyncio.Semaphore:
+    """Semaphore shared by every trigger of the running event loop (one per loop),
+    sized by TRIGGERER_MAX_CONCURRENT_SSH (default 2)."""
+    loop = asyncio.get_running_loop()
+    semaphore = _SSH_CHECK_SEMAPHORES.get(loop)
+    if semaphore is None:
+        semaphore = asyncio.Semaphore(
+            int(os.environ.get("TRIGGERER_MAX_CONCURRENT_SSH", "2"))
+        )
+        _SSH_CHECK_SEMAPHORES[loop] = semaphore
+    return semaphore
+
 
 DEFAULT_LABELS = {
     "env": ENV_SHORT_NAME,
@@ -162,6 +184,20 @@ class SSHGCEJobManager:
         return str(result)
 
 
+def vm_job_status_uri(base_uri: str, dag_id: str, job_id: str) -> str:
+    """gs:// folder of a VM job's published state: <base_uri>/<dag_id>/<job_id>, with
+    characters outside [A-Za-z0-9._=-] (e.g. ':' and '+' of run ids) replaced by '_'.
+
+    >>> vm_job_status_uri("gs://logs/vm_jobs/", "my_dag", "train_manual__2026-12-10T08:55:06+00:00")
+    'gs://logs/vm_jobs/my_dag/train_manual__2026-12-10T08_55_06_00_00'
+    """
+
+    def safe(part: str) -> str:
+        return re.sub(r"[^A-Za-z0-9._=-]", "_", part)
+
+    return f"{base_uri.rstrip('/')}/{safe(dag_id)}/{safe(job_id)}"
+
+
 class DeferrableSSHGCEJobManager(SSHGCEJobManager):
     """Handles remote job management operations"""
 
@@ -174,10 +210,17 @@ class DeferrableSSHGCEJobManager(SSHGCEJobManager):
         run_id: str,
         do_xcom_push: bool = True,
         *args,
+        status_uri: t.Optional[str] = None,
+        heartbeat_interval: int = 60,
         **kwargs,
     ):
+        """status_uri: gs:// folder where the VM publishes the job state (status,
+        heartbeat, output_tail, output.log) for DeferrableGCSJobMonitorTrigger; None
+        keeps the SSH-only behaviour (state read over SSH by the triggerer)."""
         self.run_id = run_id
         self.job_id = f"{task_id}_{str(run_id)}"
+        self.status_uri = status_uri
+        self.heartbeat_interval = heartbeat_interval
         self._ssh_executor = None  # Instance-level executor, not class-level
         super().__init__(
             task_id, task_instance, hook, environment, do_xcom_push, *args, **kwargs
@@ -214,6 +257,8 @@ class DeferrableSSHGCEJobManager(SSHGCEJobManager):
         """
 
     def _deferrable_command(self, command: str) -> str:
+        if self.status_uri:
+            return self._gcs_deferrable_command(command)
         return f"""
             {self._setup_script}
 
@@ -229,6 +274,62 @@ class DeferrableSSHGCEJobManager(SSHGCEJobManager):
 
             # Store the background job's PID
             echo $! > {self._job_dir}/pid
+
+            # Return the job ID for monitoring
+            echo "{self.job_id}"
+            exit 0
+        """
+
+    def _gcs_deferrable_command(self, command: str) -> str:
+        """Same job as _deferrable_command (local status / pid / output files, run in the
+        background, status set by traps), plus the job state published to
+        ``status_uri`` so the triggerer reads it from GCS instead of over SSH:
+        ``status`` (running, then completed / failed / interrupted), ``heartbeat``
+        (UTC time, every heartbeat_interval seconds while the job runs),
+        ``output_tail`` (last 1000 lines, with each heartbeat and before the final
+        status) and ``output.log`` (full output, at the end). GCS uploads never fail
+        the job. The tail is uploaded before the final status, so a reader that sees
+        the final status also gets the final tail."""
+        return f"""
+            JOB_DIR={self._job_dir}
+            STATUS_URI={shlex.quote(self.status_uri)}
+            mkdir -p {self._job_base_dir}
+            mkdir -p "$JOB_DIR"
+
+            # stdin -> $STATUS_URI/<object>; an upload error never fails the job
+            gs_put() {{ gsutil -q cp - "$STATUS_URI/$1" >/dev/null 2>&1 || true; }}
+            set_status() {{
+                tail -n 1000 "$JOB_DIR/output" 2>/dev/null | gs_put output_tail
+                echo "$1" > "$JOB_DIR/status"
+                echo "$1" | gs_put status
+            }}
+
+            : > "$JOB_DIR/output"
+            echo "running" > "$JOB_DIR/status"
+            sync
+            echo "running" | gs_put status
+
+            (
+                trap 'set_status failed; exit 1' ERR
+                trap 'set_status interrupted; exit 1' INT TERM
+
+                # Execute the command and capture output
+                {command} > "$JOB_DIR/output" 2>&1
+
+                gsutil -q cp "$JOB_DIR/output" "$STATUS_URI/output.log" >/dev/null 2>&1 || true
+                set_status completed
+            ) </dev/null >/dev/null 2>&1 &
+            JOB_PID=$!
+            echo $JOB_PID > "$JOB_DIR/pid"
+
+            # Heartbeat and log tail while the job runs
+            (
+                while kill -0 $JOB_PID 2>/dev/null; do
+                    date -u +%Y-%m-%dT%H:%M:%SZ | gs_put heartbeat
+                    tail -n 1000 "$JOB_DIR/output" 2>/dev/null | gs_put output_tail
+                    sleep {int(self.heartbeat_interval)}
+                done
+            ) </dev/null >/dev/null 2>&1 &
 
             # Return the job ID for monitoring
             echo "{self.job_id}"
@@ -287,9 +388,10 @@ class DeferrableSSHGCEJobManager(SSHGCEJobManager):
             )
 
         loop = asyncio.get_event_loop()
-        agg_output = await loop.run_in_executor(
-            self._ssh_executor, super().run_ssh_client_command, command, retry
-        )
+        async with ssh_check_semaphore():
+            agg_output = await loop.run_in_executor(
+                self._ssh_executor, super().run_ssh_client_command, command, retry
+            )
         return self._parse_check_command_output(agg_output)
 
     async def run_ssh_cleanup_command(self, retry=1) -> str:
@@ -318,9 +420,10 @@ class DeferrableSSHGCEJobManager(SSHGCEJobManager):
             )
 
         loop = asyncio.get_event_loop()
-        return await loop.run_in_executor(
-            self._ssh_executor, super().run_ssh_client_command, command, retry
-        )
+        async with ssh_check_semaphore():
+            return await loop.run_in_executor(
+                self._ssh_executor, super().run_ssh_client_command, command, retry
+            )
 
     def __del__(self):
         """Cleanup thread pool on instance destruction to prevent memory leak."""
@@ -873,7 +976,9 @@ def on_failure_callback_stop_vm(context: Context):
 
         failing_task.log.info(f"Stopping VM {instance_name} due to task failure.")
 
-        with GCEHook() as hook:
+        # the zone the failing task's VM is in (default GCE_ZONE)
+        gce_zone = getattr(failing_task, "gce_zone", None) or GCE_ZONE
+        with GCEHook(gce_zone=gce_zone) as hook:
             instance_details = hook.get_instance(instance_name)
             if instance_details:
                 labels = instance_details.get("labels", {})

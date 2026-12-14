@@ -48,7 +48,8 @@ with
             user_is_beneficiary
             and total_used_bookings > 0
             and department_name is not null
-            and partition_month between date('2022-01-01') and {{ last_month }}
+            and partition_month
+            between date('{{ var("EXPORT_START_DATE") }}') and {{ last_month }}
             and offer_category_id in (
                 {% for category in categories %}
                     '{{ category.name }}'{% if not loop.last %},{% endif %}

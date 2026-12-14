@@ -2,8 +2,8 @@
 
 `extract`/`merge`'s own orchestration only: the generalized
 `QueryConfig.optional` handling (a missing/empty result is expected for an
-optional target, a hard failure for any other). The raw QLever HTTP fetch +
-retry client lives in src/extraction/qlever.py (tests in tests/utils/qlever_test.py);
+optional target, a hard failure for any other). The raw SPARQL HTTP fetch +
+retry client lives in src/extraction/sparql.py (tests in tests/utils/sparql_test.py);
 the extraction logic built on top of it lives in
 src/extraction/wikidata_extraction.py (tests in
 tests/utils/wikidata_extraction_test.py); `merge`'s own merge_data/
@@ -60,13 +60,13 @@ class TestExtractOptionalTarget:
         )
 
     def test_empty_result_is_skipped_not_raised(self, tmp_path, monkeypatch):
-        # A real QLever CSV response always has a string-typed wikidata_id column
+        # A real SPARQL CSV response always has a string-typed wikidata_id column
         # even with zero matching rows — a bare pd.DataFrame({"wikidata_id": []})
         # would infer float64 and break extract_wikidata_id's .str accessor before
         # the emptiness check even runs.
         monkeypatch.setattr(
             wikidata_extraction,
-            "fetch_wikidata_qlever_csv",
+            "fetch_wikidata_sparql_csv",
             lambda _query, **_kwargs: pd.DataFrame(
                 {"wikidata_id": pd.Series([], dtype="object")}
             ),
@@ -89,7 +89,7 @@ class TestExtractOptionalTarget:
         )
         monkeypatch.setattr(
             wikidata_extraction,
-            "fetch_wikidata_qlever_csv",
+            "fetch_wikidata_sparql_csv",
             lambda _query, **_kwargs: pd.DataFrame(
                 {"wikidata_id": pd.Series([], dtype="object")}
             ),

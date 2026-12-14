@@ -2,7 +2,7 @@
 with
     previous_export as (
         select distinct user_id
-        from {{ source("raw", "qualtrics_exported_beneficiary_account") }}
+        from {{ source("raw_legacy", "qualtrics_exported_beneficiary_account") }}
         where
             calculation_month
             >= date_sub(date_trunc(date("{{ ds() }}"), month), interval 1 month)

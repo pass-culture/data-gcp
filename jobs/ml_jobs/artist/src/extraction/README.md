@@ -1,7 +1,7 @@
 # Extraction
 
-Fetches raw artist data from Wikidata via SPARQL (through the public
-[QLever](https://qlever.cs.uni-freiburg.de/api/wikidata) endpoint) and merges
+Fetches raw artist data from the public
+[Wikidata SPARQL endpoint](https://query-next.wikidata.org/sparql) and merges
 the per-target results into one artist table.
 
 ## Commands
@@ -10,7 +10,7 @@ the per-target results into one artist table.
 
 | Command | What it does |
 |---|---|
-| `extract --query-name <name> --output-file-path <path>` | Fetch one target (`music`, `music_ids`, `book`, `movie`, `gkg`) and save its raw rows. Run once per target so a QLever failure on one doesn't force re-fetching the others. |
+| `extract --query-name <name> --output-file-path <path>` | Fetch one target (`music`, `music_ids`, `book`, `movie`, `gkg`) and save its raw rows. Run once per target so a SPARQL failure on one doesn't force re-fetching the others. |
 | `merge --input-dir-path <dir> --output-file-path <path>` | Combine every target's raw file (produced by `extract`) into the final artist table. |
 
 ```bash
@@ -20,7 +20,7 @@ uv run python main.py extraction merge --input-dir-path raw/ --output-file-path 
 
 ## How it works
 
-Each target is fetched with a single QLever query rendered from a Jinja SPARQL
+Each target is fetched with a single SPARQL query rendered from a Jinja SPARQL
 template: full artist attributes for `music`/`book`/`movie`, IDs and matching
 score only for `music_ids` and `gkg`. `gkg` only feeds the boolean `gkg`
 notability flag, so people found *only* by `gkg` have no name and are dropped
@@ -32,9 +32,9 @@ template design and why it's shaped the way it is, lives in
 
 | File | Responsibility |
 |---|---|
-| `constants.py` | Every flat extraction constant: entity types, ID-property lists, QLever endpoint/headers. |
+| `constants.py` | Every flat extraction constant: entity types, ID-property lists, Wikidata SPARQL endpoint/headers. |
 | `wikidata_config.py` | `QUERY_CONFIGS` — the per-target registry (which entity types/ID properties/template) — and `render_query()`, which renders a target's Jinja SPARQL template from it. |
-| `qlever.py` | Generic QLever HTTP client: retry policy (`tenacity`), raw CSV fetch. No Wikidata-domain logic. |
+| `sparql.py` | Generic SPARQL HTTP client: retry policy (`tenacity`), raw CSV fetch. No Wikidata-domain logic. |
 | `wikidata_extraction.py` | `extract_query`, the entry point `cli/extraction.py::extract` calls, and entity-ID normalization. |
 | `wikidata_merge.py` | `merge_data`/`postprocess_data` — combines the raw per-target files and normalizes alias columns for `merge`. |
 
@@ -47,5 +47,5 @@ leaving it implicit.
 
 ## Tests
 
-`tests/extract_from_wikidata_test.py`, `tests/utils/qlever_test.py`,
+`tests/extract_from_wikidata_test.py`, `tests/utils/sparql_test.py`,
 `tests/utils/wikidata_extraction_test.py`, `tests/utils/wikidata_merge_test.py`.

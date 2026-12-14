@@ -13,7 +13,7 @@ modules, and dependency group — see each domain's own README for details:
 
 | Domain | README | What it does |
 |---|---|---|
-| **extraction** | [`src/extraction/README.md`](src/extraction/README.md) | Fetches raw artist data from Wikidata (SPARQL via QLever). |
+| **extraction** | [`src/extraction/README.md`](src/extraction/README.md) | Fetches raw artist data from Wikidata (Wikidata SPARQL endpoint). |
 | **linkage** | [`src/linkage/README.md`](src/linkage/README.md) | Matches products to artists, deduplicates namesakes, reconciles against Wikidata. |
 | **similarity** | [`src/similarity/README.md`](src/similarity/README.md) | Enriches artists with biography/image content, builds the similarity index. |
 

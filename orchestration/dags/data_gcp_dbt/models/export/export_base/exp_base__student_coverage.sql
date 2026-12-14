@@ -6,7 +6,7 @@ select
     academy_name,
     department_code,
     department_name,
-    total_eligible_students,
-    total_engaged_students
+    cast(total_eligible_students as int64) as total_eligible_students,
+    cast(total_engaged_students as int64) as total_engaged_students
 from {{ ref("metrics_student__coverage") }}
 where partition_month < date_trunc(current_date(), month)

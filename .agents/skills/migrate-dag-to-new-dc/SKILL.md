@@ -119,10 +119,19 @@ This is the core decision. Read the microservice at `MICROSERVICE_PATH` (`main.p
 Also identify the **`source_dataset`** (the base, un-suffixed dataset the DAG writes to — usually
 `raw`; the copy tool appends the env suffix automatically, e.g. `raw_prod` → `raw_prd`).
 
-> Note: `migrated_dags.yaml` supports **one `source_dataset` per DAG**. If a DAG writes
-> incrementally to several datasets, list only the dataset holding the irreplaceable raw history,
-> and flag the extra datasets to the user. Analytics/intermediate tables rebuilt by dbt or
-> re-derivable from raw do **not** need copying.
+> Note: if a DAG writes irreplaceable history to **several datasets**, keep the main one in
+> `source_dataset`/`tables_to_copy` and declare the others under the optional
+> `additional_datasets` mapping (base dataset → list of tables). Analytics/intermediate tables
+> rebuilt by dbt or re-derivable from raw do **not** need copying.
+>
+> ```yaml
+>   dbt_run_dag:
+>     source_dataset: raw_applicative
+>     tables_to_copy: [applicative_database_booking]
+>     additional_datasets:
+>       snapshot: [bookable_offer]
+>       int_gcp: [bigquery_cost]
+> ```
 
 Present a short classification table to the user before writing anything:
 

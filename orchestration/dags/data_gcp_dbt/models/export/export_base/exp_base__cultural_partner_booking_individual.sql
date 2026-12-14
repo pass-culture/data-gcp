@@ -25,7 +25,9 @@ with
                 sum({{ m }}) as {{ m }}{% if not loop.last %},{% endif %}
             {% endfor %}
         from {{ ref("metrics_cultural_partner__booking_individual") }}
-        where partition_month between date('2022-01-01') and {{ last_month }}
+        where
+            partition_month
+            between date('{{ var("EXPORT_START_DATE") }}') and {{ last_month }}
         group by partition_month, venue_department_code
     )
     {{ venue_secret_levels("department_facts", measures) }}

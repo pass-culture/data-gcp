@@ -1,0 +1,51 @@
+version: 2
+
+models:
+  - name: exp_observatory__beneficiary
+    description: "{{ doc('description__exp_observatory__beneficiary') }}"
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - territory_code
+    columns:
+      - name: territory_code
+        data_type: STRING
+        description: "{{ doc('column__observatory__territory_code') }}"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('exp_observatory__territory_department')
+                field: territory_code
+      - name: last_month
+        data_type: DATE
+        description: "{{ doc('column__observatory__last_month') }}"
+        data_tests:
+          - not_null
+      - name: total_beneficiaries
+        data_type: INT64
+        description: "{{ doc('column__metrics__total_beneficiaries') }}"
+        data_tests:
+          - not_null
+      - name: total_actual_beneficiaries
+        data_type: INT64
+        description: "{{ doc('column__metrics__total_actual_beneficiaries') }}"
+        data_tests:
+          - not_null
+      - name: share_in_qpv
+        data_type: INT64
+        description: "{{ doc('column__observatory__share_in_qpv') }}"
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100
+      - name: share_rural
+        data_type: INT64
+        description: "{{ doc('column__observatory__share_rural') }}"
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100

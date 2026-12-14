@@ -21,7 +21,7 @@ from core.config import (
 )
 from core.period import last_month_label, period_of
 
-SCHEMA_VERSION = "1.1.0"
+SCHEMA_VERSION = "1.0.0"
 TERRITORIES_PATH = Path(__file__).parent.parent / "static" / "territories.json"
 
 

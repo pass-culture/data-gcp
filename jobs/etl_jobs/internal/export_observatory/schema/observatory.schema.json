@@ -1028,8 +1028,7 @@
           "label_in",
           "parent",
           "children",
-          "insee_code",
-          "notes"
+          "insee_code"
         ],
         "properties": {
           "code": {
@@ -1072,44 +1071,6 @@
               "string",
               "null"
             ]
-          },
-          "notes": {
-            "type": "array",
-            "description": "Notes shown on the page, each next to the blocks it applies to.",
-            "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "blocks",
-                "text"
-              ],
-              "properties": {
-                "blocks": {
-                  "type": "array",
-                  "minItems": 1,
-                  "items": {
-                    "enum": [
-                      "beneficiary",
-                      "beneficiary_coverage",
-                      "cultural_partner_activity",
-                      "cultural_partner_activity_by_type",
-                      "cultural_partner_booking",
-                      "beneficiary_booking",
-                      "diversity",
-                      "diversity_by_category",
-                      "diversity_amount",
-                      "institution_activity",
-                      "student_coverage",
-                      "institution_booking_collective_by_domain",
-                      "institution_booking_collective_by_format"
-                    ]
-                  }
-                },
-                "text": {
-                  "type": "string"
-                }
-              }
-            }
           }
         }
       }

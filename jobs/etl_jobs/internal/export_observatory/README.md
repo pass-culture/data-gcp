@@ -33,7 +33,7 @@ after its folder: the site reads it to find the latest complete period.
 | `core/documents.py` | The three kinds of files of a period |
 | `core/contract.py` | Check against the JSON Schema |
 | `core/storage.py` | Read BigQuery, write to a folder or GCS |
-| `static/territories.json` | The 116 pages: code, slug, labels, parent, children, notes (e.g. collective not open in New Caledonia, on COM). Edit it by hand; the job fails if a table holds a code that is not listed |
+| `static/territories.json` | The 116 pages: code, slug, labels, parent, children. Edit it by hand; the job fails if a table holds a code that is not listed |
 | `schema/observatory.schema.json` | Data contract shared with the front team |
 
 Every number is computed in dbt (sums of perturbed department cells, shares,

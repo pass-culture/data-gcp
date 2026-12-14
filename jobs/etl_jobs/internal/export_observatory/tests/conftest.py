@@ -20,7 +20,6 @@ def territory(code, level, parent=None, children=()):
         "parent": parent,
         "children": list(children),
         "insee_code": code[1:] if code != "FR" else None,
-        "notes": [],
     }
 
 

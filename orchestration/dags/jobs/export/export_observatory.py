@@ -1,4 +1,4 @@
-"""Manual export of the observatory site files (dev and stg)."""
+"""Manual export of the observatory site files."""
 
 import datetime
 
@@ -19,7 +19,6 @@ from common.operators.kubernetes import (
 DAG_NAME = "export_observatory"
 MICROSERVICE_PATH = "jobs/etl_jobs/internal/export_observatory"
 SITE_PREFIX = "observatory"
-ENABLED_ENVS = ("dev", "stg")
 
 LAST_MONTH = (
     "{{ params.last_month or "
@@ -33,61 +32,63 @@ default_dag_args = {
     "on_failure_callback": on_failure_base_callback,
 }
 
-if ENV_SHORT_NAME in ENABLED_ENVS:
-    with DAG(
-        DAG_NAME,
-        default_args=default_dag_args,
-        description="Export the observatory site JSON files to GCS",
-        schedule=None,
-        catchup=False,
-        max_active_runs=1,
-        dagrun_timeout=datetime.timedelta(minutes=30),
-        tags=[DAG_TAGS.DE.value, DAG_TAGS.POD.value],
-        params={
-            "branch": Param(default="master", type="string"),
-            "last_month": Param(
-                default="",
-                type="string",
-                pattern="^([0-9]{4}-[0-9]{2})?$",
-                description="YYYY-MM, empty for the month before the run date",
-            ),
-            "bucket": Param(default=DE_BIGQUERY_DATA_EXPORT_BUCKET_NAME, type="string"),
-            "prefix": Param(
-                default=SITE_PREFIX,
-                type="string",
-                description="Folder in the bucket, empty for its root",
-            ),
-            "codes": Param(
-                default="",
-                type="string",
-                description="Space separated pages (FR R84 D69), empty for all",
-            ),
-        },
-    ) as dag:
-        CustomKubernetesPodOperator(
-            task_id="export_observatory",
-            orchestration_mode="celery",
-            queue="k8s-watcher",
-            runtime_mode="gitsynced",
-            runtime_branch="{{ params.branch }}",
-            runtime_image="py313",
-            runtime_image_tag="v1",
-            microservice_path=MICROSERVICE_PATH,
-            service_account_name=f"sa-airflow-dags-rcs-{ENV_SHORT_NAME}-etl",
-            arguments=[
-                "main.py",
-                "--project",
-                GCP_PROJECT_ID,
-                "--dataset",
-                f"export_observatory_{ENV_SHORT_NAME}",
-                "--last-month",
-                LAST_MONTH,
-                "--bucket",
-                "{{ params.bucket }}",
-                "--prefix",
-                "'{{ params.prefix }}'",
-                "--codes",
-                "'{{ params.codes }}'",
-            ],
-            container_resources=DEFAULT_CONTAINER_RESOURCES,
-        )
+with DAG(
+    DAG_NAME,
+    default_args=default_dag_args,
+    description="Export the observatory site JSON files to GCS",
+    schedule=None,
+    catchup=False,
+    max_active_runs=1,
+    dagrun_timeout=datetime.timedelta(minutes=30),
+    tags=[DAG_TAGS.DE.value, DAG_TAGS.POD.value],
+    params={
+        "branch": Param(
+            default="production" if ENV_SHORT_NAME in ("prod", "prd") else "master",
+            type="string",
+        ),
+        "last_month": Param(
+            default="",
+            type="string",
+            pattern="^([0-9]{4}-[0-9]{2})?$",
+            description="YYYY-MM, empty for the month before the run date",
+        ),
+        "bucket": Param(default=DE_BIGQUERY_DATA_EXPORT_BUCKET_NAME, type="string"),
+        "prefix": Param(
+            default=SITE_PREFIX,
+            type="string",
+            description="Folder in the bucket, empty for its root",
+        ),
+        "codes": Param(
+            default="",
+            type="string",
+            description="Space separated pages (FR R84 D69), empty for all",
+        ),
+    },
+) as dag:
+    CustomKubernetesPodOperator(
+        task_id="export_observatory",
+        orchestration_mode="celery",
+        queue="k8s-watcher",
+        runtime_mode="gitsynced",
+        runtime_branch="{{ params.branch }}",
+        runtime_image="py313",
+        runtime_image_tag="v1",
+        microservice_path=MICROSERVICE_PATH,
+        service_account_name=f"sa-airflow-dags-rcs-{ENV_SHORT_NAME}-etl",
+        arguments=[
+            "main.py",
+            "--project",
+            GCP_PROJECT_ID,
+            "--dataset",
+            f"export_observatory_{ENV_SHORT_NAME}",
+            "--last-month",
+            LAST_MONTH,
+            "--bucket",
+            "{{ params.bucket }}",
+            "--prefix",
+            "'{{ params.prefix }}'",
+            "--codes",
+            "'{{ params.codes }}'",
+        ],
+        container_resources=DEFAULT_CONTAINER_RESOURCES,
+    )

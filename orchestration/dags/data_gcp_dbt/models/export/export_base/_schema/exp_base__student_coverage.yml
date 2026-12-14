@@ -26,6 +26,8 @@ models:
       - name: department_name
         description: "{{ doc('column__department_name') }}"
       - name: total_eligible_students
+        data_type: INT64
         description: "{{ doc('column__total_eligible_students') }}"
       - name: total_engaged_students
+        data_type: INT64
         description: "{{ doc('column__total_engaged_students') }}"

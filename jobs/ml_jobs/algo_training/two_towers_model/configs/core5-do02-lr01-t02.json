@@ -1,0 +1,81 @@
+{
+  "training": {
+    "learning_rate": 0.1,
+    "temperature": 0.2,
+    "remove_accidental_hits": false
+  },
+  "user_embedding_layers": {
+    "user_id": {
+      "type": "string",
+      "embedding_size": 64,
+      "min_core": 5,
+      "id_dropout": 0.2
+    },
+    "user_theoretical_remaining_credit": {
+      "type": "int",
+      "embedding_size": 1
+    },
+    "has_added_offer_to_favorites": {
+      "type": "int",
+      "embedding_size": 1
+    },
+    "consult_offer": {
+      "type": "int",
+      "embedding_size": 1
+    },
+    "booking_cnt": {
+      "type": "int",
+      "embedding_size": 1
+    }
+  },
+  "item_embedding_layers": {
+    "item_id": {
+      "type": "string",
+      "embedding_size": 64,
+      "min_core": 5,
+      "id_dropout": 0.2
+    },
+    "offer_category_id": {
+      "type": "string",
+      "embedding_size": 1
+    },
+    "offer_subcategory_id": {
+      "type": "string",
+      "embedding_size": 1
+    },
+    "item_names": {
+      "type": "text",
+      "embedding_size": 4
+    },
+    "item_rayons": {
+      "type": "text",
+      "embedding_size": 4
+    },
+    "item_author": {
+      "type": "text",
+      "embedding_size": 4
+    },
+    "item_performer": {
+      "type": "text",
+      "embedding_size": 4
+    },
+    "item_mean_stock_price": {
+      "type": "int",
+      "embedding_size": 1
+    },
+    "item_booking_cnt": {
+      "type": "int",
+      "embedding_size": 1
+    },
+    "item_favourite_cnt": {
+      "type": "int",
+      "embedding_size": 1
+    },
+    "item_metadata_embedding": {
+      "type": "vector_lookup",
+      "input": "item_id",
+      "embedding_size": 64,
+      "input_dim": 128
+    }
+  }
+}

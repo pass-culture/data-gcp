@@ -19,6 +19,25 @@ TEMPERATURE = 0.05
 LEARNABLE_TEMPERATURE_MIN = 0.01
 
 
+def mixed_sampling_probability(
+    frequency_probability, mixed_negative_ratio: int, item_count: int
+):
+    """Probability that a candidate slot holds an item under Mixed Negative Sampling:
+    each batch has B in-batch candidates (drawn by item frequency) and r·B uniform
+    ones (drawn among the item_count training items), so a slot is drawn by
+    frequency w.p. 1 / (1 + r) and uniformly w.p. r / (1 + r). Used for the logQ
+    correction of every candidate, whichever sampler drew it.
+
+    >>> float(mixed_sampling_probability(0.5, 0, 10))
+    0.5
+    >>> round(float(mixed_sampling_probability(0.5, 2, 10)), 4)  # (0.5 + 2/10) / 3
+    0.2333
+    """
+    return (frequency_probability + mixed_negative_ratio / item_count) / (
+        1 + mixed_negative_ratio
+    )
+
+
 def block_input_columns(features_config: dict) -> dict:
     """Data column read by each block: its own name, or the "input" column of a
     "vector_lookup" block (e.g. item_id).
@@ -47,6 +66,8 @@ class TwoTowersModel(tfrs.models.Model):
         temperature: float = TEMPERATURE,
         remove_accidental_hits: bool = False,
         learnable_temperature: bool = False,
+        mixed_negative_ratio: int = 0,
+        negative_items: pd.DataFrame = None,
     ):
         """temperature: the in-batch softmax scores are divided by it (lower = sharper).
                 learnable_temperature: learn the temperature, starting from `temperature`, as
@@ -54,6 +75,14 @@ class TwoTowersModel(tfrs.models.Model):
         epoch mean is logged as "epoch_temperature".
         remove_accidental_hits: in the in-batch softmax, ignore the other rows of the
                 batch that have the same item as the positive: they are not negatives.
+        mixed_negative_ratio / negative_items: Mixed Negative Sampling. Each batch of
+                B rows also scores r·B items of `negative_items` (one row per training
+                item: the item tower's columns and "candidate_sampling_probability", its
+                training frequency), chosen by the batch's "negative_index" feature
+                (shape [B, r], drawn uniformly by train.build_tf_datasets). In training,
+                the logQ correction uses the mixture of both samplers
+                (mixed_sampling_probability). Validation (training=False) has no logQ
+                correction, whatever the ratio: serving ranks on the raw scores.
         user_columns / item_columns: the data columns each tower reads (a
                 "vector_lookup" feature reads its "input" column, e.g. item_id).
                 vector_tables: for each "vector_lookup" feature, (ids, vectors) of its table
@@ -65,6 +94,28 @@ class TwoTowersModel(tfrs.models.Model):
         self._temperature = float(temperature)
         self._remove_accidental_hits = bool(remove_accidental_hits)
         self._learnable_temperature = bool(learnable_temperature)
+        self._mixed_negative_ratio = int(mixed_negative_ratio)
+        if self._mixed_negative_ratio < 0:
+            raise ValueError(
+                f"mixed_negative_ratio must be >= 0, got {mixed_negative_ratio}"
+            )
+        if self._mixed_negative_ratio > 0:
+            if negative_items is None:
+                raise ValueError("mixed_negative_ratio > 0 needs negative_items")
+            # Constant tensors (not weights): gathered by "negative_index"
+            self._negative_features = {
+                column: tf.constant(
+                    negative_items[column].astype(str).to_numpy()
+                    if negative_items[column].dtype == object
+                    else negative_items[column].to_numpy()
+                )
+                for column in item_columns
+            }
+            self._negative_probability = tf.constant(
+                negative_items["candidate_sampling_probability"].to_numpy(),
+                dtype=tf.float32,
+            )
+            self._negative_item_count = len(negative_items)
         if self._learnable_temperature:
             self._log_temperature = tf.Variable(
                 np.log(self._temperature),
@@ -194,9 +245,40 @@ class TwoTowersModel(tfrs.models.Model):
         user_features = {name: features[name] for name in self._user_feature_names}
         item_features = {name: features[name] for name in self._item_feature_names}
         candidate_sampling_probability = features["candidate_sampling_probability"]
+        candidate_ids = features["item_id"]
 
         user_embeddings = self.user_model(user_features, training=training)
         item_embeddings = self.item_model(item_features, training=training)
+
+        if self._mixed_negative_ratio > 0:
+            # The r·B uniform negatives, appended after the B positives: TFRS uses the
+            # extra candidates as negatives of every row of the batch
+            negative_index = tf.reshape(features["negative_index"], [-1])
+            negative_features = {
+                name: tf.gather(values, negative_index)
+                for name, values in self._negative_features.items()
+            }
+            item_embeddings = tf.concat(
+                [
+                    item_embeddings,
+                    self.item_model(negative_features, training=training),
+                ],
+                axis=0,
+            )
+            candidate_ids = tf.concat(
+                [candidate_ids, negative_features["item_id"]], axis=0
+            )
+            candidate_sampling_probability = mixed_sampling_probability(
+                tf.concat(
+                    [
+                        tf.cast(candidate_sampling_probability, tf.float32),
+                        tf.gather(self._negative_probability, negative_index),
+                    ],
+                    axis=0,
+                ),
+                self._mixed_negative_ratio,
+                self._negative_item_count,
+            )
 
         if self._learnable_temperature:
             # TFRS divides the scores by the temperature, then applies the log-Q
@@ -213,9 +295,13 @@ class TwoTowersModel(tfrs.models.Model):
             candidate_embeddings=item_embeddings,
             compute_metrics=not training,
             compute_batch_metrics=not training,
-            candidate_sampling_probability=candidate_sampling_probability,
+            # logQ corrects the sampling bias of training only: validation scores the
+            # raw similarities, as serving does
+            candidate_sampling_probability=candidate_sampling_probability
+            if training
+            else None,
             # Item ids are only needed to remove accidental hits
-            candidate_ids=features["item_id"] if self._remove_accidental_hits else None,
+            candidate_ids=candidate_ids if self._remove_accidental_hits else None,
         )
         self._loss_tracker.update_state(loss)
         return loss

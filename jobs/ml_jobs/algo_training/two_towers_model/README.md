@@ -61,6 +61,9 @@ A config can have an optional `"training"` section (see `TRAINING_DEFAULTS` in `
 | `remove_accidental_hits` | `false` | Ignore the other rows of the batch with the same item as the positive (they are not negatives) |
 | `warmup_epochs` | `0` | Linear ramp of the learning rate over the first epochs (1 epoch = 1/5 of a pass over the data) |
 | `learnable_temperature` | `false` | Learn the temperature, starting from `temperature`, clipped to [0.01, 1]; its epoch mean is logged as `epoch_temperature` |
+| `mixed_negative_ratio` | `0` | Mixed Negative Sampling: each batch of B rows also scores r·B items drawn uniformly among the training items (fresh every step; drawn once, with a fixed seed, for validation). The training logQ correction uses the mixture of both samplers, `(p_freq + r / N_items) / (1 + r)`. `min_delta` of early stopping and LR reduction is scaled by `log((1 + r)·B) / log(B)` |
+
+The validation loss (`val_epoch_loss`, which drives early stopping and LR reduction) has **no logQ correction**, whatever the options: serving ranks items on the raw scores. Runs trained before this change validated with logQ: compare them to newer runs on recall, not on validation loss.
 
 > **Use a learnable or annealed temperature only when the user tower has enough user features to tell users apart.** Lowering the temperature makes the loss separate each user's positive from its hardest negatives. When users are hard to distinguish (few user features, and the user id gated to the unknown embedding for users outside the k-core), similar users get near-identical embeddings while their positives differ: a sharper softmax then mostly fits noise, and a learnable temperature drifts low trying to separate them. With few user features, keep a fixed temperature.
 

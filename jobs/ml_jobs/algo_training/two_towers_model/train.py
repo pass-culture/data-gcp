@@ -35,7 +35,10 @@ from two_towers_model.utils.logging import get_git_current_branch
 
 N_EPOCHS = 200  # ceiling only: early stopping (val_epoch_loss) ends runs before
 EPOCH_COUNT_PER_SHUFFLE = 5
-MIN_DELTA = 0.001
+MIN_DELTA = 0.001  # for an in-batch softmax; see scaled_min_delta
+# One seed for the uniform negatives of the validation set (Mixed Negative Sampling):
+# drawn once, every epoch and every run on the same data scores the same negatives
+VALIDATION_NEGATIVES_SEED = 42
 LEARNING_RATE = 0.1
 VERBOSE = 2
 
@@ -61,6 +64,9 @@ TRAINING_DEFAULTS = {
     # Learnable (or annealed) temperature: only with enough user features to tell
     # users apart; otherwise a sharper softmax fits noise (see README, Training options)
     "learnable_temperature": False,
+    # Mixed Negative Sampling: uniform negatives per positive, added to the batch's
+    # candidates in training and validation (0: in-batch negatives only)
+    "mixed_negative_ratio": 0,
 }
 
 
@@ -75,7 +81,7 @@ def training_options(config: dict) -> dict:
     >>> training_options({"training": {"learning_rat": 0.01}})
     Traceback (most recent call last):
     ...
-    ValueError: Unknown training options ['learning_rat']: use some of ['learnable_temperature', 'learning_rate', 'remove_accidental_hits', 'temperature', 'warmup_epochs']
+    ValueError: Unknown training options ['learning_rat']: use some of ['learnable_temperature', 'learning_rate', 'mixed_negative_ratio', 'remove_accidental_hits', 'temperature', 'warmup_epochs']
     """
     options = config.get("training", {})
     unknown = sorted(set(options) - set(TRAINING_DEFAULTS))
@@ -86,7 +92,25 @@ def training_options(config: dict) -> dict:
     options = {**TRAINING_DEFAULTS, **options}
     if options["warmup_epochs"] < 0:
         raise ValueError(f"warmup_epochs must be >= 0, got {options['warmup_epochs']}")
+    ratio = options["mixed_negative_ratio"]
+    if not isinstance(ratio, int) or isinstance(ratio, bool) or ratio < 0:
+        raise ValueError(f"mixed_negative_ratio must be an integer >= 0, got {ratio}")
     return options
+
+
+def scaled_min_delta(batch_size: int, mixed_negative_ratio: int) -> float:
+    """min_delta of early stopping and LR reduction, scaled like the loss of a random
+    model: log(#candidates) = log((1 + r) · batch_size) instead of log(batch_size).
+
+    >>> scaled_min_delta(2048, 0)
+    0.001
+    >>> round(scaled_min_delta(2048, 2), 6)
+    0.001144
+    """
+    if not mixed_negative_ratio:
+        return MIN_DELTA
+    candidate_count = (1 + mixed_negative_ratio) * batch_size
+    return MIN_DELTA * float(np.log(candidate_count) / np.log(batch_size))
 
 
 def load_training_options(config_file_name: str) -> dict:
@@ -231,7 +255,11 @@ def load_datasets(
     item_columns: list[str],
     input_prediction_feature: str,
 ):
-    """Loads and prepares training and validation datasets."""
+    """Loads and prepares training and validation datasets.
+
+    Also returns negative_items: one row per training item (the item columns and its
+    training "candidate_sampling_probability"), the pool of the uniform negatives of
+    Mixed Negative Sampling."""
     logger.info("Loading & processing datasets")
 
     train_data = read_from_gcs(
@@ -253,7 +281,19 @@ def load_datasets(
         .reset_index(drop=True)
     )
 
-    return train_data, validation_data, train_user_data, train_item_data
+    negative_items = (
+        train_data[item_columns + ["candidate_sampling_probability"]]
+        .drop_duplicates(subset=["item_id"])
+        .reset_index(drop=True)
+    )
+
+    return (
+        train_data,
+        validation_data,
+        train_user_data,
+        train_item_data,
+        negative_items,
+    )
 
 
 def compute_candidate_sampling_probabilities(data: pd.DataFrame):
@@ -267,10 +307,46 @@ def compute_candidate_sampling_probabilities(data: pd.DataFrame):
     )
 
 
+def add_uniform_negatives(batch: dict, ratio: int, item_count: int) -> dict:
+    """Adds "negative_index" to a training batch: `ratio` indexes per row, drawn
+    uniformly among the item_count rows of negative_items, fresh at every step."""
+    rows = tf.shape(batch["item_id"])[0]
+    return {
+        **batch,
+        "negative_index": tf.random.uniform(
+            [rows, ratio], maxval=item_count, dtype=tf.int64
+        ),
+    }
+
+
+def validation_negative_index(row_count: int, ratio: int, item_count: int):
+    """ "negative_index" of the validation set: `ratio` uniform indexes per row, drawn
+    once with VALIDATION_NEGATIVES_SEED.
+
+    >>> index = validation_negative_index(4, 2, 10)
+    >>> index.shape, bool((index == validation_negative_index(4, 2, 10)).all())
+    ((4, 2), True)
+    """
+    return np.random.default_rng(VALIDATION_NEGATIVES_SEED).integers(
+        0, item_count, size=(row_count, ratio)
+    )
+
+
 def build_tf_datasets(
-    train_data, validation_data, train_user_data, train_item_data, batch_size
+    train_data,
+    validation_data,
+    train_user_data,
+    train_item_data,
+    batch_size,
+    mixed_negative_ratio: int = 0,
+    negative_item_count: int = 0,
 ):
-    """Builds TensorFlow datasets for training and evaluation."""
+    """Builds TensorFlow datasets for training and evaluation.
+
+    With mixed_negative_ratio > 0, each batch gets a "negative_index" feature of shape
+    [batch, ratio]: the uniform negatives of Mixed Negative Sampling, as rows of
+    negative_items (see load_datasets). Fresh at every training step, fixed for the
+    validation set."""
     logger.info("Building tf datasets")
 
     train_dataset = (
@@ -278,13 +354,22 @@ def build_tf_datasets(
         .cache()
         .shuffle(buffer_size=len(train_data), reshuffle_each_iteration=True)
         .batch(batch_size=batch_size)
-        .prefetch(tf.data.AUTOTUNE)
     )
+    validation_features = validation_data.pipe(convert_df_to_tensor_dict)
+    if mixed_negative_ratio:
+        train_dataset = train_dataset.map(
+            lambda batch: add_uniform_negatives(
+                batch, mixed_negative_ratio, negative_item_count
+            ),
+            num_parallel_calls=tf.data.AUTOTUNE,
+        )
+        validation_features["negative_index"] = validation_negative_index(
+            len(validation_data), mixed_negative_ratio, negative_item_count
+        )
+    train_dataset = train_dataset.prefetch(tf.data.AUTOTUNE)
 
     validation_dataset = (
-        tf.data.Dataset.from_tensor_slices(
-            validation_data.pipe(convert_df_to_tensor_dict)
-        )
+        tf.data.Dataset.from_tensor_slices(validation_features)
         .batch(batch_size=batch_size)
         .cache()
         .prefetch(tf.data.AUTOTUNE)
@@ -356,6 +441,7 @@ def train_two_tower_model(
     run_id: int,
     learning_rate: float = LEARNING_RATE,
     warmup_steps: int = 0,
+    min_delta: float = MIN_DELTA,
 ):
     """
     Trains a two-tower model with early stopping and learning rate reduction.
@@ -403,13 +489,13 @@ def train_two_tower_model(
                 monitor="val_epoch_loss",
                 factor=0.5,
                 patience=2,
-                min_delta=MIN_DELTA,
+                min_delta=min_delta,
                 verbose=1,
             ),
             tf.keras.callbacks.EarlyStopping(
                 monitor="val_epoch_loss",
                 patience=10,
-                min_delta=MIN_DELTA,
+                min_delta=min_delta,
                 restore_best_weights=True,
                 verbose=1,
             ),
@@ -497,7 +583,14 @@ def train(
         {**user_features_config, **item_features_config}, item_vector_table_name
     )
 
-    train_data, validation_data, train_user_data, train_item_data = load_datasets(
+    options = load_training_options(config_file_name)
+    (
+        train_data,
+        validation_data,
+        train_user_data,
+        train_item_data,
+        negative_items,
+    ) = load_datasets(
         training_table_name,
         validation_table_name,
         user_columns=user_columns,
@@ -506,9 +599,15 @@ def train(
     )
 
     train_dataset, validation_dataset, user_dataset, item_dataset = build_tf_datasets(
-        train_data, validation_data, train_user_data, train_item_data, batch_size
+        train_data,
+        validation_data,
+        train_user_data,
+        train_item_data,
+        batch_size,
+        mixed_negative_ratio=options["mixed_negative_ratio"],
+        negative_item_count=len(negative_items),
     )
-    options = load_training_options(config_file_name)
+    min_delta = scaled_min_delta(batch_size, options["mixed_negative_ratio"])
     vocabularies = id_vocabularies(
         train_data, user_features_config, item_features_config
     )
@@ -522,6 +621,7 @@ def train(
             "item_count": len(train_item_data),
             "item_feature_count": len(item_features_config.keys()),
             "epoch_count_per_shuffle": EPOCH_COUNT_PER_SHUFFLE,
+            "min_delta": min_delta,
             **{f"{name}_vocab_size": len(ids) for name, ids in vocabularies.items()},
             # learning_rate, temperature, remove_accidental_hits (overrides the default)
             **options,
@@ -541,6 +641,8 @@ def train(
         temperature=options["temperature"],
         remove_accidental_hits=options["remove_accidental_hits"],
         learnable_temperature=options["learnable_temperature"],
+        mixed_negative_ratio=options["mixed_negative_ratio"],
+        negative_items=negative_items,
     )
 
     logger.info("Training Model")
@@ -555,6 +657,7 @@ def train(
         run_id=run_id,
         learning_rate=options["learning_rate"],
         warmup_steps=round(options["warmup_epochs"] * training_steps),
+        min_delta=min_delta,
     )
 
     logger.info("Compute embeddings and save Model")

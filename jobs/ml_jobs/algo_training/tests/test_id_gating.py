@@ -410,3 +410,85 @@ def test_export_with_learnable_temperature(data, tmp_path):
     weights = np.load(tmp_path / "weights.npz")
     assert any("log_temperature" in name for name in weights.files)
     assert not any(name.split("/")[-1] in ("total", "count") for name in weights.files)
+
+
+def negative_items(data):
+    return (
+        data[input_columns(ITEM_CONFIG) + ["candidate_sampling_probability"]]
+        .drop_duplicates("item_id")
+        .reset_index(drop=True)
+    )
+
+
+def test_validation_loss_has_no_logq_correction(data):
+    model = make_model(data)
+    batch = next(iter(as_dataset(data, batch_size=6)))
+    skewed = {
+        **batch,
+        "candidate_sampling_probability": tf.constant(
+            [0.5, 0.1, 0.5, 0.1, 0.05, 0.05], dtype=tf.float32
+        ),
+    }
+    # validation: the probabilities are ignored
+    assert float(model.compute_loss(batch, training=False)) == pytest.approx(
+        float(model.compute_loss(skewed, training=False))
+    )
+    # training: they correct the scores (seeded: id dropout is random)
+    tf.random.set_seed(1)
+    uniform = float(model.compute_loss(batch, training=True))
+    tf.random.set_seed(1)
+    assert float(model.compute_loss(skewed, training=True)) != pytest.approx(uniform)
+
+
+def test_mixed_negatives_train_and_validate_on_fixed_negatives(data):
+    from two_towers_model.train import build_tf_datasets
+
+    ratio, items = 2, negative_items(data)
+    model = make_model(
+        data,
+        remove_accidental_hits=True,
+        mixed_negative_ratio=ratio,
+        negative_items=items,
+    )
+    train_dataset, validation_dataset, _, _ = build_tf_datasets(
+        data,
+        data,
+        data[input_columns(USER_CONFIG)].drop_duplicates("user_id"),
+        data[input_columns(ITEM_CONFIG)].drop_duplicates("item_id"),
+        batch_size=2,
+        mixed_negative_ratio=ratio,
+        negative_item_count=len(items),
+    )
+    batch = next(iter(train_dataset))
+    assert batch["negative_index"].shape == (2, ratio)
+
+    model.compile(optimizer=tf.keras.optimizers.Adam(0.01))
+    history = model.fit(
+        train_dataset, validation_data=validation_dataset, epochs=1, verbose=0
+    ).history
+    assert np.isfinite(history["epoch_loss"][0])
+    assert np.isfinite(history["val_epoch_loss"][0])
+    # the validation negatives are drawn once: two passes give the same loss
+    first = model.evaluate(validation_dataset, verbose=0, return_dict=True)
+    second = model.evaluate(validation_dataset, verbose=0, return_dict=True)
+    assert first["epoch_loss"] == pytest.approx(second["epoch_loss"])
+
+
+def test_mixed_negatives_change_the_loss(data):
+    batch = next(iter(as_dataset(data, batch_size=6)))
+    without = float(make_model(data).compute_loss(batch, training=False))
+    items = negative_items(data)
+    model = make_model(data, mixed_negative_ratio=2, negative_items=items)
+    with_negatives = {
+        **batch,
+        "negative_index": tf.constant(
+            np.arange(12).reshape(6, 2) % len(items), dtype=tf.int64
+        ),
+    }
+    # same initial weights (seeded), more candidates per row
+    assert float(model.compute_loss(with_negatives, training=False)) > without
+
+
+def test_mixed_negative_ratio_needs_the_negative_items(data):
+    with pytest.raises(ValueError):
+        make_model(data, mixed_negative_ratio=2)

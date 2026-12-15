@@ -100,9 +100,12 @@ def _vm_jobs_base_uri() -> str | None:
 
 
 VM_JOBS_BASE_URI = _vm_jobs_base_uri()
-# Default monitor of deferrable SSHGCEOperator jobs: "ssh" (status read over SSH by the
-# triggerer) or "gcs" (status published to VM_JOBS_BASE_URI by the VM, read from GCS)
-DEFERRABLE_MONITOR = os.environ.get("DEFERRABLE_MONITOR", "ssh")
+# Default monitor of deferrable SSHGCEOperator jobs: "gcs" (status published to
+# VM_JOBS_BASE_URI by the VM, read from GCS) or "ssh" (status read over SSH by the
+# triggerer). Falls back to "ssh" when VM_JOBS_BASE_URI is unavailable (local runs).
+DEFERRABLE_MONITOR = os.environ.get(
+    "DEFERRABLE_MONITOR", "gcs" if VM_JOBS_BASE_URI else "ssh"
+)
 # Region of our BigQuery datasets: the new datacenter (pc-data-* projects) is in Paris.
 BIGQUERY_LOCATION = (
     "europe-west9" if GCP_PROJECT_ID.startswith("pc-data-") else GCP_REGION

@@ -4,10 +4,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional, Tuple
 
-import aiohttp
-from airflow.providers.google.cloud.hooks.compute import ComputeEngineHook
+import googleapiclient.discovery
 from airflow.providers.google.cloud.hooks.compute_ssh import ComputeEngineSSHHook
-from airflow.providers.google.cloud.hooks.gcs import GCSAsyncHook
 from airflow.triggers.base import BaseTrigger, TriggerEvent
 from common.config import (
     GCP_PROJECT_ID,
@@ -16,6 +14,9 @@ from common.config import (
     USE_INTERNAL_IP,
 )
 from common.hooks.gce import DeferrableSSHGCEJobManager, GCEHook
+from google.api_core.exceptions import NotFound
+from google.auth import compute_engine
+from google.cloud import storage
 from googleapiclient.errors import HttpError
 
 
@@ -310,14 +311,40 @@ class DeferrableSSHJobMonitorTrigger(BaseTrigger):
 # One thread for the rare Compute API calls of DeferrableGCSJobMonitorTrigger (only when
 # a heartbeat is stale), shared by every trigger of the triggerer.
 _VM_STATUS_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="vm_status")
+# Threads of the small GCS reads of DeferrableGCSJobMonitorTrigger, shared by every
+# trigger of the triggerer.
+_GCS_EXECUTOR = ThreadPoolExecutor(max_workers=8, thread_name_prefix="vm_job_gcs")
+_sa_clients: Dict[str, Any] = {}
+
+
+def service_account_client(kind: str) -> Any:
+    """GCS ("storage") or Compute ("compute") client authenticated as the triggerer's
+    service account (Workload Identity), read from the metadata server. Not through
+    Application Default Credentials: the SSH triggers of the same process
+    (provide_authorized_gcloud) briefly point CLOUDSDK_CONFIG, process-wide, to a
+    temporary folder, and an ADC lookup at that moment fails with "No such file or
+    directory: '/tmp/tmp.../application_default_credentials.json'". One client per kind
+    for the process."""
+    if kind not in _sa_clients:
+        credentials = compute_engine.Credentials()
+        if kind == "storage":
+            _sa_clients[kind] = storage.Client(
+                project=GCP_PROJECT_ID, credentials=credentials
+            )
+        else:
+            _sa_clients[kind] = googleapiclient.discovery.build(
+                "compute", "v1", credentials=credentials, cache_discovery=False
+            )
+    return _sa_clients[kind]
 
 
 class DeferrableGCSJobMonitorTrigger(BaseTrigger):
     """Monitors a remote job that publishes its state to GCS (see
-    DeferrableSSHGCEJobManager with ``status_uri``): reads small objects with the async
-    GCS client, without SSH, subprocess or SSH key, so a monitored job costs the
-    triggerer almost nothing. Emits the same TriggerEvent payload as
-    DeferrableSSHJobMonitorTrigger.
+    DeferrableSSHGCEJobManager with ``status_uri``): reads small objects with a GCS
+    client authenticated as the triggerer's service account, without SSH, subprocess or
+    SSH key, so a monitored job costs the triggerer almost nothing. Emits the same TriggerEvent payload as
+    DeferrableSSHJobMonitorTrigger, plus ``status_uri`` so that the operator can print
+    the full ``output.log``.
 
     Each poll: final status (completed / failed / interrupted) -> event with the log
     tail; status still "running" with a heartbeat older than ``stale_after`` seconds ->
@@ -373,29 +400,35 @@ class DeferrableGCSJobMonitorTrigger(BaseTrigger):
     async def read_object(self, name: str) -> Optional[str]:
         """Text of <status_uri>/<name>, or None if it does not exist (yet)."""
         bucket, _, prefix = self.status_uri.removeprefix("gs://").partition("/")
-        async with aiohttp.ClientSession() as session:
-            storage = await GCSAsyncHook(
-                gcp_conn_id="google_cloud_default"
-            ).get_storage_client(session)
+
+        def download() -> Optional[bytes]:
+            blob = (
+                service_account_client("storage")
+                .bucket(bucket)
+                .blob(f"{prefix}/{name}")
+            )
             try:
-                data = await storage.download(bucket, f"{prefix}/{name}")
-            except aiohttp.ClientResponseError as exc:
-                if exc.status == 404:
-                    return None
-                raise
-        return data.decode("utf-8", errors="replace")
+                return blob.download_as_bytes()
+            except NotFound:
+                return None
+
+        data = await asyncio.get_running_loop().run_in_executor(_GCS_EXECUTOR, download)
+        return None if data is None else data.decode("utf-8", errors="replace")
 
     async def instance_status(self) -> Optional[str]:
         """Compute Engine status of the job's VM (e.g. RUNNING), None if not found."""
 
         def get_status():
             try:
-                info = ComputeEngineHook(
-                    gcp_conn_id="google_cloud_default"
-                ).get_instance_info(
-                    zone=self.zone,
-                    resource_id=self.instance_name,
-                    project_id=GCP_PROJECT_ID,
+                info = (
+                    service_account_client("compute")
+                    .instances()
+                    .get(
+                        project=GCP_PROJECT_ID,
+                        zone=self.zone,
+                        instance=self.instance_name,
+                    )
+                    .execute()
                 )
             except HttpError as exc:
                 if exc.resp.status == 404:
@@ -427,6 +460,7 @@ class DeferrableGCSJobMonitorTrigger(BaseTrigger):
                 "instance": self.instance_name,
                 "logs": self._truncate(logs, self.max_log_length),
                 "message": message,
+                "status_uri": self.status_uri,
             }
         )
 

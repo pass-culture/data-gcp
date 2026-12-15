@@ -189,6 +189,18 @@ with (
                 type="boolean",
                 description="Whether to evaluate the model on dummy data",
             ),
+            "export_weights": Param(
+                default=True,
+                type="boolean",
+                description="Log every weight, the vocabularies, the input layout and "
+                "model_manifest.json to MLflow (weights/), for the two-tower diagnostic",
+            ),
+            "export_towers": Param(
+                default=True,
+                type="boolean",
+                description="Log each tower as a standalone SavedModel to MLflow "
+                "(user_tower/, item_tower/), for the two-tower diagnostic",
+            ),
         },
     ) as dag
 ):
@@ -318,7 +330,9 @@ with (
         "--batch-size {{ params.batch_size }} "
         "--embedding-size {{ params.embedding_size }} "
         "--seed {{ ds_nodash }} "
-        "--run-name {{ params.run_name }}",
+        "--run-name {{ params.run_name }} "
+        "{{ '--export-weights' if params.export_weights else '--no-export-weights' }} "
+        "{{ '--export-towers' if params.export_towers else '--no-export-towers' }}",
         dag=dag,
         deferrable=True,
     )

@@ -46,6 +46,23 @@ Example structure of a feature configuration file (`config.json`):
 
 ## Model Architecture
 
+Optional for `"int"` features: `"transform": "log1p"` applies a fixed log before the
+standardization, t(x) = ln((max(x, 0) + `log1p_shift`) / `log1p_scale`), then x̂ = (t(x) − μ)/σ
+with μ and σ computed on the transformed training values.
+
+| Key | Default | Effect |
+|---|---|---|
+| `"transform"` | absent (raw value) | `"log1p"` to apply the log |
+| `"log1p_shift"` | 1 | where the curve bends (> 0): nearly linear below it, logarithmic above |
+| `"log1p_scale"` | 1 | divisor (> 0); only shifts t(x) by −ln(scale), which the standardization removes |
+
+Example: `"booking_cnt": {"type": "int", "embedding_size": 1, "transform": "log1p"}` (shift = scale
+= 1, i.e. log1p). Nothing in the transform is learned: a learned shift or scale would move the
+input while its standardization statistics stay frozen at their training-start values. Use it for
+heavy-tailed counters; for a bounded value such as the remaining credit, only with a large shift
+(≈ its median). See the *Numeric encoders* page of the two-tower diagnostic app (repo
+`data-apps`, `apps/two_tower_diagnostic`).
+
 The two-tower model consists of two separate neural networks: a user single tower and an item single tower. Each tower processes the features associated with users and items (the ones defined in the json file), respectively, and generates embeddings for the users and the items of the same size defined by the parameter `embedding_size`* . The model then leverages these embeddings to compute the similarity between user and item embeddings to predict the likelihood of a user interacting with an item by doing a dot product between item and user embedding.
 
 *: *note that there are two parameters named `embedding_size`, one is for the size of the user and item final embedding vector that is created at the end of each single tower. And another `embedding size` defined for each feature type in the config file.*
@@ -221,6 +238,39 @@ item_id = "some_item_id"
 match_score = match_model([np.array([user_id]), np.array([item_id])])
 ```
 
+
+## Exported artifacts for analysis (`utils/export.py`)
+
+Besides the MatchModel, each run logs to MLflow (options `--export-weights` / `--export-towers`,
+on by default):
+
+| MLflow artifact | Content |
+|---|---|
+| `weights/weights.npz`, `weights_index.json` | every variable of both towers, plus the Normalization mean / variance |
+| `weights/vocabularies.json` | vocabulary of each lookup / text layer (row k of a table ↔ id or token) |
+| `weights/input_layout.json` | columns of each feature in the input of the first Dense layer |
+| `weights/model_manifest.json` | self-description of the model and the run (below) |
+| `user_tower/`, `item_tower/` | each tower as a SavedModel: `serving_default`, `intermediates` |
+
+`model_manifest.json` (`MANIFEST_SCHEMA_VERSION`, currently 1) is built from the live model:
+
+- `towers.<tower>`: `id_feature`; `blocks` (one per input feature: `feature`, `type`, `start`,
+  `end`, `dims`, `vocab_size`, `encoder` = `lookup` | `pretrained_lookup` | `text_mean`
+  (`max_tokens`, `mask_zero`, `padding_included`) | `numeric_affine` (`transform`,
+  `log1p_shift`, `log1p_scale`) | `unknown`, and `weights` = role → key in `weights.npz`); `layers` after the
+  concatenation (`name`, `kind`, `units`, `activation`, kernel / bias keys); `output` (`l2`).
+- `task`: loss, temperature, logQ, `remove_accidental_hits`, hard negatives.
+- `training`: batch size, embedding size, optimizer, learning rate, epochs.
+- `provenance`: run id, env, experiment, config file, git branch and commit, and
+  `training_data_uri` (the DAG's `STORAGE_PATH/<training table>`).
+
+It is written on a best-effort basis: a failure is logged as a warning and never fails training.
+Readers (the two-tower diagnostic app, repo `data-apps`, `apps/two_tower_diagnostic`) use it
+instead of guessing from variable names. **Bump `MANIFEST_SCHEMA_VERSION` on any change a reader
+must know about** (a renamed field, a field with a new meaning), and add the new case to
+`tests/test_export.py`. The `intermediates` signature also exposes generic per-layer outputs
+(`layer_1_preactivation`, `layer_1_output`, `layer_2_output`) next to the historical
+`dense_*` keys.
 
 ## Usage
 

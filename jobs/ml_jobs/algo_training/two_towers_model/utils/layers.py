@@ -1,6 +1,7 @@
 import json
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from typing import Optional
 
 import numpy as np
 import tensorflow as tf
@@ -12,9 +13,17 @@ from tensorflow.keras.layers import (
 )
 
 
+def _layer_name(name: Optional[str], suffix: str) -> Optional[str]:
+    """Explicit Keras layer name `<name>_<suffix>`, or None (Keras auto-naming) when no
+    name is given. Explicit names make the exported weights readable (see utils/export.py)."""
+    return f"{name}_{suffix}" if name else None
+
+
 class CustomInputLayer(ABC):
     @abstractmethod
-    def build_sequential_layer(self, input_data: np.ndarray) -> tf.keras.Sequential:
+    def build_sequential_layer(
+        self, input_data: np.ndarray, name: Optional[str] = None
+    ) -> tf.keras.Sequential:
         return NotImplementedError
 
 
@@ -35,7 +44,9 @@ class StringEmbeddingLayer(CustomInputLayer):
 
     embedding_size: int
 
-    def build_sequential_layer(self, input_data: np.ndarray) -> tf.keras.Sequential:
+    def build_sequential_layer(
+        self, input_data: np.ndarray, name: Optional[str] = None
+    ) -> tf.keras.Sequential:
         """
         Creates a sequential layer with string lookup and embedding.
         This method builds a sequential model that first converts string inputs to indices
@@ -44,20 +55,54 @@ class StringEmbeddingLayer(CustomInputLayer):
         Args:
             input_data (np.ndarray): An array containing the vocabulary strings to be used
                                      for the StringLookup layer.
+            name (str, optional): Prefix of the layer names (e.g. `user_tower_user_id`).
         Returns:
             tf.keras.Sequential: A sequential model with StringLookup and Embedding layers.
         """
 
         return tf.keras.Sequential(
             [
-                StringLookup(vocabulary=input_data),
+                StringLookup(vocabulary=input_data, name=_layer_name(name, "lookup")),
                 # We add an additional embedding to account for unknown tokens.
                 Embedding(
                     input_dim=len(input_data) + 1,
                     output_dim=self.embedding_size,
+                    name=_layer_name(name, "embedding"),
                 ),
-            ]
+            ],
+            name=name,
         )
+
+
+NUMERIC_TRANSFORMS = (None, "log1p")
+
+
+class ShiftedLog(tf.keras.layers.Layer):
+    """y = ln((max(x, 0) + shift) / scale), with fixed shift > 0 and scale > 0 (no weights).
+
+    shift = scale = 1 is log1p. The shift sets where the curve bends: nearly linear below it,
+    logarithmic above. The scale only subtracts ln(scale), a constant that the following
+    standardization removes. Nothing is learned: a learned shift or scale would move the input
+    while its standardization statistics stay frozen.
+    """
+
+    def __init__(self, shift: float = 1.0, scale: float = 1.0, **kwargs):
+        super().__init__(trainable=False, **kwargs)
+        if shift <= 0 or scale <= 0:
+            raise ValueError(
+                "log1p_shift and log1p_scale must be > 0 (ln(0) for zero counts)"
+            )
+        self.shift = float(shift)
+        self.scale = float(scale)
+
+    def call(self, inputs):
+        x = tf.maximum(tf.cast(inputs, self.compute_dtype), 0.0)
+        return tf.math.log((x + self.shift) / self.scale)
+
+    def get_config(self):
+        config = super().get_config()
+        config.pop("trainable", None)
+        return {**config, "shift": self.shift, "scale": self.scale}
 
 
 @dataclass
@@ -76,8 +121,19 @@ class NumericalFeatureProcessor(CustomInputLayer):
     """
 
     output_size: int  # Number of units in the Dense layer
+    # None (raw value) or "log1p": t(x) = ln((max(x, 0) + log1p_shift) / log1p_scale), fixed,
+    # then standardized on the transformed values. Defaults (1, 1) give log1p(x). Config:
+    # {"type": "int", "embedding_size": 1, "transform": "log1p", "log1p_shift": 1, "log1p_scale": 1}
+    transform: Optional[str] = None
+    # Where the curve bends (> 0). 1 suits counters (on run 52603451 it bounds every counter to
+    # |x̂| ≈ 4–5); a large value (≈ the median) suits a bounded value such as the credit.
+    log1p_shift: float = 1.0
+    # Divisor (> 0); only shifts t(x) by −ln(scale), which the standardization removes.
+    log1p_scale: float = 1.0
 
-    def build_sequential_layer(self, input_data: np.ndarray) -> tf.keras.Sequential:
+    def build_sequential_layer(
+        self, input_data: np.ndarray, name: Optional[str] = None
+    ) -> tf.keras.Sequential:
         """
         Builds a sequential layer with normalization and dense layers.
         This method creates a sequential model that applies normalization using
@@ -92,17 +148,43 @@ class NumericalFeatureProcessor(CustomInputLayer):
             `output_size`.
         """
 
-        # Precompute mean/variance offline
-        mean = np.mean(input_data.astype("float32"))
-        variance = np.var(input_data.astype("float32"))
+        if self.transform not in NUMERIC_TRANSFORMS:
+            raise ValueError(
+                f"Unknown numeric transform {self.transform!r}: use one of {NUMERIC_TRANSFORMS}"
+            )
+        layers = []
+        values = np.asarray(input_data, dtype="float64")
+        if self.transform is not None:
+            log = ShiftedLog(
+                shift=self.log1p_shift,
+                scale=self.log1p_scale,
+                input_shape=(1,),
+                name=_layer_name(name, "log1p"),
+            )
+            layers.append(log)
+            values = np.log((np.clip(values, 0, None) + log.shift) / log.scale)
+
+        # Precompute mean/variance offline (on the transformed values)
+        mean = np.mean(values.astype("float32"))
+        variance = np.var(values.astype("float32"))
 
         # Create and adapt the normalization layer to the data
         normalization = tf.keras.layers.Normalization(
-            input_shape=(1,), mean=mean, variance=variance
+            input_shape=(1,),
+            mean=mean,
+            variance=variance,
+            name=_layer_name(name, "normalization"),
         )
 
         return tf.keras.Sequential(
-            [normalization, tf.keras.layers.Dense(self.output_size)]
+            layers
+            + [
+                normalization,
+                tf.keras.layers.Dense(
+                    self.output_size, name=_layer_name(name, "dense")
+                ),
+            ],
+            name=name,
         )
 
 
@@ -122,7 +204,9 @@ class TextEmbeddingLayer(CustomInputLayer):
     embedding_size: int
     max_tokens: int = 10000
 
-    def build_sequential_layer(self, input_data: np.ndarray) -> tf.keras.Sequential:
+    def build_sequential_layer(
+        self, input_data: np.ndarray, name: Optional[str] = None
+    ) -> tf.keras.Sequential:
         """
         Builds a sequential layer for text processing.
         This method creates a TensorFlow Sequential model that processes text data through
@@ -141,6 +225,7 @@ class TextEmbeddingLayer(CustomInputLayer):
         text_vectorization_layer = TextVectorization(
             max_tokens=self.max_tokens,
             output_mode="int",
+            name=_layer_name(name, "text_vectorization"),
         )
         text_vectorization_layer.adapt(text_dataset.batch(64))
         return tf.keras.Sequential(
@@ -149,9 +234,13 @@ class TextEmbeddingLayer(CustomInputLayer):
                 Embedding(
                     input_dim=self.max_tokens,
                     output_dim=self.embedding_size,
+                    name=_layer_name(name, "embedding"),
                 ),
-                tf.keras.layers.GlobalAveragePooling1D(),
-            ]
+                tf.keras.layers.GlobalAveragePooling1D(
+                    name=_layer_name(name, "pooling")
+                ),
+            ],
+            name=name,
         )
 
 
@@ -200,7 +289,9 @@ class PretainedEmbeddingLayer(CustomInputLayer):
         emb_matrix = np.matrix(float_emb)
         return emb_matrix
 
-    def build_sequential_layer(self, input_data: np.ndarray):
+    def build_sequential_layer(
+        self, input_data: np.ndarray, name: Optional[str] = None
+    ):
         """
         Builds a sequential layer with pretrained embeddings for text processing.
         This method creates a sequential layer that first performs string lookup using the provided vocabulary
@@ -225,14 +316,15 @@ class PretainedEmbeddingLayer(CustomInputLayer):
             output_dim=self.embedding_size,
             weights=[pretrained_emb],
             trainable=False,
-            name="embedding",
+            name=_layer_name(name, "embedding") or "embedding",
         )
         logger.info("Building sequential...")
         pretained_layer = tf.keras.Sequential(
             [
-                StringLookup(vocabulary=input_data),
+                StringLookup(vocabulary=input_data, name=_layer_name(name, "lookup")),
                 embedding,
-            ]
+            ],
+            name=name,
         )
         logger.info("Return pretrained_layer")
         return pretained_layer

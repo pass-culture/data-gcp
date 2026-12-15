@@ -537,13 +537,14 @@ def test_completed_gcs_job_prints_the_full_log_never_the_tail(gcs_operator):
 
 def test_failed_gcs_job_prints_the_full_log_never_the_tail(gcs_operator):
     op, messages, client = gcs_operator
+    context = {"task_instance": MagicMock(run_id="r")}
+    failed = event("error", status_uri=JOB_URI)
     with pytest.raises(Exception) as exc:
-        op.execute_complete(
-            {"task_instance": MagicMock(run_id="r")},
-            event("error", status_uri=JOB_URI),
-        )
-    assert "Job logs:\nline 1\nline 2" in "\n".join(messages)
-    assert TAIL not in str(exc.value) and TAIL not in "\n".join(messages)
+        op.execute_complete(context, failed)
+    log = "\n".join(messages)
+    assert "Job logs:\nline 1\nline 2" in log
+    assert TAIL not in log
+    assert TAIL not in str(exc.value)
 
 
 def test_unreadable_full_log_gives_its_path_not_the_tail(gcs_operator, monkeypatch):

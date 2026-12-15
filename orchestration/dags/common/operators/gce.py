@@ -307,7 +307,7 @@ class BaseSSHGCEOperator(BaseOperator):
         """deferrable_monitor (deferrable mode only): how the triggerer follows the job.
         "ssh": reads its status over SSH (IAP tunnel) at each poll; "gcs": the VM
         publishes its status to VM_JOBS_BASE_URI and the triggerer reads it from GCS
-        (no SSH from the triggerer). Default: DEFERRABLE_MONITOR ("ssh")."""
+        (no SSH from the triggerer). Default: DEFERRABLE_MONITOR ("gcs", or "ssh" without VM_JOBS_BASE_URI)."""
         self.instance_name = f"{GCE_BASE_PREFIX}-{instance_name}"
         self.command = command
         self.environment = environment

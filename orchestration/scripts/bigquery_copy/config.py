@@ -9,6 +9,9 @@ import yaml
 DEFAULT_CONFIG_PATH = Path(__file__).resolve().parent.parent / "migrated_dags.yaml"
 CONFIG_BASE_DIR = DEFAULT_CONFIG_PATH.parent
 COPY_JOB_POLL_INTERVAL_SECONDS = 10
+# Copy jobs submitted at the same time (cross-region copy time is driven by the
+# number of partitions, so tables are copied in parallel).
+DEFAULT_COPY_PARALLELISM = 8
 ESTIMATED_TRANSFER_USD_PER_GIB = 0.02
 DEFAULT_JOB_LOG_DATASET_ID = "copy_job_monitoring"
 DEFAULT_JOB_LOG_TABLE_ID = "copy_jobs"

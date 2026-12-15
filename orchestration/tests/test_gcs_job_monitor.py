@@ -9,7 +9,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock
 
-import aiohttp
+import google.auth
 import pytest
 from common.hooks.gce import DeferrableSSHGCEJobManager, vm_job_status_uri
 from common.operators import gce as operators
@@ -69,7 +69,9 @@ STATUS_URI = "gs://bucket/vm_jobs/dag_id=dag/run_id=manual__run/task_id=train/at
 JOB_ID = "train_manual__run_try1"
 
 
-def submit_job(tmp_path, command, heartbeat_interval=1, gsutil_script=FAKE_GSUTIL):
+def submit_job(
+    tmp_path, command, heartbeat_interval=1, gsutil_script=FAKE_GSUTIL, **manager_kwargs
+):
     """Run the GCS deferrable wrapper of `command` in bash, with a fake gsutil writing to
     tmp_path/gcs and HOME in tmp_path; returns (completed process, published folder,
     local job folder)."""
@@ -87,6 +89,7 @@ def submit_job(tmp_path, command, heartbeat_interval=1, gsutil_script=FAKE_GSUTI
         status_uri=STATUS_URI,
         heartbeat_interval=heartbeat_interval,
         job_id=JOB_ID,
+        **{"log_upload_retry_delay": 0, **manager_kwargs},
     )
     env = {
         **os.environ,
@@ -137,10 +140,11 @@ def test_vm_publishes_running_then_completed_with_logs(tmp_path):
     assert (local / "pid").read_text().strip().isdigit()
 
 
-def test_vm_publishes_failed_with_the_log_tail(tmp_path):
+def test_vm_publishes_failed_with_the_log_tail_and_full_log(tmp_path):
     published, _ = run_job(tmp_path, "sh -c 'echo boom; exit 3'")
     assert wait_final_status(published) == "failed"
     assert "boom" in (published / "output_tail").read_text()
+    assert "boom" in (published / "output.log").read_text()
 
 
 def test_submission_fails_when_the_vm_cannot_write_the_status(tmp_path):
@@ -165,6 +169,22 @@ def test_later_upload_errors_do_not_fail_the_job(tmp_path):
     assert wait_final_status(published) == "completed"
     assert not (published / "output.log").exists()
     assert (local / "status").read_text().strip() == "completed"
+
+
+def test_full_log_upload_is_retried(tmp_path):
+    # The first 2 output.log uploads fail (transient errors), the 3rd succeeds
+    flaky_log = FAKE_GSUTIL.replace(
+        "shift\nshift\n",
+        "shift\nshift\n"
+        'case "$2" in */output.log)\n'
+        '  n=$(cat "$FAKE_GCS.tries" 2>/dev/null || echo 0); echo $((n + 1)) > "$FAKE_GCS.tries"\n'
+        '  [ "$n" -lt 2 ] && exit 1 ;;\n'
+        "esac\n",
+    )
+    published, _ = run_job(tmp_path, "sh -c 'echo big log'", gsutil_script=flaky_log)
+    assert wait_final_status(published) == "completed"
+    assert "big log" in (published / "output.log").read_text()
+    assert (tmp_path / "gcs.tries").read_text().strip() == "3"
 
 
 def test_ssh_mode_command_is_unchanged_without_status_uri():
@@ -229,6 +249,7 @@ def test_completed_job_gives_completed_event_with_logs():
     assert event["status"] == "completed"
     assert event["logs"] == "last lines"
     assert event["instance"] == "vm" and event["run_id"] == "run"
+    assert event["status_uri"] == "gs://bucket/vm_jobs/dag/job"
 
 
 @pytest.mark.parametrize("status", ["failed", "interrupted"])
@@ -282,21 +303,59 @@ def test_serialize_round_trip():
     assert kwargs["status_uri"] == "gs://b/vm_jobs/d/j"
 
 
-def test_read_object_returns_none_when_missing(monkeypatch):
-    class FakeStorage:
-        async def download(self, bucket, name):
-            raise aiohttp.ClientResponseError(MagicMock(), (), status=404)
+class FakeStorageClient:
+    """storage.Client serving {(bucket, object_name): bytes}; records download kwargs."""
 
-    async def fake_client(self, session):
-        return FakeStorage()
+    def __init__(self, objects):
+        self.objects = objects
+        self.calls = []
 
-    monkeypatch.setattr(triggers.GCSAsyncHook, "get_storage_client", fake_client)
-    monkeypatch.setattr(triggers.GCSAsyncHook, "__init__", lambda self, **kw: None)
+    def bucket(self, bucket_name):
+        client = self
+
+        class Bucket:
+            def blob(self, object_name):
+                class Blob:
+                    def download_as_bytes(self, **kwargs):
+                        client.calls.append(kwargs)
+                        key = (bucket_name, object_name)
+                        if key not in client.objects:
+                            raise triggers.NotFound("No such object")
+                        return client.objects[key]
+
+                return Blob()
+
+        return Bucket()
+
+
+def test_read_object_uses_the_service_account_client(monkeypatch):
+    client = FakeStorageClient({("bucket", "vm_jobs/dag/job/status"): b"running\n"})
+    monkeypatch.setattr(triggers, "service_account_client", lambda kind: client)
     trigger = FakeTrigger(["running"])
-    assert (
-        asyncio.run(DeferrableGCSJobMonitorTrigger.read_object(trigger, "status"))
-        is None
+    read = DeferrableGCSJobMonitorTrigger.read_object
+    assert asyncio.run(read(trigger, "status")) == "running\n"
+    assert asyncio.run(read(trigger, "heartbeat")) is None  # missing object
+
+
+def test_service_account_client_does_not_use_adc(monkeypatch):
+    """Credentials come from the metadata server (the pod's service account), never
+    from an ADC lookup that CLOUDSDK_CONFIG can redirect."""
+    built = {}
+    monkeypatch.setattr(triggers, "_sa_clients", {})
+    monkeypatch.setattr(triggers.compute_engine, "Credentials", lambda: "sa-creds")
+    monkeypatch.setattr(
+        triggers.storage,
+        "Client",
+        lambda project, credentials: built.setdefault("storage", credentials),
     )
+    monkeypatch.setattr(
+        google.auth,
+        "default",
+        lambda *a, **k: pytest.fail("ADC must not be used"),
+    )
+    assert triggers.service_account_client("storage") == "sa-creds"
+    assert triggers.service_account_client("storage") == "sa-creds"  # cached
+    assert built == {"storage": "sa-creds"}
 
 
 def test_heartbeat_age_parses_the_vm_timestamp():
@@ -399,3 +458,105 @@ def test_run_deferrable_uses_the_attempt_for_vm_and_trigger(test_dag, monkeypatc
         "train_manual__r_try1",
         "train_manual__r_try2",
     ]
+
+
+def test_run_deferrable_points_to_the_live_output(test_dag, monkeypatch):
+    monkeypatch.setattr(operators, "VM_JOBS_BASE_URI", "gs://logs/vm_jobs")
+
+    class FakeManager:
+        def __init__(self, **kwargs):
+            self.job_id = kwargs["job_id"]
+
+        def run_ssh_client_command(self, command):
+            return self.job_id
+
+    monkeypatch.setattr(operators, "DeferrableSSHGCEJobManager", FakeManager)
+    op = SSHGCEOperator(
+        task_id="train",
+        instance_name="vm",
+        command="echo hi",
+        deferrable=True,
+        deferrable_monitor="gcs",
+        dag=test_dag,
+    )
+    messages = []
+    log = MagicMock()
+    log.info.side_effect = messages.append
+    monkeypatch.setattr(type(op), "log", log)
+    monkeypatch.setattr(op, "defer", lambda trigger, method_name: None)
+    ti = MagicMock(try_number=1, map_index=-1)
+    op.run_deferrable({"run_id": "manual__r", "task_instance": ti}, MagicMock())
+    text = "\n".join(messages)
+    tail = "gs://logs/vm_jobs/dag_id=test_dag/run_id=manual__r/task_id=train/attempt=1/output_tail"
+    assert f"gsutil cat '{tail}'" in text
+    assert "console.cloud.google.com/storage/browser/_details/logs/vm_jobs/" in text
+
+
+# ------------------------------------------------------------------ full job log
+
+
+JOB_URI = "gs://logs/vm_jobs/dag_id=d/run_id=r/task_id=train/attempt=1"
+LOG_OBJECT = "vm_jobs/dag_id=d/run_id=r/task_id=train/attempt=1/output.log"
+FULL_LOG = b"line 1\nline 2\n"
+TAIL = "TAIL ONLY"
+
+
+@pytest.fixture
+def gcs_operator(test_dag, monkeypatch):
+    client = FakeStorageClient({("logs", LOG_OBJECT): FULL_LOG})
+    monkeypatch.setattr(operators, "service_account_client", lambda kind: client)
+    op = SSHGCEOperator(
+        task_id="train", instance_name="vm", command="echo", dag=test_dag
+    )
+    messages = []
+    log = MagicMock()
+    for level in ("info", "warning", "error"):
+        getattr(log, level).side_effect = messages.append
+    monkeypatch.setattr(type(op), "log", log)
+    return op, messages, client
+
+
+def event(status="completed", **kwargs):
+    return {
+        "status": status,
+        "logs": TAIL,
+        "message": f"Job status: {status}",
+        **kwargs,
+    }
+
+
+def test_completed_gcs_job_prints_the_full_log_never_the_tail(gcs_operator):
+    op, messages, client = gcs_operator
+    op.execute_complete({}, event(status_uri=JOB_URI))
+    text = "\n".join(messages)
+    assert f"Full job log: {JOB_URI}/output.log" in text
+    assert "Job logs:\nline 1\nline 2" in text
+    assert TAIL not in text
+    assert client.calls == [{"timeout": 600}]
+
+
+def test_failed_gcs_job_prints_the_full_log_never_the_tail(gcs_operator):
+    op, messages, client = gcs_operator
+    with pytest.raises(Exception) as exc:
+        op.execute_complete(
+            {"task_instance": MagicMock(run_id="r")},
+            event("error", status_uri=JOB_URI),
+        )
+    assert "Job logs:\nline 1\nline 2" in "\n".join(messages)
+    assert TAIL not in str(exc.value) and TAIL not in "\n".join(messages)
+
+
+def test_unreadable_full_log_gives_its_path_not_the_tail(gcs_operator, monkeypatch):
+    op, messages, client = gcs_operator
+    client.objects.clear()
+    op.execute_complete({}, event(status_uri=JOB_URI))
+    text = "\n".join(messages)
+    assert f"Cannot read full job log {JOB_URI}/output.log" in text
+    assert TAIL not in text
+
+
+def test_ssh_job_prints_the_tail(gcs_operator):
+    op, messages, client = gcs_operator
+    op.execute_complete({}, event())
+    assert f"Job logs: {TAIL}" in messages
+    assert client.calls == []

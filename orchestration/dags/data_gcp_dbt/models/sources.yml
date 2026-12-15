@@ -27,6 +27,8 @@ sources:
       - name: contentful_tag
       - name: raw_dms_jeunes
       - name: raw_dms_pro
+      - name: geo_iris
+      - name: geo_municipality
       - name: gsheet_backoffice_log_reference
       - name: gsheet_company_contact
       - name: gsheet_eac_webinar
@@ -214,8 +216,6 @@ sources:
       - name: tiktok_video_detail
       - name: offer_types
       - name: population_department
-      - name: geo_municipality
-      - name: geo_iris
       - name: user_address
       - name: zendesk_macro_usage
       - name: zendesk_ticket
@@ -244,9 +244,23 @@ sources:
     tables:
       - name: adage
 
-  - name: seed
-    schema: seed_{{ var('ENV_SHORT_NAME') }}
-    database: *env_source_project
+  - name: seed # in EU9
+    schema: >
+          {%- if var('ENV_SHORT_NAME') in ['prd', 'prod'] -%}
+            seed_prd
+          {%- elif var('ENV_SHORT_NAME') in ['dev', 'tst'] -%}
+            seed_tst
+          {%- else -%}
+            seed_stg
+          {%- endif -%}
+    database: >
+      {%- if var('ENV_SHORT_NAME') in ['prd', 'prod'] -%}
+        pc-data-prd
+      {%- elif var('ENV_SHORT_NAME') in ['dev', 'tst'] -%}
+        pc-data-tst
+      {%- else -%}
+        pc-data-stg
+      {%- endif -%}
     tables:
       - name: agg_partner_cultural_sector
       - name: deps_cultural_practices_2018

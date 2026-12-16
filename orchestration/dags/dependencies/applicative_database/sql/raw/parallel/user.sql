@@ -21,13 +21,23 @@ SELECT
 	, "notificationSubscriptions" -> \'subscribed_themes\' :: text AS user_subscribed_themes
 	, "user"."dateOfBirth" AS user_birth_date
 	, "user"."validatedBirthDate" AS user_validated_birth_date
+	, COALESCE("email" = CAST("id" AS varchar(255)) || '@email.supprime', FALSE) AS is_email_deleted
+	, ENCODE(
+    DIGEST(
+        LOWER(TRIM(COALESCE("firstName", ''))) || '|' ||
+        LOWER(TRIM(COALESCE("lastName", ''))) || '|' ||
+        COALESCE(CAST("dateOfBirth" AS TEXT), ''),
+        'sha256'
+    ),
+    'hex'
+	) AS user_identity_hash
 	, CASE
             WHEN "user"."schoolType" = \'PUBLIC_SECONDARY_SCHOOL\' THEN \'Collège public\'
             WHEN "user"."schoolType" = \'PUBLIC_HIGH_SCHOOL\' THEN \'Lycée public\'
             WHEN "user"."schoolType" = \'PRIVATE_HIGH_SCHOOL\' THEN \'Lycée privé\'
             WHEN "user"."schoolType" = \'MILITARY_HIGH_SCHOOL\' THEN \'Lycée militaire\'
             WHEN "user"."schoolType" = \'HOME_OR_REMOTE_SCHOOLING\' THEN \'À domicile (CNED, institut de santé, etc.)\'
-            WHEN "user"."schoolType" = \'AGRICULTURAL_HIGH_SCHOOL\' THEN \'Lycée agricole\'
+            WHEN "usr"."schoolType" = \'AGRICULTURAL_HIGH_SCHOOL\' THEN \'Lycée agricole\'
             WHEN "user"."schoolType" = \'APPRENTICE_FORMATION_CENTER\' THEN \'Centre de formation apprentis\'
             WHEN "user"."schoolType" = \'PRIVATE_SECONDARY_SCHOOL\' THEN \'Collège privé\'
             WHEN "user"."schoolType" = \'NAVAL_HIGH_SCHOOL\' THEN \'Lycée maritime\'

@@ -85,20 +85,20 @@ MUSIC_SUBCATEGORIES = {
 class PriceRange(StrEnum):
     """Price range brackets for API splitting when results exceed limit."""
 
-    ZERO_TO_FIVE = "0-5"
-    FIVE_TO_TEN = "5-10"
-    TEN_TO_FIFTEEN = "10-15"
-    FIFTEEN_TO_TWENTY = "15-20"
-    TWENTY_TO_TWENTY_FIVE = "20-25"
-    TWENTY_FIVE_PLUS = "25+"
+    ZERO_TO_TEN = "0-10"
+    TEN_TO_TWENTY = "10-20"
+    TWENTY_TO_THIRTY = "20-30"
+    THIRTY_TO_FORTY = "30-40"
+    FORTY_TO_FIFTY = "40-50"
+    FIFTY_PLUS = "50+"
 
 
 # Price ranges: (min_price, max_price) or (min_price, None) for open-ended ranges
 PRICE_RANGE_BRACKETS = [
-    (0, 5),
-    (5, 10),
-    (10, 15),
-    (15, 20),
-    (20, 25),
-    (25, None),  # 25+ is handled as max_price=None
+    (0, 10),
+    (10, 20),
+    (20, 30),
+    (30, 40),
+    (40, 50),
+    (50, None),  # 50+ is handled as max_price=None
 ]

@@ -446,25 +446,43 @@ def copy_dag_tables(
         return
 
     client = bigquery.Client(project=environment.destination_project)
-    plan = build_copy_plan(client, environment, dag_copy_config)
 
     if only_tables:
-        selected = [
-            table
-            for table in plan.tables
-            if table.table_name in only_tables
-            or f"{table.dataset}.{table.table_name}" in only_tables
-        ]
+        # Filter before building the plan: the plan queries every source table,
+        # so excluded tables (possibly missing in this env) must not be looked up.
+        grouped = dag_copy_config.tables_by_dataset()
         unknown = only_tables - {
             name
-            for table in plan.tables
-            for name in (table.table_name, f"{table.dataset}.{table.table_name}")
+            for dataset, names in grouped.items()
+            for table_name in names
+            for name in (table_name, f"{dataset}.{table_name}")
         }
         if unknown:
             raise ValueError(
                 f"Unknown table(s) for DAG '{dag_name}': {sorted(unknown)}"
             )
-        plan = CopyPlan(tables=selected)
+        selected = {
+            dataset: tuple(
+                table_name
+                for table_name in names
+                if table_name in only_tables or f"{dataset}.{table_name}" in only_tables
+            )
+            for dataset, names in grouped.items()
+        }
+        dag_copy_config = DagCopyConfig(
+            source_dataset=dag_copy_config.source_dataset,
+            tables_to_copy=selected.get(dag_copy_config.source_dataset, ()),
+            additional_datasets={
+                dataset: names
+                for dataset, names in selected.items()
+                if dataset != dag_copy_config.source_dataset and names
+            },
+        )
+        if not dag_copy_config.has_tables:
+            LOGGER.info("No table matches --tables.")
+            return
+
+    plan = build_copy_plan(client, environment, dag_copy_config)
 
     if skip_ok:
         running = get_running_copy_destinations(client)

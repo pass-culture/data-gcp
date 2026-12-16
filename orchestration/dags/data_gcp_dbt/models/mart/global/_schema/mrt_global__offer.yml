@@ -313,3 +313,6 @@ models:
       - name: cultural_outreach_claimed_date
         description: "{{ doc('column__cultural_outreach_claimed_date') }}"
         data_type: DATETIME
+      - name: artists
+        description: "{{ doc('column__offer_artists') }}"
+        data_type: ARRAY<STRUCT<artist_id STRING, artist_name STRING, artist_type STRING>>

@@ -99,7 +99,8 @@ select
     offerer_is_epn,
     offer_has_mediation,
     cultural_outreach_status,
-    cultural_outreach_claimed_date
+    cultural_outreach_claimed_date,
+    artists
 from {{ ref("int_global__offer") }}
 where
     true

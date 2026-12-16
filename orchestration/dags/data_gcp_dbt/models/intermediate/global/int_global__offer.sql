@@ -5,6 +5,20 @@
     )
 }}
 
+with
+    product_artists as (
+        select
+            pal.offer_product_id,
+            array_agg(
+                struct(pal.artist_id, a.artist_name, pal.artist_type)
+                order by pal.artist_type, a.artist_name, pal.artist_id
+            ) as artists
+        from {{ ref("int_applicative__product_artist_link") }} as pal
+        left join
+            {{ ref("int_applicative__artist") }} as a on pal.artist_id = a.artist_id
+        group by pal.offer_product_id
+    )
+
 select
     o.offer_id,
     o.offer_product_id,
@@ -102,6 +116,8 @@ select
     o.offer_has_mediation,
     o.cultural_outreach_status,
     o.cultural_outreach_claimed_date,
-    v.offerer_validation_status
+    v.offerer_validation_status,
+    pa.artists
 from {{ ref("int_applicative__offer") }} as o
 left join {{ ref("int_global__venue") }} as v on o.venue_id = v.venue_id
+left join product_artists as pa on o.offer_product_id = pa.offer_product_id

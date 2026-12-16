@@ -75,7 +75,9 @@
         group by department_code
         union all
         select
-            'REG', cast(rd.region_code as string), logical_or(s.is_region_secret_stat)
+            'REG',
+            {{ insee_region_code("rd.region_code") }},
+            logical_or(s.is_region_secret_stat)
         from secret_source as s
         inner join
             (
@@ -96,7 +98,7 @@
         select
             facts.*,
             rd.dep_name as department_name,
-            cast(cast(rd.region_code as int64) as string) as region_code,
+            {{ insee_region_code("rd.region_code") }} as region_code,
             if(rd.region_code is null, null, rd.region_name) as region_name,
             if(
                 rd.num_dep is null, null, {{ territory_group("facts.department_code") }}

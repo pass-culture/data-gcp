@@ -2,18 +2,15 @@
     {#
         Geographic columns of the data.gouv.fr exports, formatted as INSEE COG codes
         so that csv-detective recognises them:
-            - region_code is cast to a zero-padded string ('01' for Guadeloupe);
-            - the "-1" code of non-localised beneficiaries becomes null, the
-              'non localisé' label is kept so that national totals stay complete.
+            - region_code comes from export_base as a zero-padded string ('01'
+              for Guadeloupe), null for non-localised beneficiaries (macro
+              insee_region_code); the 'non localisé' label is kept so that
+              national totals stay complete.
             - overseas collectivities (975, 977, 978, 986, 987, 988) have no
               region code; their region label 'Collectivités d'outre-mer' and
               the COG department names come from the seed region_department.
     #}
-    if(
-        region_code is null or region_code < 0,
-        null,
-        lpad(cast(cast(region_code as int64) as string), 2, "0")
-    ) as region_code,
+    region_code,
     region_name,
     nullif(department_code, "-1") as department_code,
     department_name

@@ -18,4 +18,4 @@ models:
     data_tests:
       - dbt_utils.equal_rowcount:
           arguments:
-            compare_model: source("raw", "adage_involved_student")
+            compare_model: source("raw_eu9", "adage_involved_student")

@@ -184,6 +184,7 @@ class TiteliveClient:
         results_per_page: int = 120,
         dispo: int | None = None,
         codegtl: str | None = None,
+        price_range: tuple[int, int] | None = None,
     ) -> dict[str, Any]:
         """
         Search products by modification date range.
@@ -196,6 +197,7 @@ class TiteliveClient:
             results_per_page: Number of results per page
             dispo: Optional availability filter
             codegtl: GTL (Genre Tite Live) code
+            price_range: Tuple of minimum and maximum price, optional
 
         Returns:
             API response as dictionary with 'result' and metadata
@@ -219,5 +221,9 @@ class TiteliveClient:
 
         if codegtl:
             params["codegtl"] = codegtl
+
+        if price_range:
+            params["prixmin"] = str(price_range[0])
+            params["prixmax"] = str(price_range[1])
 
         return self._make_request("GET", url, params=params)

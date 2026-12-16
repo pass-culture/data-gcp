@@ -206,7 +206,7 @@ with
 
 select
     merged.partition_month,
-    cast(cast(rd.region_code as int64) as string) as region_code,
+    {{ insee_region_code("rd.region_code") }} as region_code,
     merged.region_name,
     rd.num_dep as department_code,
     merged.department_name,

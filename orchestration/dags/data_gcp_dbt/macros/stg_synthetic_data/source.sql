@@ -5,7 +5,7 @@
     stg_synthetic folder itself (models and tests), it is the dbt source().
 #}
 {% macro stg_synthetic_sources() %}
-    {{ return(["raw.applicative_database_user", "raw.adage_involved_student"]) }}
+    {{ return(["raw.applicative_database_user", "raw_eu9.adage_involved_student"]) }}
 {% endmacro %}
 
 {% macro source(source_name, table_name) %}

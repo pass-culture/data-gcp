@@ -80,7 +80,7 @@
     }
   },
   "training": {
-    "learning_rate": 0.001,
+    "learning_rate": 0.003,
     "epochs": 20,
     "early_stopping_patience": 5
   }

@@ -153,9 +153,11 @@ def test_load_pretrained_vectors_keeps_training_ids(
     log_metric.assert_called_once_with(f"{feature_name}_coverage", 0.75)
 
 
-def test_load_pretrained_vectors_fails_without_any_vector(gemma_config):
+@pytest.mark.parametrize("env", ["stg", "prod"])
+def test_load_pretrained_vectors_fails_without_any_vector(gemma_config, env):
     vectors_df = pd.DataFrame({"item_id": [], "all_items_metadata_embedding_128": []})
     with (
+        patch.object(train, "ENV_SHORT_NAME", env),
         patch.object(train, "read_from_gcs", return_value=vectors_df),
         patch.object(train.mlflow, "log_metric"),
         pytest.raises(ValueError, match="item_semantic_embedding"),
@@ -163,6 +165,20 @@ def test_load_pretrained_vectors_fails_without_any_vector(gemma_config):
         train.load_pretrained_vectors(
             gemma_config["item_embedding_layers"], pd.DataFrame({"item_id": ["item0"]})
         )
+
+
+def test_load_pretrained_vectors_only_warns_without_any_vector_in_dev(gemma_config):
+    vectors_df = pd.DataFrame({"item_id": [], "all_items_metadata_embedding_128": []})
+    with (
+        patch.object(train, "ENV_SHORT_NAME", "dev"),
+        patch.object(train, "read_from_gcs", return_value=vectors_df),
+        patch.object(train.mlflow, "log_metric"),
+    ):
+        loaded = train.load_pretrained_vectors(
+            gemma_config["item_embedding_layers"], pd.DataFrame({"item_id": ["item0"]})
+        )
+
+    assert loaded == {"item_semantic_embedding": {}}
 
 
 @pytest.mark.parametrize(

@@ -146,7 +146,8 @@ def load_pretrained_vectors(
     layers_config: dict, data: pd.DataFrame
 ) -> dict[str, dict[str, np.ndarray]]:
     """Loads the vectors of each `pretrained_lookup` feature, keyed by the id in its
-    `input_feature` column, for the ids present in data."""
+    `input_feature` column, for the ids present in data. Fails if no id has a
+    vector, except in dev where the layer then only gets zero vectors."""
     pretrained_vectors = {}
     for name, layer in layers_config.items():
         if layer["type"] != "pretrained_lookup":
@@ -167,9 +168,12 @@ def load_pretrained_vectors(
         logger.info(f"{name}: {coverage:.1%} of training {id_column}s have a vector")
         mlflow.log_metric(f"{name}_coverage", coverage)
         if coverage == 0:
-            raise ValueError(
-                f"{name}: no training {id_column} has a vector in {layer['source_table']}"
-            )
+            message = f"{name}: no training {id_column} has a vector in {layer['source_table']}"
+            # dev only checks that the pipeline runs, on sparse data
+            if ENV_SHORT_NAME == "dev":
+                logger.warning(message)
+            else:
+                raise ValueError(message)
     return pretrained_vectors
 
 

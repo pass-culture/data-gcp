@@ -26,7 +26,7 @@
 select
     partition_month,
     partner_region_name,
-    partner_region_code,
+    {{ insee_region_code("partner_region_code") }} as partner_region_code,
     partner_academy_name,
     partner_department_name,
     partner_department_code,

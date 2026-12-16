@@ -63,7 +63,7 @@ with
 select
     p.deposit_expiration_month,
     p.region_name,
-    p.region_code,
+    {{ insee_region_code("p.region_code") }} as region_code,
     p.department_name,
     p.department_code,
     p.is_in_qpv,

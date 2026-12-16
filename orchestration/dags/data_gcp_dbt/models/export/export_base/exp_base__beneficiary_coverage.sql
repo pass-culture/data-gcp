@@ -3,7 +3,7 @@ with source as (select * from {{ ref("metrics_beneficiary__coverage") }})
 select
     s.partition_month,
     s.region_name,
-    s.region_code,
+    {{ insee_region_code("s.region_code") }} as region_code,
     s.department_name,
     s.department_code,
     s.milestone_age,

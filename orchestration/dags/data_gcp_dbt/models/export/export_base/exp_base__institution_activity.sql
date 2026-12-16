@@ -76,7 +76,9 @@ select
     joined.cumulative_amount_spent,
     joined.cumulative_reimbursed_amount,
     if(
-        joined.department_name is null, null, coalesce(rd.region_code, -1)
+        joined.department_name is null,
+        null,
+        {{ insee_region_code("coalesce(rd.region_code, -1)") }}
     ) as region_code
 from joined
 left join

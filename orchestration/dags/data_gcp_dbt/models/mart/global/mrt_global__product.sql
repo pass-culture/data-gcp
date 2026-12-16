@@ -122,7 +122,7 @@ select
 from product_metadata as pm
 left join product_offers as po on pm.product_id = po.product_id
 left join
-    {{ source("raw", "subcategories") }} as subcategories
+    {{ source("raw_eu9", "subcategories") }} as subcategories
     on pm.product_subcategory_id = subcategories.id
 left join
     {{ source("raw", "applicative_database_provider") }} as provider

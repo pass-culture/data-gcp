@@ -80,3 +80,25 @@ MUSIC_SUBCATEGORIES = {
     "SUPPORT_PHYSIQUE_MUSIQUE_VINYLE",
     "SUPPORT_PHYSIQUE_MUSIQUE_CD",
 }
+
+
+class PriceRange(StrEnum):
+    """Price range brackets for API splitting when results exceed limit."""
+
+    ZERO_TO_FIVE = "0-5"
+    FIVE_TO_TEN = "5-10"
+    TEN_TO_FIFTEEN = "10-15"
+    FIFTEEN_TO_TWENTY = "15-20"
+    TWENTY_TO_TWENTY_FIVE = "20-25"
+    TWENTY_FIVE_PLUS = "25+"
+
+
+# Price ranges: (min_price, max_price) or (min_price, None) for open-ended ranges
+PRICE_RANGE_BRACKETS = [
+    (0, 5),
+    (5, 10),
+    (10, 15),
+    (15, 20),
+    (20, 25),
+    (25, None),  # 25+ is handled as max_price=None
+]

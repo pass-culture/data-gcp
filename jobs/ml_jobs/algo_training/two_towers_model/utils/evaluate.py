@@ -21,6 +21,7 @@ from commons.constants import (
 )
 from commons.data_collect_queries import read_from_gcs
 from two_towers_model.utils.baseline_prediction import (
+    SEEN_ITEMS_MARGIN,
     filter_predictions,
     generate_popularity_baseline,
     generate_random_baseline,
@@ -129,7 +130,7 @@ def generate_predictions(
                         the similarity score between user and item embeddings.
     """
     # hedge against training filter
-    max_k = max_k + 100
+    max_k = max_k + SEEN_ITEMS_MARGIN
 
     # Get unique items to score
     offers_to_score = get_offers_to_score(test_data)
@@ -267,7 +268,7 @@ def compute_metrics(
     return metrics
 
 
-POPULARITY_SEGMENT_BOUNDS = {"head": 0.5, "mid": 0.8, "tail": 1.0}
+POPULARITY_SEGMENTS = ["head", "mid", "tail"]
 
 
 def get_item_popularity_segments(train_data: pd.DataFrame) -> pd.Series:
@@ -299,15 +300,15 @@ def compute_segment_metrics(
 ) -> Dict[str, float]:
     """Computes recall at top-k on the test interactions of each popularity segment.
 
-    Predictions are not filtered, so a tail recall measures how well the full
-    ranking finds the tail items users interact with.
+    Predictions are not restricted to the segment: a tail recall measures how well
+    the full ranking finds the tail items users interact with.
 
     Returns:
         Dict[str, float]: {prefix}{segment}_recall_at_{k} for each non-empty segment.
     """
     test_segments = test_data["item_id"].map(item_segments)
     metrics = {}
-    for segment in POPULARITY_SEGMENT_BOUNDS:
+    for segment in POPULARITY_SEGMENTS:
         segment_test_data = test_data[test_segments == segment]
         if segment_test_data.empty:
             continue

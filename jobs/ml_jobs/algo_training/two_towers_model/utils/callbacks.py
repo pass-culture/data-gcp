@@ -5,12 +5,12 @@ import tensorflow as tf
 from recommenders.evaluation.python_evaluation import recall_at_k
 
 from commons.mlflow_tools import connect_remote_mlflow
-from two_towers_model.utils.baseline_prediction import filter_predictions
+from two_towers_model.utils.baseline_prediction import (
+    SEEN_ITEMS_MARGIN,
+    filter_predictions,
+)
 
 BATCH_LOSS_LOG_FREQUENCY = 50
-# Candidates retrieved beyond k before removing the items seen in training, as in
-# the final evaluation (utils/evaluate.py::generate_predictions)
-SEEN_ITEMS_MARGIN = 100
 EMBEDDING_BATCH_SIZE = 4096
 QUERY_BATCH_SIZE = 512
 

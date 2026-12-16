@@ -90,23 +90,6 @@ def test_every_config_has_valid_training_options(config_file):
     train.get_training_options(config.get("training", {}))
 
 
-def test_load_datasets_shuffles_validation():
-    data = make_data(n_rows=50, seed=0)
-    with patch.object(train, "read_from_gcs", return_value=data):
-        train_data, validation_data, train_user_data, _ = train.load_datasets(
-            "train",
-            "validation",
-            user_columns=["user_id", "booking_cnt"],
-            item_columns=["item_id"],
-            input_prediction_feature="user_id",
-        )
-
-    assert train_user_data.columns[0] == "user_id"
-    assert train_user_data["user_id"].is_unique
-    assert sorted(validation_data["user_id"]) == sorted(data["user_id"])
-    assert list(validation_data["user_id"]) != list(train_data["user_id"])
-
-
 def test_epoch_loss_is_the_mean_of_the_batch_losses():
     data = make_data(n_rows=24, seed=0)
     model = make_model(data)

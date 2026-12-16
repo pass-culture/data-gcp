@@ -90,11 +90,6 @@ class TwoTowersModel(tfrs.models.Model):
             temperature=TEMPERATURE,
         )
 
-    @property
-    def metrics(self):
-        # Listed here so that Keras resets the epoch mean and logs it (train and val_)
-        return super().metrics + [self._epoch_loss]
-
     def get_metrics(self, item_dataset):
         index_top_k = tfrs.layers.factorized_top_k.BruteForce()
 
@@ -160,15 +155,13 @@ class SingleTowerModel(tf.keras.models.Model):
         data: pd.DataFrame,
         input_embedding_layers: dict,
         embedding_size: int,
-        input_features: dict[str, str] | None = None,
+        input_features: dict[str, str],
     ):
         super().__init__()
 
         self.data = data
         self.input_embedding_layers = input_embedding_layers
-        self.input_features = input_features or {
-            name: name for name in input_embedding_layers
-        }
+        self.input_features = input_features
 
         self._embedding_layers = {}
         for layer_name, layer_class in self.input_embedding_layers.items():

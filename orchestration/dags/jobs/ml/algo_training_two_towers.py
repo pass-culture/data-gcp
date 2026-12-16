@@ -56,11 +56,14 @@ train_params = {
         "dev": "default-features",
         "stg": "default-features",
     }[ENV_SHORT_NAME],
-    "run_name": "updated-loss-202502",
+    "run_name": "gemma-embeddings-20261216",
     "batch_size": {"prod": 2048, "dev": 8192, "stg": 4096}[ENV_SHORT_NAME],
     "embedding_size": 64,
     "train_set_size": 0.95 if ENV_SHORT_NAME == "prod" else 0.8,
     "event_day_number": {"prod": 90, "dev": 365, "stg": 30}[ENV_SHORT_NAME],
+    # training_data_click keeps 6 months of clicks: the history window ends
+    # event_day_number + history_day_number days before the run, so keep this sum
+    # under ~180 days or the user semantic history is truncated, or empty
     "history_day_number": 90,
     "experiment_name": f"{DAG_NAME}_v1.2_{ENV_SHORT_NAME}",
 }
@@ -127,7 +130,7 @@ with (
             "history_day_number": Param(
                 default=str(train_params["history_day_number"]),
                 type="string",
-                description="Days before the training window used for the user semantic history",
+                description="Days before the training window used for the user semantic history. event_day_number + history_day_number must stay under ~180 days (retention of training_data_click)",
             ),
             # TODO: Voir si on peut le supprimer, sinon mettre un enum
             "input_type": Param(

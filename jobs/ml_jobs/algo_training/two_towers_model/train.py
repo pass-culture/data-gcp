@@ -39,7 +39,7 @@ VERBOSE = 2
 RECALL_K = 50
 RECALL_USER_COUNT = 5000
 MONITOR = f"val_recall_at_{RECALL_K}"
-VALIDATION_SEED = 0
+USER_SAMPLE_SEED = 0
 # Defaults of the optional "training" block of a features config
 DEFAULT_TRAINING_OPTIONS = {
     "learning_rate": 0.1,
@@ -113,15 +113,9 @@ def load_datasets(
         storage_path=STORAGE_PATH, table_name=training_table_name
     )[user_columns + item_columns].pipe(compute_candidate_sampling_probabilities)
 
-    # Shuffled once: the batches of the validation loss mix users and dates
-    validation_data = (
-        read_from_gcs(storage_path=STORAGE_PATH, table_name=validation_table_name)[
-            user_columns + item_columns
-        ]
-        .pipe(compute_candidate_sampling_probabilities)
-        .sample(frac=1, random_state=VALIDATION_SEED)
-        .reset_index(drop=True)
-    )
+    validation_data = read_from_gcs(
+        storage_path=STORAGE_PATH, table_name=validation_table_name
+    )[user_columns + item_columns].pipe(compute_candidate_sampling_probabilities)
 
     train_user_data = (
         train_data[user_columns]
@@ -172,6 +166,10 @@ def load_pretrained_vectors(
         coverage = len(pretrained_vectors[name]) / ids.nunique()
         logger.info(f"{name}: {coverage:.1%} of training {id_column}s have a vector")
         mlflow.log_metric(f"{name}_coverage", coverage)
+        if coverage == 0:
+            raise ValueError(
+                f"{name}: no training {id_column} has a vector in {layer['source_table']}"
+            )
     return pretrained_vectors
 
 
@@ -266,9 +264,9 @@ def build_validation_recall(
     """ValidationRecall of a fixed sample of user_count validation users, on their
     distinct validation (user, item) pairs, against all the validation items. Their
     features come from the training data, which holds every validation user and item."""
-    validation_users = pd.Series(validation_data[user_id_column].unique())
+    validation_users = pd.Series(sorted(validation_data[user_id_column].unique()))
     users = validation_users.sample(
-        n=min(user_count, len(validation_users)), random_state=VALIDATION_SEED
+        n=min(user_count, len(validation_users)), random_state=USER_SAMPLE_SEED
     )
     user_rows = train_user_data[train_user_data[user_id_column].isin(users)]
     item_rows = train_item_data[
@@ -380,6 +378,7 @@ def save_model_and_embeddings(
     two_tower_model,
     train_user_data,
     train_item_data,
+    user_id_column,
     embedding_size,
     run_id,
 ):
@@ -391,7 +390,7 @@ def save_model_and_embeddings(
 
     logger.info("Building and saving the MatchModel")
     match_model = MatchModel(
-        user_input=train_user_data.iloc[:, 0].unique(),
+        user_input=train_user_data[user_id_column].unique(),
         item_ids=train_item_data["item_id"].unique(),
         embedding_size=embedding_size,
     )
@@ -505,6 +504,7 @@ def train(
         two_tower_model,
         train_user_data,
         train_item_data,
+        input_prediction_feature,
         embedding_size,
         run_id,
     )

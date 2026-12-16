@@ -28,8 +28,6 @@ dags_in_paris:
   import_adage_v1:
     source_dataset: raw
     tables_to_copy: [adage, adage_involved_student] # incremental (append + partitioned load) -> copy history
-    additional_datasets:
-      analytics: [adage_historical] # MERGE historisé / cumulatif -> copy history
   import_allocine_movies:
     source_dataset: raw
     tables_to_copy: [allocine_movie] # incremental via MERGE on raw table -> copy history

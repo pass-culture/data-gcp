@@ -29,6 +29,9 @@ with
             max(last_individual_booking_date) as last_individual_booking_date,
             sum(stock_quantity) as total_stock_quantity,
             sum(total_first_bookings) as total_first_bookings,
+            logical_or(
+                stock_has_activation_codes and not stock_is_soft_deleted
+            ) as offer_has_activation_codes,
             max(case when stock_rk = 1 then stock_price end) as last_stock_price,
             min(stock_creation_date) as first_stock_creation_date
         from {{ ref("int_applicative__stock") }}
@@ -131,6 +134,9 @@ select
     stocks_grouped_by_offers.last_individual_booking_date,
     stocks_grouped_by_offers.total_stock_quantity,
     stocks_grouped_by_offers.total_first_bookings,
+    coalesce(
+        stocks_grouped_by_offers.offer_has_activation_codes, false
+    ) as offer_has_activation_codes,
     stocks_grouped_by_offers.last_stock_price,
     stocks_grouped_by_offers.first_stock_creation_date,
     total_favorites.total_favorites,

@@ -13,6 +13,7 @@ select
     offer_type_domain,
     offer_name,
     offer_description,
+    offer_has_description,
     image_url,
     offer_type_id,
     offer_sub_type_id,

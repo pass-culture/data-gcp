@@ -62,6 +62,7 @@ select
     total_favorites,
     total_stock_quantity,
     total_first_bookings,
+    offer_has_activation_codes,
     venue_id,
     venue_name,
     venue_department_code,

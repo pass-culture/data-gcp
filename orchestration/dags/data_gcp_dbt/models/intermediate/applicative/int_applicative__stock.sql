@@ -53,6 +53,11 @@ with
             ) as total_first_bookings
         from {{ ref("int_applicative__booking") }}
         group by stock_id
+    ),
+
+    stocks_with_activation_codes as (
+        select distinct stock_id
+        from {{ source("raw", "applicative_database_activation_code") }}
     )
 
 select
@@ -93,6 +98,7 @@ select
     bs.first_individual_booking_date,
     bs.last_individual_booking_date,
     bs.total_first_bookings,
+    ac.stock_id is not null as stock_has_activation_codes,
     case
         when
             (
@@ -123,7 +129,8 @@ select
         partition by s.offer_id order by s.stock_creation_date desc, s.stock_id desc
     ) as stock_rk
 from {{ source("raw", "applicative_database_stock") }} as s
-left join bookings_grouped_by_stock as bs on bs.stock_id = s.stock_id
+left join bookings_grouped_by_stock as bs on s.stock_id = bs.stock_id
+left join stocks_with_activation_codes as ac on s.stock_id = ac.stock_id
 left join
     {{ source("raw", "applicative_database_price_category") }} as price_category
-    on price_category.price_category_id = s.price_category_id
+    on s.price_category_id = price_category.price_category_id

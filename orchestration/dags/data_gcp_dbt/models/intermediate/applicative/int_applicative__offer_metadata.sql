@@ -26,6 +26,7 @@ select
     o.offer_type_domain,
     o.offer_name,
     o.offer_description,
+    coalesce(trim(o.offer_description) != '', false) as offer_has_description,
     o.author,
     o.performer,
     o.titelive_gtl_id,
@@ -100,7 +101,7 @@ select
         when o.offer_type_domain = 'SHOW'
         then offer_types.offer_type_label
         when o.offer_type_domain = 'MOVIE'
-        then regexp_extract_all(upper(genres), r'[0-9a-zA-Z][^"]+')[safe_offset(0)]
+        then regexp_extract_all(upper(o.genres), r'[0-9a-zA-Z][^"]+')[safe_offset(0)]
         when o.offer_type_domain = 'BOOK'
         then macro_rayons.macro_rayon
     end as offer_type_label,
@@ -121,7 +122,7 @@ select
                 [offer_types.offer_type_label]
             )
         when o.offer_type_domain = 'MOVIE'
-        then regexp_extract_all(upper(genres), r'[0-9a-zA-Z][^"]+')
+        then regexp_extract_all(upper(o.genres), r'[0-9a-zA-Z][^"]+')
         when o.offer_type_domain = 'BOOK'
         then if(macro_rayons.macro_rayon is null, null, [macro_rayons.macro_rayon])
     end as offer_type_labels,
@@ -161,6 +162,6 @@ left join
     on o.offer_product_id = pm.product_id
 left join {{ ref("int_applicative__product") }} as p on o.offer_product_id = p.id
 left join
-    {{ source("raw", "applicative_database_offer_meta_data") }} omd
-    on omd.offerid = o.offer_id
-qualify row_number() over (partition by offer_id order by pm.image_type) = 1
+    {{ source("raw", "applicative_database_offer_meta_data") }} as omd
+    on o.offer_id = omd.offerid
+qualify row_number() over (partition by o.offer_id order by pm.image_type) = 1

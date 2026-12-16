@@ -1,4 +1,4 @@
-Staging only. Copy of the raw `adage_involved_student` table where the pupils of the department rows come from INSEE instead of the ADAGE sandbox (about 12,700 eligible pupils in France, none engaged). On staging, every `source("raw", "adage_involved_student")` reads this table (see `macros/stg_synthetic_data/source.sql`).
+Staging only. Copy of the raw `adage_involved_student` table where the pupils of the department rows come from INSEE instead of the ADAGE sandbox (about 12,700 eligible pupils in France, none engaged). On staging, every `source("raw_eu9", "adage_involved_student")` reads this table (see `macros/stg_synthetic_data/source.sql`).
 
 ## Rule
 

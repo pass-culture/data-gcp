@@ -70,7 +70,9 @@ An offer is considered bookable if it meets the following criteria:
 
 **global_offer_validation**: Current status of the offer in the pass Culture validation workflow. The table keeps only approved offers, so the column is constant.
 
-**author**: The offer's author (a book's author, a music's singer, a movie's director).
+**author**: The offer's author (a book's author, a music's singer, a movie's director). Single free-text value: use `artists` for every artist of the offer and their roles.
+
+**offer_artists**: Artists of the offer's product, with their role, one element per (artist, role): `artist_id` (see `mrt_global__artist`), `artist_name` and `artist_type` (author, co_author, illustrator, scriptwriter, translator, performer...). Comes from `mrt_global__product_artist_link`, so books carry every Titelive contributor. Empty when the offer has no product or no linked artist; artists entered directly on the offer are in `mrt_global__offer_artist_link`. Use `UNNEST(artists)` to get one row per offer, artist and role.
 
 **performer**: Performers involved in this offer.
 

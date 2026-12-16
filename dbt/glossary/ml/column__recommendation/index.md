@@ -10,7 +10,7 @@
 
 **reco_item_is_sensitive**: Indicates if the item is considered sensitive.
 
-**reco_item_is_restrained**: Indicates if the item is restrained.
+**reco_item_is_restrained**: Indicates if the item is restrained (excluded book GTL, see `ml_reco__restrained_item`; GTL offered in the QPI are never restrained).
 
 **reco_total_offers**: Indicates the number of offers for a give item.
 

@@ -20733,7 +20733,7 @@
 <tr>
 <td style="text-align: left;">author</td>
 <td style="text-align: left;">STRING</td>
-<td style="text-align: left;">The offer's author (a book's author, a music's singer, a movie's director).</td>
+<td style="text-align: left;">The offer's author (a book's author, a music's singer, a movie's director). Single free-text value: use <code>artists</code> for every artist of the offer and their roles.</td>
 </tr>
 <tr>
 <td style="text-align: left;">performer</td>
@@ -21054,6 +21054,11 @@
 <td style="text-align: left;">cultural_outreach_claimed_date</td>
 <td style="text-align: left;">DATETIME</td>
 <td style="text-align: left;">Date at which the cultural outreach checkbox was checked</td>
+</tr>
+<tr>
+<td style="text-align: left;">artists</td>
+<td style="text-align: left;">ARRAY<STRUCT\<artist_id STRING, artist_name STRING, artist_type STRING>></td>
+<td style="text-align: left;">Artists of the offer's product, with their role, one element per (artist, role): <code>artist_id</code> (see <code>mrt_global__artist</code>), <code>artist_name</code> and <code>artist_type</code> (author, co_author, illustrator, scriptwriter, translator, performer...). Comes from <code>mrt_global__product_artist_link</code>, so books carry every Titelive contributor. Empty when the offer has no product or no linked artist; artists entered directly on the offer are in <code>mrt_global__offer_artist_link</code>. Use <code>UNNEST(artists)</code> to get one row per offer, artist and role.</td>
 </tr>
 </tbody>
 </table>

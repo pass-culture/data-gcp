@@ -22,6 +22,9 @@ sources:
     tables:
       - name: adage
       - name: adage_involved_student
+      - name: allocine_movie
+      - name: appfollow_ratings
+      - name: appfollow_reviews
       - name: contentful_entry
       - name: contentful_relationship
       - name: contentful_tag
@@ -46,6 +49,8 @@ sources:
       - name: metabase_report_dashboard_card
       - name: metabase_revision
       - name: metabase_view_log
+      - name: offer_types
+      - name: subcategories
 
 
   - name: raw
@@ -59,7 +64,6 @@ sources:
       {%- else -%} passculture-data-ehp
       {%- endif -%}
     tables:
-      - name: allocine_movie
       - name: applicative_database_accessibility_provider
       - name: applicative_database_activation_code
       - name: applicative_database_action_history
@@ -212,9 +216,7 @@ sources:
       - name: siren_data
       - name: siret_data
       - name: stdout
-      - name: subcategories
       - name: tiktok_video_detail
-      - name: offer_types
       - name: population_department
       - name: user_address
       - name: zendesk_macro_usage

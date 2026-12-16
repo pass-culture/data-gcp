@@ -11,7 +11,7 @@ This directory contains the code for training and deploying a two-tower model fo
 -   **Two-Tower Architecture:** Separates user and item feature processing into two separeate single towers.
 -   **TensorFlow Recommenders:** Utilizes TFRS for model building, training, and evaluation.
 -   **MLFlow Integration:** Tracks experiments, parameters, metrics, and artifacts.
--   **Configurable Embeddings:** Supports different embedding layer types (string, int, text, pretrained) defined via JSON configuration files.
+-   **Configurable Embeddings:** Supports different embedding layer types (string, int, text, pretrained, pretrained_lookup) defined via JSON configuration files.
 -   **BigQuery Integration:** Reads training and validation data from BigQuery tables.
 -   **GPU Acceleration:** Optimized for GPU training with memory growth enabled.
 -   **Embeddings Historization:** Save user and item embeddings in partitionned BigQuery table.
@@ -43,6 +43,50 @@ Example structure of a feature configuration file (`config.json`):
                         ...
 }
 ```
+
+### Pretrained lookup layers
+
+A `pretrained_lookup` layer reads frozen pretrained vectors by id, then projects them with a trainable Dense layer:
+
+```
+"item_semantic_embedding": {
+    "type": "pretrained_lookup",
+    "input_feature": "item_id",
+    "source_table": "item_semantic_embedding",
+    "vector_column": "all_items_metadata_embedding_128",
+    "embedding_size": 128,
+    "projection_size": 64
+}
+```
+
+-   `input_feature`: the id column used for the lookup (the layer has no column of its own).
+-   `source_table`: the parquet folder exported by the DAG under `STORAGE_PATH`, holding `input_feature` and `vector_column`.
+-   `embedding_size`: size of the pretrained vectors; `projection_size`: output size of the projection.
+-   Ids without a vector get a zero vector; the share of training ids with a vector is logged to MLflow as `<layer>_coverage`.
+
+`default-features.json` uses two of them: the Gemma vector of the item (`ml_semantic_embedding.all_items_metadata_128`) and the user semantic history (`recommendation_user_semantic_embedding.sql`, the Gemma vectors of the items clicked in the `history_day_number` days before the training window).
+
+### Training options
+
+A config can also hold an optional `"training"` block; absent keys keep the defaults of `DEFAULT_TRAINING_OPTIONS` in `train.py`:
+
+```
+"training": {
+    "learning_rate": 0.001,
+    "epochs": 20,
+    "lr_patience": 2,
+    "early_stopping_patience": 5
+}
+```
+
+-   An epoch is `1 / EPOCH_COUNT_PER_SHUFFLE` (5) of the training data: epochs 1-5 are the first pass on the data.
+-   The learning rate is halved when `val_recall_at_50` has not improved for `lr_patience` epochs; training stops after `early_stopping_patience` such epochs and keeps the weights of the best epoch.
+-   `val_recall_at_50` is the recall@50 of 5000 validation users with the protocol of the final evaluation, logged at each epoch. The validation loss starts rising at the second pass on the data while the recall keeps improving, which is why the recall is monitored.
+-   Keras' `loss` / `val_loss` are the loss of the last batch only (TFRS returns the batch loss): `epoch_loss` / `val_epoch_loss` are the means over the epoch.
+
+### Config history
+
+The DAG trains `default-features`. When a new config replaces it, the former one is kept as `previous-features-YYYYMMDD.json` (date of the replacement), to be able to retrain it for comparison. Each MLflow run also stores its config file as an artifact.
 
 ## Model Architecture
 

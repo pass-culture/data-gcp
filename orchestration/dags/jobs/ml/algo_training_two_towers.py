@@ -15,6 +15,7 @@ from common.callback import on_failure_vm_callback
 from common.config import (
     BIGQUERY_ML_PREPROCESSING_DATASET,
     BIGQUERY_ML_RECOMMENDATION_DATASET,
+    BIGQUERY_ML_SEMANTIC_EMBEDDING_DATASET,
     BIGQUERY_TMP_DATASET,
     DAG_FOLDER,
     DAG_TAGS,
@@ -60,6 +61,7 @@ train_params = {
     "embedding_size": 64,
     "train_set_size": 0.95 if ENV_SHORT_NAME == "prod" else 0.8,
     "event_day_number": {"prod": 90, "dev": 365, "stg": 30}[ENV_SHORT_NAME],
+    "history_day_number": 90,
     "experiment_name": f"{DAG_NAME}_v1.2_{ENV_SHORT_NAME}",
 }
 gce_params = {
@@ -121,6 +123,11 @@ with (
             "event_day_number": Param(
                 default=str(train_params["event_day_number"]),
                 type="string",
+            ),
+            "history_day_number": Param(
+                default=str(train_params["history_day_number"]),
+                type="string",
+                description="Days before the training window used for the user semantic history",
             ),
             # TODO: Voir si on peut le supprimer, sinon mettre un enum
             "input_type": Param(
@@ -246,7 +253,29 @@ with (
                 dag=dag,
             )
 
+        split_tasks["user_semantic_embedding"] = BigQueryInsertJobOperator(
+            project_id=GCP_PROJECT_ID,
+            task_id="create_user_semantic_embedding_table",
+            configuration={
+                "query": {
+                    "query": (
+                        IMPORT_TRAINING_SQL_PATH
+                        / "recommendation_user_semantic_embedding.sql"
+                    ).as_posix(),
+                    "useLegacySql": False,
+                    "destinationTable": {
+                        "projectId": GCP_PROJECT_ID,
+                        "datasetId": BIGQUERY_TMP_DATASET,
+                        "tableId": f"{DATE}_recommendation_user_semantic_embedding",
+                    },
+                    "writeDisposition": "WRITE_TRUNCATE",
+                }
+            },
+            dag=dag,
+        )
+
         split_tasks["training"] >> split_tasks["validation"] >> split_tasks["test"]
+        split_tasks["training"] >> split_tasks["user_semantic_embedding"]
 
     with TaskGroup(group_id="import_tables_to_bucket") as import_tables:
         import_tasks = {}
@@ -281,6 +310,42 @@ with (
                     },
                     "compression": None,
                     "destinationUris": f"{dag_config['STORAGE_PATH']}/bookings/data-*.parquet",
+                    "destinationFormat": "PARQUET",
+                }
+            },
+            dag=dag,
+        )
+
+        import_tasks["item_semantic_embedding"] = BigQueryInsertJobOperator(
+            project_id=GCP_PROJECT_ID,
+            task_id="import_item_semantic_embedding_to_bucket",
+            configuration={
+                "extract": {
+                    "sourceTable": {
+                        "projectId": GCP_PROJECT_ID,
+                        "datasetId": BIGQUERY_ML_SEMANTIC_EMBEDDING_DATASET,
+                        "tableId": "all_items_metadata_128",
+                    },
+                    "compression": None,
+                    "destinationUris": f"{dag_config['STORAGE_PATH']}/item_semantic_embedding/data-*.parquet",
+                    "destinationFormat": "PARQUET",
+                }
+            },
+            dag=dag,
+        )
+
+        import_tasks["user_semantic_embedding"] = BigQueryInsertJobOperator(
+            project_id=GCP_PROJECT_ID,
+            task_id="import_user_semantic_embedding_to_bucket",
+            configuration={
+                "extract": {
+                    "sourceTable": {
+                        "projectId": GCP_PROJECT_ID,
+                        "datasetId": BIGQUERY_TMP_DATASET,
+                        "tableId": f"{DATE}_recommendation_user_semantic_embedding",
+                    },
+                    "compression": None,
+                    "destinationUris": f"{dag_config['STORAGE_PATH']}/user_semantic_embedding/data-*.parquet",
                     "destinationFormat": "PARQUET",
                 }
             },

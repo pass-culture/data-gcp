@@ -2,7 +2,7 @@ select
     partition_month,
     scholar_year,
     venue_region_name,
-    venue_region_code,
+    {{ insee_region_code("venue_region_code") }} as venue_region_code,
     venue_department_name,
     venue_department_code,
     sum(

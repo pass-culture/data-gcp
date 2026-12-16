@@ -95,7 +95,7 @@ select
     ap.last_individual_bookable_date,
     ap.last_collective_bookable_date,
     gcp.partner_region_name,
-    gcp.partner_region_code,
+    {{ insee_region_code("gcp.partner_region_code") }} as partner_region_code,
     gcp.partner_department_name,
     gcp.partner_department_code,
     gcp.cultural_partner_is_in_qpv as partner_is_in_qpv,

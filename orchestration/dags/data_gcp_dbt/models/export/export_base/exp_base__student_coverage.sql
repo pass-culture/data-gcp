@@ -1,7 +1,7 @@
 select
     partition_month,
     scholar_year,
-    region_code,
+    {{ insee_region_code("region_code") }} as region_code,
     region_name,
     academy_name,
     department_code,

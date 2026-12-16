@@ -21,6 +21,9 @@ models:
           - not_null:
               config:
                 where: "territory_group != 'COM'"
+          - dbt_expectations.expect_column_values_to_match_regex:
+              arguments:
+                regex: "^[0-9]{2}$"
       - name: region_name
         data_type: STRING
         description: "{{ doc('column__region_name') }}"
@@ -35,3 +38,24 @@ models:
           - accepted_values:
               arguments:
                 values: ["METRO", "DROM", "COM"]
+
+unit_tests:
+  - name: test_int_seed__region_department_insee_region_code
+    description: >
+      The float region code of the seed becomes a two-digit INSEE string
+      (macro insee_region_code): '01' for Guadeloupe, '11' for Île-de-France,
+      null for overseas collectivities and the internal -1 code.
+    model: int_seed__region_department
+    given:
+      - input: source("seed", "region_department")
+        rows:
+          - {num_dep: "971", dep_name: "Guadeloupe", region_code: 1.0, region_name: "Guadeloupe"}
+          - {num_dep: "75", dep_name: "Paris", region_code: 11.0, region_name: "Île-de-France"}
+          - {num_dep: "988", dep_name: "Nouvelle-Calédonie", region_code: null, region_name: "Collectivités d'outre-mer"}
+          - {num_dep: "-1", dep_name: "non localisé", region_code: -1.0, region_name: "non localisé"}
+    expect:
+      rows:
+        - {department_code: "971", region_code: "01"}
+        - {department_code: "75", region_code: "11"}
+        - {department_code: "988", region_code: null}
+        - {department_code: "-1", region_code: null}

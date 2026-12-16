@@ -120,7 +120,7 @@ with
 select
     deposit_expiration_month,
     region_name,
-    region_code,
+    {{ insee_region_code("region_code") }} as region_code,
     department_name,
     department_code,
     is_in_qpv,

@@ -6,6 +6,7 @@ SELECT
     , type
     , regexp_replace(reason, \'\\(.*?\\)\', \'(XXX)\') as reason
     , reasonCodes
+    , reasonCodes_array
     , status
     , eligibility_type
     , thirdpartyid
@@ -32,6 +33,10 @@ FROM (
         , type AS type
         , "reason" AS reason
         , "reasonCodes"[1] AS reasonCodes
+        , CASE
+        WHEN cardinality("reasonCodes") = 0 THEN NULL
+        ELSE "reasonCodes"
+        END AS reasonCodes_array
         , "status" AS status
         , "eligibilityType" AS eligibility_type
         , "thirdPartyId" AS thirdpartyid

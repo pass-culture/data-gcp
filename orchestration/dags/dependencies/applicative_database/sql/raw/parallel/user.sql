@@ -21,6 +21,16 @@ SELECT
 	, "notificationSubscriptions" -> \'subscribed_themes\' :: text AS user_subscribed_themes
 	, "user"."dateOfBirth" AS user_birth_date
 	, "user"."validatedBirthDate" AS user_validated_birth_date
+	, COALESCE("email" = CAST("id" AS varchar(255)) || '@email.supprime', FALSE) AS is_email_deleted
+	, ENCODE(
+    DIGEST(
+        LOWER(TRIM(COALESCE("firstName", ''))) || '|' ||
+        LOWER(TRIM(COALESCE("lastName", ''))) || '|' ||
+        COALESCE(CAST("dateOfBirth" AS TEXT), ''),
+        'sha256'
+    ),
+    'hex'
+	) AS user_identity_hash
 	, CASE
             WHEN "user"."schoolType" = \'PUBLIC_SECONDARY_SCHOOL\' THEN \'Collège public\'
             WHEN "user"."schoolType" = \'PUBLIC_HIGH_SCHOOL\' THEN \'Lycée public\'

@@ -6,6 +6,7 @@ import pytest
 import requests
 from google.cloud import bigquery
 
+from core.utils import INT_METABASE_DATASET, RAW_METABASE_DATASET
 from domain.archiving import (
     ARCHIVING_LOG_SCHEMA,
     MoveToArchive,
@@ -97,7 +98,7 @@ class TestLoadActivityDataframe:
         mock_read_gbq.return_value = pd.DataFrame()
         load_activity_dataframe()
         query = mock_read_gbq.call_args[0][0]
-        assert "int_metabase_dev.activity" in query
+        assert f"{INT_METABASE_DATASET}.activity" in query
 
     @patch("domain.archiving.pd.read_gbq")
     def test_dataset_and_table_override(self, mock_read_gbq):
@@ -105,7 +106,7 @@ class TestLoadActivityDataframe:
         load_activity_dataframe(dataset="sandbox_xyz", table="activity_test")
         query = mock_read_gbq.call_args[0][0]
         assert "sandbox_xyz.activity_test" in query
-        assert "int_metabase_dev" not in query
+        assert INT_METABASE_DATASET not in query
 
 
 class TestSelectSoftArchiveCandidates:
@@ -757,7 +758,7 @@ class TestHardArchiveStaleCards:
         # otherwise already-archived cards clog the LIMIT batch forever.
         load = mock_bq_client.return_value.load_table_from_dataframe
         load.assert_called_once()
-        assert load.call_args[0][1] == "test-project.int_metabase_dev.archiving_log"
+        assert load.call_args[0][1] == f"{INT_METABASE_DATASET}.archiving_log"
 
     @patch("domain.archiving.bigquery.Client")
     @patch("domain.archiving.pd.read_gbq")
@@ -792,7 +793,7 @@ class TestHardArchiveStaleCards:
         )
 
         query = mock_read_gbq.call_args[0][0]
-        assert "raw_dev.metabase_report_card" in query
+        assert f"{RAW_METABASE_DATASET}.metabase_report_card" in query
         assert "interval 60 day" in query
         assert "LIMIT 25" in query
         assert "REGEXP_CONTAINS" in query
@@ -802,12 +803,12 @@ class TestHardArchiveStaleCards:
         assert r"^\\[Archive\\]" not in query
         # Must exclude personal collections.
         assert "personal_owner_id IS NULL" in query
-        assert "raw_dev.metabase_collection" in query
+        assert f"{RAW_METABASE_DATASET}.metabase_collection" in query
         # Must also exclude cards already hard-archived by previous runs,
         # otherwise the SQL surfaces them every day and we waste 50 API
         # GETs only to skip them all.
         assert "already_hard_archived" in query
-        assert "int_metabase_dev.archiving_log" in query
+        assert f"{INT_METABASE_DATASET}.archiving_log" in query
         # Cooldown (default 30d) must also exclude recently-failed cards so the
         # LIMIT batch isn't consumed retrying the same remote-sync dead-ends.
         assert "recently_failed" in query
@@ -1332,7 +1333,7 @@ class TestLoadTrashedCardIds:
         query = mock_read_gbq.call_args[0][0]
         assert "already_archived" in query
         assert "card_hard_archive" in query
-        assert "int_metabase_dev.archiving_log" in query
+        assert f"{INT_METABASE_DATASET}.archiving_log" in query
 
     @patch("domain.archiving.pd.read_gbq")
     def test_reads_raw_archived_flag(self, mock_read_gbq):
@@ -1340,7 +1341,7 @@ class TestLoadTrashedCardIds:
         mock_read_gbq.return_value = pd.DataFrame({"id": []})
         load_trashed_card_ids()
         query = mock_read_gbq.call_args[0][0]
-        assert "raw_dev.metabase_report_card" in query
+        assert f"{RAW_METABASE_DATASET}.metabase_report_card" in query
         assert "WHERE archived" in query
 
 

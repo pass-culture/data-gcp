@@ -21,12 +21,12 @@ class TestModuleConstants:
     def test_int_metabase_dataset(self):
         from core.utils import INT_METABASE_DATASET
 
-        assert INT_METABASE_DATASET == "int_metabase_dev"
+        assert INT_METABASE_DATASET == "passculture-data-ehp.int_metabase_dev"
 
     def test_raw_metabase_dataset(self):
         from core.utils import RAW_METABASE_DATASET
 
-        assert RAW_METABASE_DATASET == "raw_dev"
+        assert RAW_METABASE_DATASET == "pc-data-tst.raw_tst"
 
     def test_metabase_api_username(self):
         from core.utils import METABASE_API_USERNAME

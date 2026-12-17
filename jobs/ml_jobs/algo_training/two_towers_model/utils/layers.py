@@ -236,3 +236,40 @@ class PretainedEmbeddingLayer(CustomInputLayer):
         )
         logger.info("Return pretrained_layer")
         return pretained_layer
+
+
+@dataclass
+class PretrainedLookupLayer(CustomInputLayer):
+    """Frozen pretrained vectors looked up by id, then a trainable projection.
+
+    The projection keeps a large pretrained vector from outweighing the small
+    features it is concatenated with. Ids without a vector get a zero vector.
+
+    Attributes:
+        embedding_size: Dimension of the pretrained vectors.
+        projection_size: Output dimension of the trainable Dense projection.
+        vectors: Pretrained vector of each id.
+    """
+
+    embedding_size: int
+    projection_size: int
+    vectors: dict[str, np.ndarray]
+
+    def build_sequential_layer(self, input_data: np.ndarray) -> tf.keras.Sequential:
+        """Builds StringLookup -> frozen Embedding -> Dense on the ids in input_data."""
+        zeros = np.zeros(self.embedding_size, dtype="float32")
+        weights = np.stack(
+            [zeros] + [self.vectors.get(id_, zeros) for id_ in input_data]
+        )
+        return tf.keras.Sequential(
+            [
+                StringLookup(vocabulary=input_data),
+                Embedding(
+                    input_dim=len(input_data) + 1,
+                    output_dim=self.embedding_size,
+                    weights=[weights],
+                    trainable=False,
+                ),
+                tf.keras.layers.Dense(self.projection_size),
+            ]
+        )

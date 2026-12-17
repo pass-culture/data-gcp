@@ -18,7 +18,7 @@ from common.config import (
     BIGQUERY_RAW_DATASET,
     DAG_FOLDER,
     DAG_TAGS,
-    DATA_GCS_BUCKET_NAME,
+    DE_DATALAKE_BUCKET_NAME,
     ENV_SHORT_NAME,
     GCP_PROJECT_ID,
     ML_BUCKET_TEMP,
@@ -48,7 +48,7 @@ SUMMARIZE_BIOGRAPHY_OPTIONS = {
 # GCS Paths / Filenames
 GCS_FOLDER_PATH = f"artist_linkage_{ENV_SHORT_NAME}/{{{{ ds_nodash }}}}"
 STORAGE_BASE_PATH = f"gs://{ML_BUCKET_TEMP}/{GCS_FOLDER_PATH}"
-WIKIDATA_STORAGE_BASE_PATH = f"gs://{DATA_GCS_BUCKET_NAME}/dump_wikidata"
+WIKIDATA_STORAGE_BASE_PATH = f"gs://{DE_DATALAKE_BUCKET_NAME}/dump_wikidata"
 WIKIDATA_EXTRACTION_GCS_FILENAME = "wikidata_extraction.parquet"
 PRODUCTS_TO_LINK_GCS_FILENAME = "products_to_link.parquet"
 APPLICATIVE_ARTISTS_GCS_FILENAME = "applicative_database_artist.parquet"

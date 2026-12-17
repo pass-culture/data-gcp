@@ -11,7 +11,7 @@ from common.callback import on_failure_vm_callback
 from common.config import (
     DAG_FOLDER,
     DAG_TAGS,
-    DATA_GCS_BUCKET_NAME,
+    DE_DATALAKE_BUCKET_NAME,
     ENV_SHORT_NAME,
 )
 from common.operators.gce import (
@@ -50,7 +50,7 @@ DAG_NAME = "artist_wikidata_dump"
 STORAGE_PATH_PREFIX_TEMPLATE = (
     "dump_wikidata/{{ ([logical_date, data_interval_end] | max).strftime('%Y%m%d') }}"
 )
-STORAGE_PATH_TEMPLATE = f"gs://{DATA_GCS_BUCKET_NAME}/{STORAGE_PATH_PREFIX_TEMPLATE}"
+STORAGE_PATH_TEMPLATE = f"gs://{DE_DATALAKE_BUCKET_NAME}/{STORAGE_PATH_PREFIX_TEMPLATE}"
 WIKIDATA_EXTRACTION_GCS_FILENAME = "wikidata_extraction.parquet"
 
 # One `extract` task per target, each writing its own raw file below, so a SPARQL

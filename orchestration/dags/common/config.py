@@ -188,6 +188,9 @@ METABASE_EXTERNAL_CONNECTION_ID = _default_metabase_connection_id()
 DATA_GCS_BUCKET_NAME = os.environ.get(
     "DATA_GCS_BUCKET_NAME", f"data-bucket-{ENV_SHORT_NAME}"
 )
+
+DE_DATALAKE_BUCKET_NAME = f"de-lake-{ENV_SHORT_NAME}"
+
 DE_BIGQUERY_DATA_ARCHIVE_BUCKET_NAME = os.environ.get(
     "DE_BIGQUERY_DATA_ARCHIVE_BUCKET_NAME", f"de-bigquery-data-archive-{ENV_SHORT_NAME}"
 )

@@ -103,7 +103,7 @@ def load_activity_dataframe(dataset=None, table="activity"):
     if not project:
         raise ValueError(f"Unknown environment: {ENVIRONMENT_SHORT_NAME}")
 
-    dataset = dataset or default_dataset
+    dataset = default_dataset
     query = f"SELECT * FROM `{project}.{dataset}.{table}`"
     return pd.read_gbq(query, project_id=project, location="europe-west1")
 

@@ -37,7 +37,7 @@ SELECT
             WHEN "user"."schoolType" = \'PRIVATE_HIGH_SCHOOL\' THEN \'Lycée privé\'
             WHEN "user"."schoolType" = \'MILITARY_HIGH_SCHOOL\' THEN \'Lycée militaire\'
             WHEN "user"."schoolType" = \'HOME_OR_REMOTE_SCHOOLING\' THEN \'À domicile (CNED, institut de santé, etc.)\'
-            WHEN "user"."schoolType" = \'AGRICULTURAL_HIGH_SCHOOL\' THEN \'Lycée agricole\'
+            WHEN "usr"."schoolType" = \'AGRICULTURAL_HIGH_SCHOOL\' THEN \'Lycée agricole\'
             WHEN "user"."schoolType" = \'APPRENTICE_FORMATION_CENTER\' THEN \'Centre de formation apprentis\'
             WHEN "user"."schoolType" = \'PRIVATE_SECONDARY_SCHOOL\' THEN \'Collège privé\'
             WHEN "user"."schoolType" = \'NAVAL_HIGH_SCHOOL\' THEN \'Lycée maritime\'

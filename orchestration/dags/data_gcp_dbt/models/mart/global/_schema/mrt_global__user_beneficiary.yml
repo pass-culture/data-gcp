@@ -291,3 +291,9 @@ models:
       - name: user_epci_code
         description: '{{ doc("column__user_epci_code") }}'
         data_type: STRING
+      - name: is_email_deleted
+        description: '{{ doc("column__is_email_deleted") }}'
+        data_type: BOOLEAN
+      - name: user_identity_hash
+        description: '{{ doc("column__user_identity_hash") }}'
+        data_type: STRING

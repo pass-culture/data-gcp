@@ -5,7 +5,6 @@ import pandas as pd
 from google.cloud import bigquery
 
 from core.utils import (
-    ENVIRONMENT_SHORT_NAME,
     INT_METABASE_DATASET,
     PROJECT_NAME,
     RAW_METABASE_DATASET,
@@ -90,21 +89,9 @@ def load_activity_dataframe(dataset=None, table="activity"):
 
     TO remove once dbt_run_dag is in europe-west9
     """
-    # Map environment to europe-west1 project and dataset names
-    env_mapping = {
-        "prod": "passculture-data-prod",
-        "prd": "passculture-data-prod",
-        "stg": "passculture-data-ehp",
-        "tst": "passculture-data-ehp",
-        "dev": "passculture-data-dev",
-    }
-    project = env_mapping.get(ENVIRONMENT_SHORT_NAME, None)
-    if not project:
-        raise ValueError(f"Unknown environment: {ENVIRONMENT_SHORT_NAME}")
-
     dataset = dataset or INT_METABASE_DATASET
-    query = f"SELECT * FROM `{project}.{dataset}.{table}`"
-    return pd.read_gbq(query, project_id=project, location="europe-west1")
+    query = f"SELECT * FROM `{dataset}.{table}`"
+    return pd.read_gbq(query)
 
 
 def _scope_breakdown_query():

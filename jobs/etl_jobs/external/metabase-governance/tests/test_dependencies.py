@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 import pandas as pd
 
+from core.utils import INT_METABASE_DATASET
 from domain.dependencies import (
     get_card_lists,
     get_native_dependencies,
@@ -358,4 +359,4 @@ class TestRunDependencies:
         assert result == "success"
         mock_to_gbq.assert_called_once()
         call_args = mock_to_gbq.call_args
-        assert "int_metabase_dev" in call_args[0][0]
+        assert INT_METABASE_DATASET in call_args[0][0]

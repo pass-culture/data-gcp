@@ -11799,6 +11799,8 @@
       
         
       
+        
+      
     
     
     
@@ -11859,6 +11861,34 @@
     
   
     All Items Metadata Embedding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/machine_learning/semantic_embedding/description__ml_semantic_embedding__all_items_metadata_128/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    All Items Metadata Embedding 128
   
 
     
@@ -20487,7 +20517,7 @@
 <p><strong>product_rayon</strong>:  Titelive shelf (<code>rayon</code>) of a book. </p>
 <p><strong>product_release_date</strong>:  Release date of the product: publication date for books and music (<code>date_parution</code>, sent as <code>YYYY-MM-DD</code> or <code>DD/MM/YYYY</code>), release date for movies. NULL when the provider sends none. </p>
 <p><strong>product_price</strong>:  Public price in euros sent by the provider (<code>prix_livre</code> for books, <code>prix_musique</code> for music); not the price of any offer. </p>
-<p><strong>product_gtl_id</strong>:  Genre Tite Live (GTL) identifier of a book or music product, as sent by Titelive. Labels come from the GTL reference; an id absent from it leaves the labels NULL. </p>
+<p><strong>product_gtl_id</strong>:  Genre Tite Live (GTL) identifier of a book or music product, as sent by Titelive, left-padded to 8 digits when the backend dropped the leading 0. Labels come from the GTL reference; an id absent from it leaves the labels NULL. </p>
 <p><strong>product_allocine_id</strong>:  Allociné identifier of a cinema product. </p>
 <p><strong>product_movie_visa</strong>:  Exploitation visa number of a movie (CNC). </p>
 <p><strong>product_movie_runtime</strong>:  Runtime of a movie, in minutes. </p>

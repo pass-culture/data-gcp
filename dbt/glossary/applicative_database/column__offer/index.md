@@ -124,7 +124,7 @@ An offer is considered bookable if it meets the following criteria:
 
 **image_url**: Image displayed in the passculture.app if present.
 
-**titelive_gtl_id**: Unique identifier of the Genre Tite Live (GTL) associated to this offer.
+**titelive_gtl_id**: Unique identifier of the Genre Tite Live (GTL) associated to this offer. 8 digits (2 per level); 7-digit ids from the backend are left-padded with a 0.
 
 **gtl_type**: Type of GTL associated to this offer. Can either be "BOOK" or "MUSIC". Can be NULL.
 

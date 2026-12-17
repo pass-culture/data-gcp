@@ -20,7 +20,7 @@
 
 **all_items_metadata_embedding**: Embedding of the item's metadata.
 
-**all_items_metadata_embedding_128**: First 128 dimensions of the item's metadata embedding, truncated with Matryoshka Representation Learning (MRL). NOT NORMALIZED!
+**all_items_metadata_embedding_128**: First 128 dimensions of the item's metadata embedding, truncated with Matryoshka Representation Learning (MRL), then L2-normalized.
 
 **movies_metadata_embedding**: Embedding of the movie item's metadata.
 

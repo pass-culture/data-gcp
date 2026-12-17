@@ -42,7 +42,7 @@
 
 **product_price**: Public price in euros sent by the provider (`prix_livre` for books, `prix_musique` for music); not the price of any offer.
 
-**product_gtl_id**: Genre Tite Live (GTL) identifier of a book or music product, as sent by Titelive. Labels come from the GTL reference; an id absent from it leaves the labels NULL.
+**product_gtl_id**: Genre Tite Live (GTL) identifier of a book or music product, as sent by Titelive, left-padded to 8 digits when the backend dropped the leading 0. Labels come from the GTL reference; an id absent from it leaves the labels NULL.
 
 **product_allocine_id**: Allociné identifier of a cinema product.
 

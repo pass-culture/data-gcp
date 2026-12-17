@@ -267,6 +267,7 @@ Documentation for Pass Culture's data repository: dbt data models, KPIs, glossar
 - [Recommendable Offer](https://pass-culture.github.io/data-gcp/dbt/models/machine_learning/recommendation/description_ml_reco__recommendable_offer/index.md)
 - [Semantic Vector Item Embedding](https://pass-culture.github.io/data-gcp/dbt/models/machine_learning/retrieval/description__ml_retrieval__semantic_vector_item_embedding/index.md)
 - [All Items Metadata Embedding](https://pass-culture.github.io/data-gcp/dbt/models/machine_learning/semantic_embedding/description__ml_semantic_embedding__all_items_metadata/index.md)
+- [All Items Metadata Embedding 128](https://pass-culture.github.io/data-gcp/dbt/models/machine_learning/semantic_embedding/description__ml_semantic_embedding__all_items_metadata_128/index.md)
 - [All Items offer names Embedding](https://pass-culture.github.io/data-gcp/dbt/models/machine_learning/semantic_embedding/description__ml_semantic_embedding__all_items_offer_names/index.md)
 - [All Items Offer Names Embedding 128](https://pass-culture.github.io/data-gcp/dbt/models/machine_learning/semantic_embedding/description__ml_semantic_embedding__all_items_offer_names_128/index.md)
 - [Books Metadata Embedding](https://pass-culture.github.io/data-gcp/dbt/models/machine_learning/semantic_embedding/description__ml_semantic_embedding__books_metadata/index.md)

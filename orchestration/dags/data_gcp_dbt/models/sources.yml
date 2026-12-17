@@ -42,7 +42,9 @@ sources:
       - name: gsheet_instagram_campaign_tag
       - name: gsheet_ml_recommendation_sensitive_item
       - name: gsheet_tiktok_campaign_tag
+      - name: harvestr_messages
       - name: offer_types
+      - name: population_department
       - name: subcategories
 
 
@@ -220,6 +222,8 @@ sources:
       - name: stdout
       - name: tiktok_video_detail
       - name: population_department
+      - name: geo_municipality
+      - name: geo_iris
       - name: user_address
       - name: zendesk_macro_usage
       - name: zendesk_ticket

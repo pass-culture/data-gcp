@@ -25,9 +25,11 @@ sources:
       - name: allocine_movie
       - name: appfollow_ratings
       - name: appfollow_reviews
+      - name: apple_download_stats
       - name: contentful_entry
       - name: contentful_relationship
       - name: contentful_tag
+      - name: google_download_stats
       - name: raw_dms_jeunes
       - name: raw_dms_pro
       - name: geo_iris

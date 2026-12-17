@@ -420,7 +420,7 @@ def append_archiving_logs(log_entries):
     if not log_entries:
         logger.info("No archiving log entries to write")
         return
-    table_id = f"{PROJECT_NAME}.{INT_METABASE_DATASET}.archiving_log"
+    table_id = f"{INT_METABASE_DATASET}.archiving_log"
     # Reindex to the canonical column set: drops stray keys and fills any field a
     # given batch omits, so the DataFrame always matches the schema by name.
     df = pd.DataFrame(log_entries).reindex(

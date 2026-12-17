@@ -80,13 +80,13 @@ A config can also hold an optional `"training"` block; absent keys keep the defa
 ```
 
 -   An epoch is `1 / EPOCH_COUNT_PER_SHUFFLE` (5) of the training data: epochs 1-5 are the first pass on the data.
--   The learning rate is halved when `val_recall_at_50` has not improved for `lr_patience` epochs; training stops after `early_stopping_patience` such epochs and keeps the weights of the best epoch.
--   `val_recall_at_50` is the recall@50 of 5000 validation users with the protocol of the final evaluation, logged at each epoch. The validation loss starts rising at the second pass on the data while the recall keeps improving, which is why the recall is monitored.
--   Keras' `loss` / `val_loss` are the loss of the last batch only (TFRS returns the batch loss): `epoch_loss` / `val_epoch_loss` are the means over the epoch.
+-   The learning rate is halved when `val_recall_at_100` has not improved for `lr_patience` epochs; training stops after `early_stopping_patience` such epochs and keeps the weights of the best epoch.
+-   `val_recall_at_100` is the recall@100 of 5000 validation users with the protocol of the final evaluation, logged at each epoch. The validation loss starts rising at the second pass on the data while the recall keeps improving, which is why the recall is monitored.
+-   Keras' `loss` / `val_loss` are the loss of the last batch only (TFRS returns the batch loss): `epoch_loss` / `val_epoch_loss` are the means over the epoch. `epoch_loss_gap` = `val_epoch_loss - epoch_loss` measures generalization: it grows from the second pass on, as the validation loss rises.
 
 ### Config history
 
-The DAG trains `default-features`. When a new config replaces it, the former one is kept as `previous-features-YYYYMMDD.json` (date of the replacement), to be able to retrain it for comparison. A retrain is not identical to the original run if the training code changed since (e.g. `previous-features-20261216` is now selected on `val_recall_at_50` instead of `val_loss`): compare with its MLflow run as well. Each MLflow run stores its config file as an artifact.
+The DAG trains `default-features`. When a new config replaces it, the former one is kept as `previous-features-YYYYMMDD.json` (date of the replacement), to be able to retrain it for comparison. A retrain is not identical to the original run if the training code changed since (e.g. `previous-features-20261216` is now selected on `val_recall_at_100` instead of `val_loss`): compare with its MLflow run as well. Each MLflow run stores its config file as an artifact.
 
 ## Model Architecture
 

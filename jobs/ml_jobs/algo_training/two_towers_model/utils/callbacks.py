@@ -40,13 +40,16 @@ class MLFlowLogging(tf.keras.callbacks.Callback):
 
 def epoch_metrics(logs: dict | None, optimizer) -> dict[str, float]:
     """Every numeric value of the epoch logs (loss, epoch_loss, val_epoch_loss,
-    val_recall_at_k...) and the learning rate used at the end of the epoch, before a
-    possible ReduceLROnPlateau halving when this callback runs before it."""
+    val_recall_at_k...), the learning rate used at the end of the epoch, before a
+    possible ReduceLROnPlateau halving when this callback runs before it, and
+    epoch_loss_gap = val_epoch_loss - epoch_loss, the generalization gap."""
     metrics = {
         name: float(value)
         for name, value in (logs or {}).items()
         if isinstance(value, (int, float, np.number))
     }
+    if {"epoch_loss", "val_epoch_loss"} <= metrics.keys():
+        metrics["epoch_loss_gap"] = metrics["val_epoch_loss"] - metrics["epoch_loss"]
     metrics["learning_rate"] = float(
         tf.keras.backend.get_value(optimizer.learning_rate)
     )
@@ -69,7 +72,7 @@ class ValidationRecall(tf.keras.callbacks.Callback):
         item_ids: np.ndarray,
         validation_pairs: pd.DataFrame,
         train_pairs: pd.DataFrame,
-        k: int = 50,
+        k: int = 100,
     ):
         super().__init__()
         self.user_inputs = user_inputs

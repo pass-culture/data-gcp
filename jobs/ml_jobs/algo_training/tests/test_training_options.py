@@ -14,7 +14,7 @@ import tensorflow as tf
 
 from two_towers_model import train
 from two_towers_model.models.two_towers_model import TwoTowersModel
-from two_towers_model.utils.callbacks import recall_from_embeddings
+from two_towers_model.utils.callbacks import epoch_metrics, recall_from_embeddings
 
 CONFIG_PATH = Path(__file__).parents[1] / "two_towers_model/configs"
 USER_CONFIG = OrderedDict(
@@ -156,11 +156,21 @@ def test_training_logs_validation_recall_and_learning_rate():
         )
 
     assert len(validation_recall.user_ids) == 5
-    recalls = history.history["val_recall_at_50"]
+    recalls = history.history[train.MONITOR]
     assert len(recalls) == 2
     assert all(0 <= recall <= 1 for recall in recalls)
     epoch_logs = [call.args[0] for call in mlflow.log_metrics.call_args_list]
     assert all(
-        {"learning_rate", "val_recall_at_50", "val_epoch_loss"} <= set(logs)
+        {"learning_rate", train.MONITOR, "val_epoch_loss", "epoch_loss_gap"}
+        <= set(logs)
         for logs in epoch_logs
     )
+
+
+def test_epoch_loss_gap_is_validation_minus_training_loss():
+    optimizer = tf.keras.optimizers.Adam(0.01)
+
+    metrics = epoch_metrics({"epoch_loss": 2.0, "val_epoch_loss": 3.5}, optimizer)
+
+    assert metrics["epoch_loss_gap"] == pytest.approx(1.5)
+    assert "epoch_loss_gap" not in epoch_metrics({"epoch_loss": 2.0}, optimizer)

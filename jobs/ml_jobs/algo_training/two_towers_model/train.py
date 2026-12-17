@@ -36,7 +36,7 @@ from two_towers_model.utils.logging import get_git_current_branch
 EPOCH_COUNT_PER_SHUFFLE = 5
 MIN_DELTA = 0.001
 VERBOSE = 2
-RECALL_K = 50
+RECALL_K = 100
 RECALL_USER_COUNT = 5000
 MONITOR = f"val_recall_at_{RECALL_K}"
 USER_SAMPLE_SEED = 0

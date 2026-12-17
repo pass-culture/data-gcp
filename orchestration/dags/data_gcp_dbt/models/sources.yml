@@ -45,6 +45,8 @@ sources:
       - name: harvestr_messages
       - name: offer_types
       - name: population_department
+      - name: qualtrics_answers
+      - name: qualtrics_opt_out_users
       - name: subcategories
 
 
@@ -210,8 +212,6 @@ sources:
       - name: metabase_report_dashboard_card
       - name: metabase_revision
       - name: metabase_view_log
-      - name: qualtrics_answers
-      - name: qualtrics_opt_out_users
       - name: qpi_answers_historical
       - name: qpi_answers_v4
       - name: run_googleapis_com_stderr

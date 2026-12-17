@@ -33,11 +33,11 @@ with
             + 0.4
             * mod(abs(farm_fingerprint(population.department_code)), 100)
             / 100 as rate_factor
-        from {{ source("raw", "population_department") }} as population
+        from {{ source("raw_eu9", "population_department") }} as population
         where
             population.snapshot_month = (
                 select max(latest.snapshot_month) as snapshot_month
-                from {{ source("raw", "population_department") }} as latest
+                from {{ source("raw_eu9", "population_department") }} as latest
             )
             and population.age between 15 and 17
         group by population.department_code

@@ -92,18 +92,17 @@ def load_activity_dataframe(dataset=None, table="activity"):
     """
     # Map environment to europe-west1 project and dataset names
     env_mapping = {
-        "prod": ("passculture-data-prod", "int_metabase_prod"),
-        "prd": ("passculture-data-prod", "int_metabase_prod"),
-        "stg": ("passculture-data-ehp", "int_metabase_stg"),
-        "tst": ("passculture-data-ehp", "int_metabase_dev"),
-        "dev": ("passculture-data-dev", "int_metabase_dev"),
+        "prod": "passculture-data-prod",
+        "prd": "passculture-data-prod",
+        "stg": "passculture-data-ehp",
+        "tst": "passculture-data-ehp",
+        "dev": "passculture-data-dev",
     }
-
-    project, default_dataset = env_mapping.get(ENVIRONMENT_SHORT_NAME, (None, None))
+    project = env_mapping.get(ENVIRONMENT_SHORT_NAME, None)
     if not project:
         raise ValueError(f"Unknown environment: {ENVIRONMENT_SHORT_NAME}")
 
-    dataset = default_dataset
+    dataset = dataset or INT_METABASE_DATASET
     query = f"SELECT * FROM `{project}.{dataset}.{table}`"
     return pd.read_gbq(query, project_id=project, location="europe-west1")
 

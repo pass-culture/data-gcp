@@ -15,7 +15,14 @@ ENVIRONMENT_LONG_NAME = {
     "prd": "production",
 }[ENVIRONMENT_SHORT_NAME]
 
-INT_METABASE_DATASET = f"int_metabase_{ENVIRONMENT_SHORT_NAME}"
+INT_METABASE_DATASET = {
+    "prod": "int_metabase_prod",
+    "prd": "int_metabase_prod",
+    "stg": "int_metabase_stg",
+    "tst": "int_metabase_dev",
+    "dev": "int_metabase_dev",
+}[ENVIRONMENT_SHORT_NAME]  # To change once dbt_run_dag is in europe-west9
+
 RAW_METABASE_DATASET = f"raw_{ENVIRONMENT_SHORT_NAME}"
 METABASE_API_USERNAME = "metabase-data-bot@passculture.app"
 

@@ -5,6 +5,7 @@ import pandas as pd
 from google.cloud import bigquery
 
 from core.utils import (
+    ENVIRONMENT_SHORT_NAME,
     INT_METABASE_DATASET,
     PROJECT_NAME,
     RAW_METABASE_DATASET,
@@ -79,14 +80,32 @@ def _first_ancestor(names):
 
 
 def load_activity_dataframe(dataset=None, table="activity"):
-    """Load the full activity table as a DataFrame.
+    """Load the full activity table as a DataFrame from europe-west1.
 
     Defaults to `{INT_METABASE_DATASET}.activity`. Overrides allow pointing
     at a sandbox table for dry-run / pre-deploy testing.
+
+    Reads from the old europe-west1 datacenter (passculture-data-* projects)
+    regardless of where the job runs (europe-west9 or europe-west1).
+
+    TO remove once dbt_run_dag is in europe-west9
     """
-    dataset = dataset or INT_METABASE_DATASET
-    query = f"SELECT * FROM `{dataset}.{table}`"
-    return pd.read_gbq(query)
+    # Map environment to europe-west1 project and dataset names
+    env_mapping = {
+        "prod": ("passculture-data-prod", "int_metabase_prod"),
+        "prd": ("passculture-data-prod", "int_metabase_prod"),
+        "stg": ("passculture-data-ehp", "int_metabase_stg"),
+        "tst": ("passculture-data-ehp", "int_metabase_dev"),
+        "dev": ("passculture-data-dev", "int_metabase_dev"),
+    }
+
+    project, default_dataset = env_mapping.get(ENVIRONMENT_SHORT_NAME, (None, None))
+    if not project:
+        raise ValueError(f"Unknown environment: {ENVIRONMENT_SHORT_NAME}")
+
+    dataset = dataset or default_dataset
+    query = f"SELECT * FROM `{project}.{dataset}.{table}`"
+    return pd.read_gbq(query, project_id=project, location="europe-west1")
 
 
 def _scope_breakdown_query():

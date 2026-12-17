@@ -13,6 +13,7 @@ from core.utils import (
     BIGQUERY_RAW_DATASET,
     DASHBOARD_CARD_TABLE,
     DASHBOARD_DOCS_TABLE,
+    ENV_SHORT_NAME,
     GCP_PROJECT_ID,
     NOTION_DOCS_TABLE,
     QUERY_EXECUTION_TABLE,
@@ -51,7 +52,21 @@ def _raw(table: str) -> str:
 
 
 def _int(table: str) -> str:
-    return f"`{GCP_PROJECT_ID}.{BIGQUERY_INT_METABASE_DATASET}.{table}`"
+    # TO remove once dbt_run_dag is migrated in europe-west9
+    env_mapping = {
+        "prod": ("passculture-data-prod", "int_metabase_prod"),
+        "prd": ("passculture-data-prod", "int_metabase_prod"),
+        "stg": ("passculture-data-ehp", "int_metabase_stg"),
+        "tst": ("passculture-data-ehp", "int_metabase_dev"),
+        "dev": ("passculture-data-dev", "int_metabase_dev"),
+    }
+    project, default_dataset = env_mapping.get(ENV_SHORT_NAME, (None, None))
+    if not project:
+        raise ValueError(f"Unknown environment: {ENV_SHORT_NAME}")
+
+    return f"`{project}.{default_dataset}.{table}`"
+    # End TO remove
+    # return f"`{GCP_PROJECT_ID}.{BIGQUERY_INT_METABASE_DATASET}.{table}`"
 
 
 def read_notion_docs(client: bigquery.Client) -> list:

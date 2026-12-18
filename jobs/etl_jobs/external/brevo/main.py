@@ -29,7 +29,7 @@ PRO_API_KEY_2 = access_secret_data(
 
 
 TRANSACTIONAL_TABLE_NAME = "sendinblue_transactional_detailed"
-UPDATE_WINDOW = 31 if ENV_SHORT_NAME == "prod" else 500
+UPDATE_WINDOW = 31 if ENV_SHORT_NAME in ("prod", "prd") else 500
 
 today = datetime.now(tz=timezone.utc)
 yesterday = date.today() - timedelta(days=1)

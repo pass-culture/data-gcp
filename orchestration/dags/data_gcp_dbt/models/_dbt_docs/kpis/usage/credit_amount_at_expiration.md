@@ -21,6 +21,8 @@ The credit amount depends on the generation (500 € before the 2023 reform, the
 
 [exp_vidoc_diversity](../../models/export/vidoc/description__exp_vidoc_diversity.md)
 
+**[Observatory](../../observatory/index.md)** (public website): [`diversity_amount`](../../models/export/observatory/description__exp_observatory__diversity_amount.md) (averages by quarter of expiration)
+
 ### Calculation
 
 Same definition as the external reporting KPIs `montant_moyen_octroye_a_l_expiration_du_credit` and `montant_moyen_depense_a_l_expiration_du_credit` (read from `metrics_beneficiary__expired_cohorts`, same values).

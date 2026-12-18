@@ -17,6 +17,8 @@ Confirmed collective bookings (same definition as [EAC collective bookings](eac_
 
 [exp_vidoc__institution_booking_collective_by_format](../../models/export/vidoc/description__exp_vidoc_institution_booking_collective_by_format.md) (school geography)
 
+**[Observatory](../../observatory/index.md)** (public website): [`institution_booking_collective_by_format`](../../models/export/observatory/description__exp_observatory__institution_booking_collective_by_format.md) (5 largest formats and « Autres »)
+
 ### Calculation
 
 ```sql

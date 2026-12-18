@@ -24,6 +24,8 @@ Reported as a **stock at the end of each `partition_month`**, broken down by `ag
 
 **[data.gouv.fr](../../data_gouv/index.md)** (open data): [`beneficiary`](../../models/export/data_gouv/description__exp_data_gouv__beneficiary.md)
 
+**[Observatory](../../observatory/index.md)** (public website): [`beneficiary`](../../models/export/observatory/description__exp_observatory__beneficiary.md)
+
 ### Calculation
 
 Sum the `total_beneficiaries` column over the desired dimensions.

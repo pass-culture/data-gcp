@@ -15,6 +15,8 @@ Share of the credit allocated to the institutions (schools) for a school year th
 
 [exp_vidoc_institution_activity](../../models/export/vidoc/description__exp_vidoc_institution__activity.md)
 
+**[Observatory](../../observatory/index.md)** (public website): [`institution_activity`](../../models/export/observatory/description__exp_observatory__institution_activity.md)
+
 ### Calculation
 
 The rate is the ratio of `cumulative_amount_spent` to `total_deposit`, on the latest month of each school year.

@@ -133,6 +133,23 @@ nav:
           - cultural_partner_top_offer_labelled: dbt/models/export/vidoc/description__exp_vidoc__cultural_partner_top_offer_labelled.md
           - cultural_partner_top_venue: dbt/models/export/vidoc/description__exp_vidoc__cultural_partner_top_venue.md
           - cultural_partner_top_venue_labelled: dbt/models/export/vidoc/description__exp_vidoc__cultural_partner_top_venue_labelled.md
+        - Observatory:
+          - dbt/observatory/index.md
+          - beneficiary: dbt/models/export/observatory/description__exp_observatory__beneficiary.md
+          - beneficiary_coverage: dbt/models/export/observatory/description__exp_observatory__beneficiary_coverage.md
+          - beneficiary_booking: dbt/models/export/observatory/description__exp_observatory__beneficiary_booking.md
+          - diversity: dbt/models/export/observatory/description__exp_observatory__diversity.md
+          - diversity_by_category: dbt/models/export/observatory/description__exp_observatory__diversity_by_category.md
+          - diversity_amount: dbt/models/export/observatory/description__exp_observatory__diversity_amount.md
+          - cultural_partner_activity: dbt/models/export/observatory/description__exp_observatory__cultural_partner_activity.md
+          - cultural_partner_activity_by_type: dbt/models/export/observatory/description__exp_observatory__cultural_partner_activity_by_type.md
+          - cultural_partner_booking: dbt/models/export/observatory/description__exp_observatory__cultural_partner_booking.md
+          - institution_activity: dbt/models/export/observatory/description__exp_observatory__institution_activity.md
+          - institution_engaged_share_cumulative: dbt/models/export/observatory/description__exp_observatory__institution_engaged_share_cumulative.md
+          - institution_booking_collective_by_domain: dbt/models/export/observatory/description__exp_observatory__institution_booking_collective_by_domain.md
+          - institution_booking_collective_by_format: dbt/models/export/observatory/description__exp_observatory__institution_booking_collective_by_format.md
+          - student_coverage: dbt/models/export/observatory/description__exp_observatory__student_coverage.md
+          - territory_department: dbt/models/export/observatory/description__exp_observatory__territory_department.md
         - Ministry:
           - dbt/ministry_kpis/index.md
           - User and deposits: dbt/ministry_kpis/user_and_deposit.md
@@ -177,6 +194,7 @@ plugins:
           - dbt/kpis/**/*.md
           - dbt/vidoc/*.md
           - dbt/data_gouv/*.md
+          - dbt/observatory/*.md
           - dbt/ministry_kpis/*.md
           - dbt/models/**/description*.md
         Glossary:

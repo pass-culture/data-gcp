@@ -14,6 +14,22 @@ class StaleTableError(ValueError):
     """A table is not at the month asked for: dbt has not run for it yet."""
 
 
+class EmptyTableError(ValueError):
+    """A table has no row for France: its source is missing."""
+
+
+def check_rows(source: str, rows: list[Row], last_month: str) -> None:
+    """Stop the export rather than publish an empty block or another month."""
+    if not any(row["territory_code"] == "FR" for row in rows):
+        raise EmptyTableError(f"{source} has no row for France")
+    months = {str(row["last_month"])[:7] for row in rows if "last_month" in row}
+    if months and months != {last_month}:
+        raise StaleTableError(
+            f"{source} is at {sorted(months)}, not {last_month}: "
+            f"run dbt with --vars '{{export_last_month: {last_month}}}'"
+        )
+
+
 def read_tables(
     project: str, dataset: str, last_month: str, table_prefix: str = ""
 ) -> dict[str, list[Row]]:
@@ -22,12 +38,7 @@ def read_tables(
     for table in TABLES:
         source = f"`{project}.{dataset}.{table_prefix}{table}`"
         rows = [dict(row) for row in client.query(f"select * from {source}").result()]
-        months = {str(row["last_month"])[:7] for row in rows if "last_month" in row}
-        if months and months != {last_month}:
-            raise StaleTableError(
-                f"{source} is at {sorted(months)}, not {last_month}: "
-                f"run dbt with --vars '{{export_last_month: {last_month}}}'"
-            )
+        check_rows(source, rows, last_month)
         rows_by_table[table] = rows
     return rows_by_table
 

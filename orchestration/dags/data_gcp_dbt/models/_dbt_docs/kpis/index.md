@@ -16,7 +16,7 @@ The same indicator is published with the same figures in every tool: the exports
 | [Observatory](../observatory/index.md) | Territory pages of the public website | `exp_observatory__*` |
 | [Ministry exports](../ministry_kpis/index.md) | Ministry raw extracts | `exp_ministry__*` |
 
-The data.gouv.fr resources are a subset of the VIDOC tables, summed to the department for cultural partners. The INSEE population, the number of eligible pupils, the partner list, the tops and the bookable collective offers are not published as open data.
+The data.gouv.fr resources cover the indicators of the observatory pages, by month and department. The other VIDOC indicators, the INSEE population and the number of eligible pupils are not published as open data.
 
 ### Data protection
 

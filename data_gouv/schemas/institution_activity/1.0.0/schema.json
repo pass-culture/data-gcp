@@ -104,16 +104,6 @@
       }
     },
     {
-      "name": "academy_name",
-      "title": "Académie",
-      "description": "Nom de l'académie de l'établissement scolaire. Vide si elle est inconnue.",
-      "type": "string",
-      "example": "Versailles",
-      "constraints": {
-        "required": false
-      }
-    },
-    {
       "name": "total_institutions",
       "title": "Nombre d'établissements crédités",
       "description": "Nombre d'établissements scolaires ayant reçu un crédit collectif pour l'année scolaire.",
@@ -136,17 +126,6 @@
       }
     },
     {
-      "name": "total_ever_credited_institutions",
-      "title": "Nombre d'établissements crédités depuis 2021-2022",
-      "description": "Nombre d'établissements scolaires crédités au moins une fois depuis l'ouverture du volet collectif (année scolaire 2021-2022).",
-      "type": "integer",
-      "example": "110",
-      "constraints": {
-        "required": true,
-        "minimum": 0
-      }
-    },
-    {
       "name": "total_deposit",
       "title": "Crédit octroyé (€)",
       "description": "Crédit collectif en euros octroyé aux établissements pour toute l'année scolaire, répété sur chaque mois.",
@@ -163,17 +142,6 @@
       "description": "Montant en euros des réservations collectives confirmées, utilisées ou remboursées (hors préréservations et annulations) depuis le début de l'année scolaire. Divisé par total_deposit, il donne la part de crédit consommée.",
       "type": "number",
       "example": "350000.5",
-      "constraints": {
-        "required": true,
-        "minimum": 0
-      }
-    },
-    {
-      "name": "cumulative_reimbursed_amount",
-      "title": "Crédit remboursé aux partenaires (€)",
-      "description": "Montant en euros des réservations collectives remboursées aux partenaires culturels depuis le début de l'année scolaire, par mois d'utilisation.",
-      "type": "number",
-      "example": "300000.5",
       "constraints": {
         "required": true,
         "minimum": 0

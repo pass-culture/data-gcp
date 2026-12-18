@@ -8,12 +8,7 @@ with
             scholar_year,
             collective_offer_format,
             {{ data_gouv_geo_columns("institution_") }},
-            institution_academy_name as academy_name,
-            total_collective_bookings,
-            total_collective_booking_amount,
-            total_collective_tickets,
-            total_collective_institutions,
-            cumulative_total_collective_institutions
+            total_collective_bookings
         from {{ ref("exp_base__institution_booking_collective_by_format") }}
         where {{ data_gouv_school_year_filter("partition_month") }}
     )
@@ -26,14 +21,7 @@ select
     region_name,
     department_code,
     department_name,
-    max(academy_name) as academy_name,
-    sum(total_collective_bookings) as total_collective_bookings,
-    round(sum(total_collective_booking_amount), 2) as total_collective_booking_amount,
-    sum(total_collective_tickets) as total_collective_tickets,
-    sum(total_collective_institutions) as total_collective_institutions,
-    sum(
-        cumulative_total_collective_institutions
-    ) as cumulative_total_collective_institutions
+    sum(total_collective_bookings) as total_collective_bookings
 from cells
 group by
     partition_month,

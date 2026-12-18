@@ -6,7 +6,6 @@ with
             partition_month,
             scholar_year,
             {{ data_gouv_geo_columns("institution_") }},
-            institution_academy_name as academy_name,
             total_collective_bookings,
             total_collective_amount_spent
         from {{ ref("exp_base__institution_booking_collective") }}
@@ -20,7 +19,6 @@ select
     region_name,
     department_code,
     department_name,
-    max(academy_name) as academy_name,
     sum(total_collective_bookings) as total_collective_bookings,
     round(sum(total_collective_amount_spent), 2) as total_collective_amount_spent
 from cells

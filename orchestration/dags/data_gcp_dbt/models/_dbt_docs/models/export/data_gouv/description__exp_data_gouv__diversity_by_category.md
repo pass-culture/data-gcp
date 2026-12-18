@@ -15,7 +15,7 @@ The `exp_data_gouv__diversity_by_category` table gives, for each offer category,
 
 Published on data.gouv.fr as the `diversity_by_category` resource. The denominator is `total_expired_deposit_beneficiaries` of [exp_data_gouv_diversity](description__exp_data_gouv__diversity.md) for the same month and cell. Counts come from the perturbed base [exp_base__diversity_by_category](../export_base/description__exp_base__diversity_by_category.md), closed months only, geographic codes formatted as in [exp_data_gouv_beneficiary](description__exp_data_gouv__beneficiary.md).
 
-**Grain**: `deposit_expiration_month`, `department_name`, `is_in_qpv`, `macro_density_label`, `micro_density_label`, `offer_category_id`.
+**Grain**: `deposit_expiration_month`, `department_name`, `offer_category_id`.
 
 KPI definition: [Booking share by category](../../../kpis/diversity/booking_share_by_category.md).
 

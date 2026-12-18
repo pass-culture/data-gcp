@@ -44,9 +44,6 @@ models:
         description: "{{ doc('column__institution_department_name') }}"
         data_tests:
           - not_null
-      - name: academy_name
-        data_type: STRING
-        description: "{{ doc('column__institution_academy_name') }}"
       - name: total_engaged_students
         data_type: INT64
         description: "{{ doc('column__total_engaged_students') }}"

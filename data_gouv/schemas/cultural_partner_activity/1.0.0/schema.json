@@ -95,18 +95,7 @@
     {
       "name": "total_active_partners_global",
       "title": "Nombre de partenaires culturels actifs",
-      "description": "Nombre de partenaires culturels (lieux) ayant eu au moins une offre individuelle ou collective réservable au moins un jour au cours des 365 jours se terminant à la fin du mois. Le total « global » est la somme de individual_only, collective_only et dual_part.",
-      "type": "integer",
-      "example": "100",
-      "constraints": {
-        "required": true,
-        "minimum": 0
-      }
-    },
-    {
-      "name": "total_active_partners_individual",
-      "title": "Nombre de partenaires culturels actifs (offre individuelle)",
-      "description": "Nombre de partenaires culturels (lieux) ayant eu au moins une offre individuelle réservable au moins un jour au cours des 365 jours se terminant à la fin du mois. Le total « global » est la somme de individual_only, collective_only et dual_part.",
+      "description": "Nombre de partenaires culturels (lieux) ayant eu au moins une offre individuelle ou collective, réservable au moins un jour au cours des 365 jours se terminant à la fin du mois. Le total « global » est la somme de individual_only, collective_only et dual_part.",
       "type": "integer",
       "example": "100",
       "constraints": {
@@ -117,7 +106,7 @@
     {
       "name": "total_active_partners_collective",
       "title": "Nombre de partenaires culturels actifs (offre collective)",
-      "description": "Nombre de partenaires culturels (lieux) ayant eu au moins une offre collective réservable au moins un jour au cours des 365 jours se terminant à la fin du mois. Le total « global » est la somme de individual_only, collective_only et dual_part.",
+      "description": "Nombre de partenaires culturels (lieux) ayant eu au moins une offre collective, avec ou sans offre individuelle, réservable au moins un jour au cours des 365 jours se terminant à la fin du mois. Le total « global » est la somme de individual_only, collective_only et dual_part.",
       "type": "integer",
       "example": "100",
       "constraints": {
@@ -128,7 +117,7 @@
     {
       "name": "total_active_partners_dual_part",
       "title": "Nombre de partenaires culturels actifs (offres individuelle et collective)",
-      "description": "Nombre de partenaires culturels (lieux) ayant eu au moins une offre individuelle et d'au moins une offre collective réservable au moins un jour au cours des 365 jours se terminant à la fin du mois. Le total « global » est la somme de individual_only, collective_only et dual_part.",
+      "description": "Nombre de partenaires culturels (lieux) ayant eu au moins une offre individuelle et d'au moins une offre collective, réservable au moins un jour au cours des 365 jours se terminant à la fin du mois. Le total « global » est la somme de individual_only, collective_only et dual_part.",
       "type": "integer",
       "example": "100",
       "constraints": {
@@ -139,7 +128,7 @@
     {
       "name": "total_active_partners_individual_only",
       "title": "Nombre de partenaires culturels actifs (offre individuelle seulement)",
-      "description": "Nombre de partenaires culturels (lieux) ayant eu au moins une offre individuelle, sans offre collective réservable au moins un jour au cours des 365 jours se terminant à la fin du mois. Le total « global » est la somme de individual_only, collective_only et dual_part.",
+      "description": "Nombre de partenaires culturels (lieux) ayant eu au moins une offre individuelle, sans offre collective, réservable au moins un jour au cours des 365 jours se terminant à la fin du mois. Le total « global » est la somme de individual_only, collective_only et dual_part.",
       "type": "integer",
       "example": "100",
       "constraints": {
@@ -150,7 +139,7 @@
     {
       "name": "total_active_partners_collective_only",
       "title": "Nombre de partenaires culturels actifs (offre collective seulement)",
-      "description": "Nombre de partenaires culturels (lieux) ayant eu au moins une offre collective, sans offre individuelle réservable au moins un jour au cours des 365 jours se terminant à la fin du mois. Le total « global » est la somme de individual_only, collective_only et dual_part.",
+      "description": "Nombre de partenaires culturels (lieux) ayant eu au moins une offre collective, sans offre individuelle, réservable au moins un jour au cours des 365 jours se terminant à la fin du mois. Le total « global » est la somme de individual_only, collective_only et dual_part.",
       "type": "integer",
       "example": "100",
       "constraints": {
@@ -161,62 +150,7 @@
     {
       "name": "total_cumulative_activated_partners_global",
       "title": "Nombre cumulé de partenaires culturels activés",
-      "description": "Nombre de partenaires culturels (lieux) ayant eu au moins une offre individuelle ou collective réservable au moins un jour depuis le 10 juin 2022 (début de l'historique des offres réservables). Cumul : ne pas additionner les mois. Le total « global » est la somme de individual_only, collective_only et dual_part.",
-      "type": "integer",
-      "example": "150",
-      "constraints": {
-        "required": true,
-        "minimum": 0
-      }
-    },
-    {
-      "name": "total_cumulative_activated_partners_individual",
-      "title": "Nombre cumulé de partenaires culturels activés (offre individuelle)",
-      "description": "Nombre de partenaires culturels (lieux) ayant eu au moins une offre individuelle réservable au moins un jour depuis le 10 juin 2022 (début de l'historique des offres réservables). Cumul : ne pas additionner les mois. Le total « global » est la somme de individual_only, collective_only et dual_part.",
-      "type": "integer",
-      "example": "150",
-      "constraints": {
-        "required": true,
-        "minimum": 0
-      }
-    },
-    {
-      "name": "total_cumulative_activated_partners_collective",
-      "title": "Nombre cumulé de partenaires culturels activés (offre collective)",
-      "description": "Nombre de partenaires culturels (lieux) ayant eu au moins une offre collective réservable au moins un jour depuis le 10 juin 2022 (début de l'historique des offres réservables). Cumul : ne pas additionner les mois. Le total « global » est la somme de individual_only, collective_only et dual_part.",
-      "type": "integer",
-      "example": "150",
-      "constraints": {
-        "required": true,
-        "minimum": 0
-      }
-    },
-    {
-      "name": "total_cumulative_activated_partners_dual_part",
-      "title": "Nombre cumulé de partenaires culturels activés (offres individuelle et collective)",
-      "description": "Nombre de partenaires culturels (lieux) ayant eu au moins une offre individuelle et d'au moins une offre collective réservable au moins un jour depuis le 10 juin 2022 (début de l'historique des offres réservables). Cumul : ne pas additionner les mois. Le total « global » est la somme de individual_only, collective_only et dual_part.",
-      "type": "integer",
-      "example": "150",
-      "constraints": {
-        "required": true,
-        "minimum": 0
-      }
-    },
-    {
-      "name": "total_cumulative_activated_partners_individual_only",
-      "title": "Nombre cumulé de partenaires culturels activés (offre individuelle seulement)",
-      "description": "Nombre de partenaires culturels (lieux) ayant eu au moins une offre individuelle, sans offre collective réservable au moins un jour depuis le 10 juin 2022 (début de l'historique des offres réservables). Cumul : ne pas additionner les mois. Le total « global » est la somme de individual_only, collective_only et dual_part.",
-      "type": "integer",
-      "example": "150",
-      "constraints": {
-        "required": true,
-        "minimum": 0
-      }
-    },
-    {
-      "name": "total_cumulative_activated_partners_collective_only",
-      "title": "Nombre cumulé de partenaires culturels activés (offre collective seulement)",
-      "description": "Nombre de partenaires culturels (lieux) ayant eu au moins une offre collective, sans offre individuelle réservable au moins un jour depuis le 10 juin 2022 (début de l'historique des offres réservables). Cumul : ne pas additionner les mois. Le total « global » est la somme de individual_only, collective_only et dual_part.",
+      "description": "Nombre de partenaires culturels (lieux) ayant eu au moins une offre individuelle ou collective réservable au moins un jour depuis le 10 juin 2022 (début de l'historique des offres réservables). Cumul : ne pas additionner les mois.",
       "type": "integer",
       "example": "150",
       "constraints": {

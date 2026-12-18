@@ -114,76 +114,11 @@
       }
     },
     {
-      "name": "academy_name",
-      "title": "Académie",
-      "description": "Nom de l'académie de l'établissement scolaire. Vide si elle est inconnue.",
-      "type": "string",
-      "example": "Versailles",
-      "constraints": {
-        "required": false
-      }
-    },
-    {
       "name": "total_collective_bookings",
       "title": "Nombre de réservations collectives",
       "description": "Nombre de réservations collectives confirmées, utilisées ou remboursées (hors préréservations et annulations), par mois de création. Une réservation compte dans chaque domaine de son offre : ne pas additionner les domaines.",
       "type": "integer",
       "example": "50",
-      "constraints": {
-        "required": true,
-        "minimum": 0
-      }
-    },
-    {
-      "name": "total_collective_booking_amount",
-      "title": "Montant des réservations collectives (€)",
-      "description": "Montant en euros des mêmes réservations. Une réservation compte dans chaque domaine de son offre : ne pas additionner les domaines.",
-      "type": "number",
-      "example": "12000.5",
-      "constraints": {
-        "required": true,
-        "minimum": 0
-      }
-    },
-    {
-      "name": "total_collective_tickets",
-      "title": "Nombre de places",
-      "description": "Nombre de places (élèves) des mêmes réservations. Une réservation compte dans chaque domaine de son offre : ne pas additionner les domaines.",
-      "type": "integer",
-      "example": "1500",
-      "constraints": {
-        "required": true,
-        "minimum": 0
-      }
-    },
-    {
-      "name": "total_labelled_collective_bookings",
-      "title": "Nombre de réservations collectives auprès de lieux labellisés",
-      "description": "Parmi les réservations collectives du mois, nombre de celles faites auprès d'un lieu ayant un label ou une appellation du ministère de la Culture. Une réservation compte dans chaque domaine de son offre : ne pas additionner les domaines.",
-      "type": "integer",
-      "example": "10",
-      "constraints": {
-        "required": true,
-        "minimum": 0
-      }
-    },
-    {
-      "name": "total_collective_institutions",
-      "title": "Nombre d'établissements ayant réservé dans le mois",
-      "description": "Nombre d'établissements scolaires distincts ayant fait au moins une de ces réservations dans le mois. Ne pas additionner les mois.",
-      "type": "integer",
-      "example": "20",
-      "constraints": {
-        "required": true,
-        "minimum": 0
-      }
-    },
-    {
-      "name": "cumulative_total_collective_institutions",
-      "title": "Nombre d'établissements ayant réservé depuis septembre",
-      "description": "Nombre d'établissements scolaires distincts ayant fait au moins une de ces réservations depuis le début de l'année scolaire. Ne pas additionner les mois : lire le mois d'août pour l'année.",
-      "type": "integer",
-      "example": "40",
       "constraints": {
         "required": true,
         "minimum": 0

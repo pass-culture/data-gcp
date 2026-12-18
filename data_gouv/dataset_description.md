@@ -16,13 +16,13 @@ Ce jeu de données porte sur les jeunes bénéficiaires du **volet individuel** 
 
 | Fichier | Contenu | Granularité |
 |---|---|---|
-| `beneficiary.csv` | Nombre de bénéficiaires et de bénéficiaires actuels (crédit encore disponible), en stock à la fin de chaque mois | Mois × département × âge × QPV × densité |
-| `beneficiary_coverage.csv` | Nombre de bénéficiaires ayant atteint un âge donné (de 16 à 19 ans inclus) sur 12 mois glissants : numérateur du taux de couverture | Mois × département × âge atteint |
-| `diversity.csv` | Bénéficiaires dont le crédit a expiré dans le mois, parmi eux ceux ayant réservé dans au moins 3 catégories d'offres (3 ou plus), et montants des crédits octroyés et dépensés | Mois d'expiration × département × QPV × densité |
-| `diversity_by_category.csv` | Pour chaque catégorie d'offre, bénéficiaires dont le crédit a expiré dans le mois et ayant réservé dans cette catégorie | Mois d'expiration × département × QPV × densité × catégorie |
-| `beneficiary_booking.csv` | Réservations individuelles utilisées et montants dépensés par les jeunes, selon leur territoire de résidence | Mois × département × catégorie |
+| `beneficiary.csv` | Nombre de bénéficiaires et de bénéficiaires actuels (crédit encore disponible), en stock à la fin de chaque mois | Mois × département |
+| `beneficiary_coverage.csv` | Nombre de bénéficiaires ayant atteint 18 ou 19 ans sur 12 mois glissants : numérateur du taux de couverture | Mois × département × âge atteint |
+| `diversity.csv` | Bénéficiaires dont le crédit a expiré dans le mois, parmi eux ceux ayant réservé dans au moins 3 catégories d'offres (3 ou plus), et montants des crédits octroyés et dépensés | Mois d'expiration × département |
+| `diversity_by_category.csv` | Pour chaque catégorie d'offre, bénéficiaires dont le crédit a expiré dans le mois et ayant réservé dans cette catégorie | Mois d'expiration × département × catégorie |
+| `beneficiary_booking.csv` | Réservations individuelles utilisées par les jeunes, selon leur territoire de résidence | Mois × département × catégorie |
 | `cultural_partner_activity.csv` | Partenaires culturels actifs (365 derniers jours) et activés (cumul), par type d'offre | Mois × département du partenaire |
-| `cultural_partner_activity_by_type.csv` | Mêmes indicateurs par type de partenaire (cinéma, librairie, musée…) | Mois × type × département du partenaire |
+| `cultural_partner_activity_by_type.csv` | Partenaires culturels actifs par type de partenaire (cinéma, librairie, musée…) | Mois × type × département du partenaire |
 | `cultural_partner_booking_individual.csv` | Réservations individuelles reçues par les partenaires culturels et chiffre d'affaires | Mois × territoire du partenaire (département, région, France) |
 | `cultural_partner_booking_collective.csv` | Réservations collectives reçues par les partenaires culturels et montants | Mois × territoire du partenaire (département, région, France) |
 | `institution_activity.csv` | Établissements scolaires crédités et ayant réservé, crédit octroyé et dépensé depuis le début de l'année scolaire | Mois × département de l'établissement |
@@ -33,7 +33,7 @@ Ce jeu de données porte sur les jeunes bénéficiaires du **volet individuel** 
 
 Chaque ressource est décrite par un schéma de données (Table Schema) qui définit chaque colonne : voir l'onglet « Schéma » de la ressource ou le [dépôt du code](https://github.com/pass-culture/data-gcp/tree/master/data_gouv).
 
-Les fichiers sont au format CSV (UTF-8, séparateur virgule). Les dates sont au format AAAA-MM-JJ (premier jour du mois). Les codes région et département sont les codes INSEE du Code officiel géographique. Une cellule vide signifie « non renseigné » (par exemple un bénéficiaire dont l'adresse n'a pas pu être localisée) ou « masqué » (secret statistique, signalé par la colonne `is_statistic_secret`, ou montant portant sur moins de 5 bénéficiaires), jamais zéro.
+Les fichiers sont au format CSV (UTF-8, séparateur virgule). Les dates sont au format AAAA-MM-JJ (premier jour du mois). Les codes région et département sont les codes INSEE du Code officiel géographique. Une cellule vide signifie « non renseigné » (par exemple un bénéficiaire dont l'adresse n'a pas pu être localisée) ou « masqué » (secret statistique, signalé par la colonne `is_statistic_secret`, ou montant portant sur un trop petit groupe), jamais zéro.
 
 ## Indicateurs
 
@@ -43,7 +43,7 @@ Les fichiers sont au format CSV (UTF-8, séparateur virgule). Les dates sont au 
 
 **Diversité des usages.** Part des bénéficiaires ayant réservé dans au moins 3 catégories d'offres distinctes à l'expiration de leur crédit (`total_3plus_category_booked_beneficiaries / total_expired_deposit_beneficiaries`), et part ayant réservé dans chaque catégorie (`diversity_by_category.csv`, même dénominateur). Seuls les bénéficiaires dont le dernier crédit est un crédit 18 ans (avant mars 2025) ou 17-18 ans (depuis mars 2025) sont pris en compte. Les catégories sont celles renseignées par le partenaire culturel lors de la création de l'offre.
 
-**Part de crédit dépensée.** Montant dépensé divisé par le montant octroyé, pour les bénéficiaires dont le crédit a expiré (`total_actual_amount_spent_at_expiration / total_deposit_amount_at_expiration`). Additionner les lignes avant de diviser.
+**Part de crédit dépensée.** Montant dépensé divisé par le montant octroyé, pour les bénéficiaires dont le crédit a expiré (`total_actual_amount_spent_at_expiration / total_deposit_amount_at_expiration`). Montant moyen par bénéficiaire : diviser par `total_expired_deposit_beneficiaries_with_amount`. Additionner les lignes avant de diviser.
 
 **Réservations individuelles.** Deux lectures à ne pas confondre : selon le lieu de **résidence du jeune** (`beneficiary_booking.csv`, pratiques des jeunes du territoire) ou selon le territoire du **partenaire culturel** (`cultural_partner_booking_individual.csv`, retombées pour les acteurs culturels). La seconde ne compte que les réservations déjà intégrées à un remboursement : les totaux diffèrent légèrement.
 
@@ -60,14 +60,14 @@ Le passe Culture respecte le secret statistique : aucune donnée publiée ne doi
 **Bénéficiaires** (`beneficiary.csv`, `beneficiary_coverage.csv`, `diversity.csv`, `diversity_by_category.csv`). Les effectifs sont protégés par la **méthode des clés aléatoires** (Cell Key Method), utilisée par l'INSEE et recommandée par Eurostat : un bruit est injecté dans toutes les cases à partir d'une clé aléatoire attachée à chaque individu. Les petits effectifs sont légèrement modifiés, tandis que les grands effectifs et les totaux restent quasiment exacts.
 
 - Une valeur publiée vaut toujours 0 ou au moins 5 : aucun effectif de 1 à 4 (bornes incluses) n'est publié.
-- Les lignes dont tous les effectifs valent 0 après perturbation ne sont pas publiées : une combinaison absente (mois, territoire, âge, catégorie…) correspond à 0 ou à un très petit effectif. Les totaux n'en sont pas modifiés.
+- Les lignes dont tous les effectifs valent 0 après perturbation ne sont pas publiées : une combinaison absente (mois, territoire, catégorie…) correspond à 0 ou à un très petit effectif. Les totaux n'en sont pas modifiés.
 - Le bruit est au maximum de ±5 en valeur absolue (borne incluse : un effectif peut être modifié de -5 à +5) et de moyenne nulle : il se compense quand on additionne des lignes.
 - **Additionner les lignes (département, région, trimestre, année) avant de calculer un taux.** Un taux calculé sur une seule petite ligne peut être fortement bruité.
 - La somme des lignes d'un département ne correspond pas exactement à un total qui serait perturbé directement.
 
-**Réservations par territoire de résidence** (`beneficiary_booking.csv`). Les réservations et les montants ne sont pas bruités. Les très petits effectifs (moins de 5 jeunes d'un même type de territoire ayant réservé dans la catégorie depuis janvier 2022) sont laissés hors des sommes : ils représentent une part négligeable des totaux. Une combinaison absente correspond à zéro ou à un très petit effectif.
+**Réservations par territoire de résidence** (`beneficiary_booking.csv`). Les réservations ne sont pas bruitées. Les très petits effectifs (moins de 5 jeunes d'un même type de territoire ayant réservé dans la catégorie depuis janvier 2022) sont laissés hors des sommes : ils représentent une part négligeable des totaux. Une combinaison absente correspond à zéro ou à un très petit effectif.
 
-**Montants à l'expiration du crédit** (`diversity.csv`). Ils sont vides lorsque la ligne porte sur moins de 5 bénéficiaires : exclure ces lignes des effectifs avant de calculer un montant moyen.
+**Montants à l'expiration du crédit** (`diversity.csv`). Les groupes de moins de 5 bénéficiaires sont laissés hors des montants. `total_expired_deposit_beneficiaries_with_amount` donne le nombre de bénéficiaires pris en compte, à utiliser pour un montant moyen.
 
 **Partenaires culturels et retombées économiques** (`cultural_partner_booking_individual.csv`, `cultural_partner_booking_collective.csv`). Pour préserver la confidentialité commerciale, aucune donnée n'est publiée pour une zone géographique qui, sur les 6 ou 48 derniers mois, compte strictement moins de trois partenaires culturels actifs (0, 1 ou 2 partenaires ; avec exactement 3 partenaires, ce seuil est respecté), ou dans laquelle un partenaire concentre strictement plus de 85 % du chiffre d'affaires local. Une zone peut aussi être masquée par **secret secondaire**, pour empêcher de retrouver par soustraction la valeur d'une zone voisine (par exemple, dans un EPCI de cinq communes dont une seule est sous secret, publier le total de l'EPCI et les quatre autres communes révélerait la valeur masquée). Un territoire masqué l'est sur tous les mois et dans les deux fichiers. Ces règles s'appliquent aux communes, EPCI, départements et régions (en pratique, seules des régions d'outre-mer formées d'un seul département sont concernées) ; le niveau national n'est jamais masqué. Chaque niveau se lit sur ses propres lignes : la somme des départements ne donne pas la région, car les départements masqués manqueraient. Le nombre de partenaires culturels n'est pas soumis à ce secret.
 
@@ -87,17 +87,14 @@ Détail de la méthode : [secret statistique](https://pass-culture.github.io/dat
 - **Une région a beaucoup de bénéficiaires actuels.** C'est un volume, qui suit surtout le poids démographique du territoire. Pour comparer l'adoption du dispositif entre territoires, utiliser le taux de couverture.
 - **La somme des parts par catégorie dépasse 100 %.** Un même bénéficiaire peut réserver dans plusieurs catégories : chaque catégorie se lit indépendamment.
 - **La somme des domaines ou des formats dépasse le total des réservations collectives.** Une offre peut avoir plusieurs domaines et plusieurs formats : elle compte dans chacun. Le total est dans `institution_booking_collective.csv`.
-- **La somme des types de partenaires dépasse le nombre de partenaires.** Un partenaire peut relever de plusieurs types, et les types « tag_ » (labels) sont des sous-ensembles d'un type.
+- **La somme des types de partenaires dépasse le nombre de partenaires.** Un partenaire peut relever de plusieurs types.
 - **Le nombre d'élèves participants augmente fortement en 2023-2024.** Les classes de 6e et de 5e sont éligibles depuis la rentrée 2023.
 - **La part d'établissements participants repart de zéro chaque septembre.** Les chiffres sont cumulés depuis le début de l'année scolaire.
-- **QPV et ruralité.** Ils sont calculés à partir de l'adresse déclarée à l'inscription, qui peut différer du lieu de résidence effectif (domicile parental pendant les études). Repères nationaux : environ 9,4 % des 15-24 ans résident en QPV, environ 31 % des 15-18 ans en zone rurale.
 
 ## Lexique
 
 - **Crédit** : dotation octroyée à un bénéficiaire. 2019-2021 : 500 € à 18 ans (24 mois). Mai 2021 à février 2025 : 300 € à 18 ans (24 mois) ; 20 € à 15 ans, 30 € à 16 et 17 ans. Depuis mars 2025 : 150 € à 18 ans et 50 € à 17 ans (cumulables, valables jusqu'à la veille des 21 ans), plus une bonification de 50 € à 18 ans sous condition de ressources ou en situation de handicap, mise en œuvre depuis le 2 septembre 2026 et attribuée rétroactivement à compter du 1er mars 2025.
 - **Expiration** : au bout de 2 ans pour les crédits 18 ans antérieurs à mars 2025 ; à la veille des 21 ans pour les crédits 17-18 ans depuis mars 2025.
-- **QPV** : quartier prioritaire de la politique de la ville.
-- **Densité** : grille communale de densité de l'INSEE (7 niveaux, regroupés en « urbain » pour les niveaux 1 à 4 inclus et « rural » pour les niveaux 5 à 7 inclus).
 - **Volet collectif** : crédit attribué aux établissements scolaires pour des sorties et actions d'éducation artistique et culturelle en classe.
 - **Année scolaire** : de septembre à août.
 - **Catégorie d'offre** : catégorie renseignée par le partenaire culturel lors de la création de l'offre sur le portail passe Culture.

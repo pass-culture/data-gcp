@@ -104,16 +104,6 @@
       }
     },
     {
-      "name": "academy_name",
-      "title": "Académie",
-      "description": "Nom de l'académie de l'établissement scolaire. Vide si elle est inconnue.",
-      "type": "string",
-      "example": "Versailles",
-      "constraints": {
-        "required": false
-      }
-    },
-    {
       "name": "total_engaged_students",
       "title": "Nombre d'élèves ayant participé",
       "description": "Nombre d'élèves ayant participé à au moins une action depuis le début de l'année scolaire, d'après les effectifs agrégés transmis par ADAGE (ministère de l'Éducation nationale).",

@@ -9,9 +9,6 @@ models:
             combination_of_columns:
               - deposit_expiration_month
               - department_name
-              - is_in_qpv
-              - macro_density_label
-              - micro_density_label
       - dbt_utils.expression_is_true:
           arguments:
             # all-zero cells are left out of the base (see exp_base__diversity)
@@ -53,15 +50,6 @@ models:
         description: "{{ doc('column__department_name') }}"
         data_tests:
           - not_null
-      - name: is_in_qpv
-        data_type: BOOL
-        description: "{{ doc('column__user_is_in_qpv') }}"
-      - name: macro_density_label
-        data_type: STRING
-        description: "{{ doc('column__user_macro_density_label') }}"
-      - name: micro_density_label
-        data_type: STRING
-        description: "{{ doc('column__user_density_label') }}"
       - name: total_expired_deposit_beneficiaries
         data_type: INT64
         description: "{{ doc('column__metrics__total_expired_deposit_beneficiaries') }}"
@@ -72,6 +60,14 @@ models:
         description: "{{ doc('column__metrics__total_3plus_category_booked_beneficiaries') }}"
         data_tests:
           - not_null
+      - name: total_expired_deposit_beneficiaries_with_amount
+        data_type: INT64
+        description: "{{ doc('column__metrics__total_expired_deposit_beneficiaries_with_amount') }}"
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "<= total_expired_deposit_beneficiaries"
       - name: total_deposit_amount_at_expiration
         data_type: NUMERIC
         description: "{{ doc('column__metrics__total_deposit_amount_at_expiration') }}"

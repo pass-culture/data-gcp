@@ -1,19 +1,45 @@
--- data.gouv.fr diversity, from the perturbed base: the 3+ categories indicator, its
--- denominator and the amounts granted and spent (empty under 5 young people),
--- closed months only
+-- data.gouv.fr diversity by department: sums of the perturbed cells, closed months
+-- only, same indicators as the observatory pages (no QPV nor density split). Amounts
+-- are empty in the base cells under 5 young people: these cells are left out of the
+-- amounts and of total_expired_deposit_beneficiaries_with_amount, the denominator of
+-- the averages. From May 2023: first expirations of the credits granted since the
+-- national opening in May 2021 (24-month credits); earlier ones are pilot cohorts
+with
+    cells as (
+        select
+            deposit_expiration_month,
+            {{ data_gouv_geo_columns() }},
+            total_expired_deposit_beneficiaries,
+            total_3plus_category_booked_beneficiaries,
+            total_deposit_amount_at_expiration,
+            total_actual_amount_spent_at_expiration
+        from {{ ref("exp_base__diversity") }}
+        where {{ data_gouv_month_filter("deposit_expiration_month", "2023-05-01") }}
+    )
+
 select
     deposit_expiration_month,
-    {{ data_gouv_geo_columns() }},
-    is_in_qpv,
-    macro_density_label,
-    micro_density_label,
-    total_expired_deposit_beneficiaries,
-    total_3plus_category_booked_beneficiaries,
-    round(total_deposit_amount_at_expiration, 2) as total_deposit_amount_at_expiration,
+    region_code,
+    region_name,
+    department_code,
+    department_name,
+    sum(total_expired_deposit_beneficiaries) as total_expired_deposit_beneficiaries,
+    sum(
+        total_3plus_category_booked_beneficiaries
+    ) as total_3plus_category_booked_beneficiaries,
+    sum(
+        if(
+            total_deposit_amount_at_expiration is null,
+            0,
+            total_expired_deposit_beneficiaries
+        )
+    ) as total_expired_deposit_beneficiaries_with_amount,
     round(
-        total_actual_amount_spent_at_expiration, 2
+        sum(total_deposit_amount_at_expiration), 2
+    ) as total_deposit_amount_at_expiration,
+    round(
+        sum(total_actual_amount_spent_at_expiration), 2
     ) as total_actual_amount_spent_at_expiration
-from {{ ref("exp_base__diversity") }}
--- from May 2023: first expirations of the credits granted since the national
--- opening in May 2021 (24-month credits); earlier ones are pilot cohorts
-where {{ data_gouv_month_filter("deposit_expiration_month", "2023-05-01") }}
+from cells
+group by
+    deposit_expiration_month, region_code, region_name, department_code, department_name

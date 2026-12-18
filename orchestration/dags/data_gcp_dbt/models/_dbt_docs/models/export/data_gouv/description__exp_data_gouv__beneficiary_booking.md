@@ -7,7 +7,7 @@ description: Description of the `exp_data_gouv__beneficiary_booking` table, prep
 
 # Table: Individual bookings by territory of residence (data.gouv.fr)
 
-The `exp_data_gouv__beneficiary_booking` table gives the used individual bookings and the amounts spent by the young people, by month of use, territory of residence and offer category.
+The `exp_data_gouv__beneficiary_booking` table gives the used individual bookings of the young people, by month of use, territory of residence and offer category.
 
 {% enddocs %}
 

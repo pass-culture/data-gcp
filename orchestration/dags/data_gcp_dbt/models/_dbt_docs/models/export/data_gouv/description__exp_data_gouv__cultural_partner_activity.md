@@ -7,7 +7,7 @@ description: Description of the `exp_data_gouv__cultural_partner_activity` table
 
 # Table: Active and activated cultural partners (data.gouv.fr)
 
-The `exp_data_gouv__cultural_partner_activity` table counts the active and the ever activated cultural partners by channel, by department of the venue.
+The `exp_data_gouv__cultural_partner_activity` table counts the active cultural partners by channel and the partners ever activated, by department of the venue.
 
 {% enddocs %}
 

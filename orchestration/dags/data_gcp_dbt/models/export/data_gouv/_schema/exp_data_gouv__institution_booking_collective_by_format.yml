@@ -50,31 +50,8 @@ models:
         description: "{{ doc('column__institution_department_name') }}"
         data_tests:
           - not_null
-      - name: academy_name
-        data_type: STRING
-        description: "{{ doc('column__institution_academy_name') }}"
       - name: total_collective_bookings
         data_type: INT64
         description: "{{ doc('column__total_collective_bookings') }}"
-        data_tests:
-          - not_null
-      - name: total_collective_booking_amount
-        data_type: NUMERIC
-        description: "{{ doc('column__total_booking_amount') }}"
-        data_tests:
-          - not_null
-      - name: total_collective_tickets
-        data_type: INT64
-        description: "{{ doc('column__total_tickets') }}"
-        data_tests:
-          - not_null
-      - name: total_collective_institutions
-        data_type: INT64
-        description: "{{ doc('column__total_institutions') }}"
-        data_tests:
-          - not_null
-      - name: cumulative_total_collective_institutions
-        data_type: INT64
-        description: "{{ doc('column__cumulative_total_collective_institutions_by_format') }}"
         data_tests:
           - not_null

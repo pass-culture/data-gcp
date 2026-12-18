@@ -47,9 +47,6 @@ models:
         description: "{{ doc('column__institution_department_name') }}"
         data_tests:
           - not_null
-      - name: academy_name
-        data_type: STRING
-        description: "{{ doc('column__institution_academy_name') }}"
       - name: total_institutions
         data_type: INT64
         description: "{{ doc('column__metrics__total_institutions') }}"
@@ -60,11 +57,6 @@ models:
         description: "{{ doc('column__metrics__total_engaged_institutions') }}"
         data_tests:
           - not_null
-      - name: total_ever_credited_institutions
-        data_type: INT64
-        description: "{{ doc('column__metrics__total_ever_credited_institutions') }}"
-        data_tests:
-          - not_null
       - name: total_deposit
         data_type: NUMERIC
         description: "{{ doc('column__metrics__total_deposit') }}"
@@ -73,10 +65,5 @@ models:
       - name: cumulative_amount_spent
         data_type: NUMERIC
         description: "{{ doc('column__cumulative_total_collective_amount_spent') }}"
-        data_tests:
-          - not_null
-      - name: cumulative_reimbursed_amount
-        data_type: NUMERIC
-        description: "{{ doc('column__cumulative_total_reimbursed_collective_amount') }}"
         data_tests:
           - not_null

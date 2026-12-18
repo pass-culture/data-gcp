@@ -19,7 +19,7 @@ Types and labels are defined in the `get_partner_types` macro, from the venue ty
 
 [exp_vidoc_cultural_partner_activity_by_type](../../models/export/vidoc/description__exp_vidoc_cultural_partner_activity_by_type.md). `total_active_partners_individual` is the same KPI as `external_reporting__cultural_partner` (`nombre_de_partenaire_actif_individuel_<type>`).
 
-**[data.gouv.fr](../../data_gouv/index.md)** (open data): [`cultural_partner_activity_by_type`](../../models/export/data_gouv/description__exp_data_gouv__cultural_partner_activity_by_type.md) (by department, from June 2023)
+**[data.gouv.fr](../../data_gouv/index.md)** (open data): [`cultural_partner_activity_by_type`](../../models/export/data_gouv/description__exp_data_gouv__cultural_partner_activity_by_type.md) (active partners only, no label rows, by department, from June 2023)
 
 **[Observatory](../../observatory/index.md)** (public website): [`cultural_partner_activity_by_type`](../../models/export/observatory/description__exp_observatory__cultural_partner_activity_by_type.md) (8 largest types, active partners only)
 

@@ -33,17 +33,6 @@ PERTURBATION = (
     "année) avant de calculer un taux : le bruit se compense à l'agrégation."
 )
 
-MICRO_DENSITY = [
-    "Grands centres urbains",
-    "Centres urbains intermédiaires",
-    "Ceintures urbaines",
-    "Petites villes",
-    "Bourgs ruraux",
-    "Rural à habitat dispersé",
-    "Rural à habitat très dispersé",
-    "non localisé",
-]
-
 OFFER_CATEGORIES = {
     "BEAUX_ARTS": "Beaux-arts",
     "CARTE_JEUNES": "Carte jeunes",
@@ -160,25 +149,14 @@ VENUE_GEO_FIELDS = geo_fields(
         ". Vide pour les lieux non localisés",
     ),
 )
-SCHOOL_GEO_FIELDS = [
-    *geo_fields(
-        "de l'établissement scolaire",
-        (
-            " et pour les établissements dont le département est inconnu",
-            " ; « non localisé » si le département de l'établissement est inconnu",
-            ". Vide si le département de l'établissement est inconnu",
-        ),
+SCHOOL_GEO_FIELDS = geo_fields(
+    "de l'établissement scolaire",
+    (
+        " et pour les établissements dont le département est inconnu",
+        " ; « non localisé » si le département de l'établissement est inconnu",
+        ". Vide si le département de l'établissement est inconnu",
     ),
-    {
-        "name": "academy_name",
-        "title": "Académie",
-        "description": "Nom de l'académie de l'établissement scolaire. Vide si elle "
-        "est inconnue.",
-        "type": "string",
-        "example": "Versailles",
-        "constraints": {"required": False},
-    },
-]
+)
 
 SCHOLAR_YEAR_FIELD = {
     "name": "scholar_year",
@@ -189,42 +167,6 @@ SCHOLAR_YEAR_FIELD = {
     "example": "2025-2026",
     "constraints": {"required": True, "pattern": "^[0-9]{4}-[0-9]{4}$"},
 }
-
-QPV_DENSITY_FIELDS = [
-    {
-        "name": "is_in_qpv",
-        "title": "Résident en QPV",
-        "description": "Vrai si l'adresse déclarée par le bénéficiaire est située dans "
-        "un quartier prioritaire de la politique de la ville (QPV). L'adresse peut "
-        "différer du lieu de résidence effectif (domicile parental, études). Vide si "
-        "l'adresse n'a pas pu être localisée.",
-        "type": "boolean",
-        "trueValues": ["true"],
-        "falseValues": ["false"],
-        "constraints": {"required": False},
-    },
-    {
-        "name": "macro_density_label",
-        "title": "Densité (2 niveaux)",
-        "description": "Densité de la commune de l'adresse déclarée selon la grille "
-        "communale de densité de l'INSEE : « urbain » (niveaux 1 à 4), « rural » "
-        "(niveaux 5 à 7), « non localisé » si l'adresse n'a pas pu être rattachée à "
-        "une commune.",
-        "type": "string",
-        "example": "rural",
-        "constraints": {"required": False, "enum": ["urbain", "rural", "non localisé"]},
-    },
-    {
-        "name": "micro_density_label",
-        "title": "Densité (7 niveaux)",
-        "description": "Niveau de la grille communale de densité de l'INSEE (7 "
-        "niveaux) de la commune de l'adresse déclarée, « non localisé » si l'adresse "
-        "n'a pas pu être rattachée à une commune.",
-        "type": "string",
-        "example": "Bourgs ruraux",
-        "constraints": {"required": False, "enum": MICRO_DENSITY},
-    },
-]
 
 
 def count_field(name, title, description, example):
@@ -263,12 +205,19 @@ def code_field(name, title, intro, labels, example):
     }
 
 
+ACTIVE_PARTNER = (
+    "réservable au moins un jour au cours des 365 jours se terminant à la fin du mois."
+)
+
+
 def partner_fields():
-    """Active then ever activated partners, by channel."""
+    """Active partners by channel, then partners ever activated."""
     channels = {
         "global": ("", "individuelle ou collective"),
-        "individual": (" (offre individuelle)", "individuelle"),
-        "collective": (" (offre collective)", "collective"),
+        "collective": (
+            " (offre collective)",
+            "collective, avec ou sans offre individuelle",
+        ),
         "dual_part": (
             " (offres individuelle et collective)",
             "individuelle et d'au moins une offre collective",
@@ -282,28 +231,26 @@ def partner_fields():
             "collective, sans offre individuelle",
         ),
     }
-    total = "Le total « global » est la somme de individual_only, collective_only et dual_part."
     return [
         plain_field(
             f"total_active_partners_{channel}",
             f"Nombre de partenaires culturels actifs{title}",
             "Nombre de partenaires culturels (lieux) ayant eu au moins une offre "
-            f"{offer} réservable au moins un jour au cours des 365 jours se terminant "
-            f"à la fin du mois. {total}",
+            f"{offer}, {ACTIVE_PARTNER} Le total « global » est la somme de "
+            "individual_only, collective_only et dual_part.",
             100,
         )
         for channel, (title, offer) in channels.items()
     ] + [
         plain_field(
-            f"total_cumulative_activated_partners_{channel}",
-            f"Nombre cumulé de partenaires culturels activés{title}",
+            "total_cumulative_activated_partners_global",
+            "Nombre cumulé de partenaires culturels activés",
             "Nombre de partenaires culturels (lieux) ayant eu au moins une offre "
-            f"{offer} réservable au moins un jour depuis le 10 juin 2022 (début de "
-            "l'historique des offres réservables). Cumul : ne pas additionner les "
-            f"mois. {total}",
+            "individuelle ou collective réservable au moins un jour depuis le 10 juin "
+            "2022 (début de l'historique des offres réservables). Cumul : ne pas "
+            "additionner les mois.",
             150,
         )
-        for channel, (title, offer) in channels.items()
     ]
 
 
@@ -378,15 +325,10 @@ COLLECTIVE_BOOKING = (
 
 PARTNER_TYPES = {
     "cinemas": "Cinéma",
-    "tag_cinemas_art_et_essai": "Cinéma art et essai (sous-ensemble de cinemas)",
     "librairies": "Librairie",
-    "tag_librairies_lir": "Librairie labellisée LIR (sous-ensemble de librairies)",
     "spectacle_vivant": "Spectacle vivant",
-    "tag_spectacle_vivant_labels": "Spectacle vivant labellisé (sous-ensemble de "
-    "spectacle_vivant)",
     "musique_live": "Musique live",
     "musee": "Musée",
-    "tag_musee_labels": "Musée de France (sous-ensemble de musee)",
     "arts_visuels_plastiques_galeries": "Arts visuels, galerie",
     "autre": "Autre",
     "bibliotheques_ou_mediatheques": "Bibliothèque, médiathèque",
@@ -415,68 +357,24 @@ COLLECTIVE_FORMATS = {
 
 
 def school_booking_split(what):
-    """Figures of the collective bookings split by domain or format."""
-    repeated = (
-        f"Une réservation compte dans chaque {what} de son offre : ne pas additionner "
-        f"les {what}s."
+    """Collective bookings split by domain or format."""
+    return plain_field(
+        "total_collective_bookings",
+        "Nombre de réservations collectives",
+        f"Nombre de {COLLECTIVE_BOOKING}, par mois de création. Une réservation compte "
+        f"dans chaque {what} de son offre : ne pas additionner les {what}s.",
+        50,
     )
-    labelled = [
-        plain_field(
-            "total_labelled_collective_bookings",
-            "Nombre de réservations collectives auprès de lieux labellisés",
-            "Parmi les réservations collectives du mois, nombre de celles faites auprès "
-            "d'un lieu ayant un label ou une appellation du ministère de la Culture. "
-            + repeated,
-            10,
-        )
-    ]
-    return [
-        plain_field(
-            "total_collective_bookings",
-            "Nombre de réservations collectives",
-            f"Nombre de {COLLECTIVE_BOOKING}, par mois de création. {repeated}",
-            50,
-        ),
-        plain_field(
-            "total_collective_booking_amount",
-            "Montant des réservations collectives (€)",
-            f"Montant en euros des mêmes réservations. {repeated}",
-            12000.5,
-            "number",
-        ),
-        plain_field(
-            "total_collective_tickets",
-            "Nombre de places",
-            f"Nombre de places (élèves) des mêmes réservations. {repeated}",
-            1500,
-        ),
-        *(labelled if what == "domaine" else []),
-        plain_field(
-            "total_collective_institutions",
-            "Nombre d'établissements ayant réservé dans le mois",
-            "Nombre d'établissements scolaires distincts ayant fait au moins une de ces "
-            "réservations dans le mois. Ne pas additionner les mois.",
-            20,
-        ),
-        plain_field(
-            "cumulative_total_collective_institutions",
-            "Nombre d'établissements ayant réservé depuis septembre",
-            "Nombre d'établissements scolaires distincts ayant fait au moins une de ces "
-            "réservations depuis le début de l'année scolaire. Ne pas additionner les "
-            "mois : lire le mois d'août pour l'année.",
-            40,
-        ),
-    ]
 
 
 RESOURCES = {
     "beneficiary": {
+        "version": "2.0.0",
         "title": "Bénéficiaires du passe Culture par mois et territoire",
         "description": "Stock mensuel de bénéficiaires du volet individuel du passe "
         "Culture (jeunes ayant reçu un crédit individuel), et parmi eux des "
-        "bénéficiaires actuels (crédit encore disponible), par territoire de "
-        "résidence, âge, QPV et densité. Une ligne par mois et combinaison de "
-        "dimensions.",
+        "bénéficiaires actuels (crédit encore disponible), par département de "
+        "résidence. Une ligne par mois et département.",
         "kpi_doc": "kpis/beneficiaries/",
         "fields": [
             month_field(
@@ -485,21 +383,6 @@ RESOURCES = {
                 "Mois d'observation : le stock est mesuré à la fin de ce mois.",
             ),
             *GEO_FIELDS,
-            {
-                "name": "age_at_calculation",
-                "title": "Âge",
-                "description": "Âge révolu du bénéficiaire au premier jour du mois "
-                "d'observation : un jeune ayant reçu son crédit à 15 ans au cours du "
-                "mois apparaît donc à 14 ans. Un même jeune change de tranche d'âge "
-                "au fil des mois, et le stock comprenant tous les bénéficiaires "
-                "depuis 2019, les âges dépassent 21 ans. Vide si la date de "
-                "naissance est inconnue ou incohérente avec l'historique des "
-                "crédits.",
-                "type": "integer",
-                "example": "18",
-                "constraints": {"required": False, "minimum": 14, "maximum": 30},
-            },
-            *QPV_DENSITY_FIELDS,
             count_field(
                 "total_beneficiaries",
                 "Nombre de bénéficiaires",
@@ -524,9 +407,10 @@ RESOURCES = {
         ],
     },
     "beneficiary_coverage": {
+        "version": "2.0.0",
         "title": "Bénéficiaires du passe Culture ayant atteint un âge sur 12 mois glissants",
         "description": "Nombre de bénéficiaires du passe Culture ayant atteint un âge "
-        "donné (16 à 19 ans) au cours des 12 derniers mois, par département de "
+        "donné (18 ou 19 ans) au cours des 12 derniers mois, par département de "
         "résidence. C'est le numérateur du taux de couverture : divisé par la "
         "population de cet âge estimée par l'INSEE sur la même période et le même "
         "territoire, il donne la part des jeunes ayant bénéficié du passe Culture. "
@@ -549,7 +433,7 @@ RESOURCES = {
                 "Culture avant leurs 19 ans.",
                 "type": "integer",
                 "example": "19",
-                "constraints": {"required": True, "minimum": 16, "maximum": 19},
+                "constraints": {"required": True, "enum": ["18", "19"]},
             },
             count_field(
                 "total_beneficiaries_last_12_months",
@@ -563,11 +447,11 @@ RESOURCES = {
         ],
     },
     "diversity": {
-        "version": "1.1.0",
+        "version": "2.0.0",
         "title": "Diversité des pratiques culturelles à l'expiration du crédit",
         "description": "Bénéficiaires dont le crédit passe Culture a expiré dans le "
         "mois, et parmi eux ceux ayant réservé dans au moins 3 catégories d'offres "
-        "distinctes, par territoire de résidence, QPV et densité. Le rapport des "
+        "distinctes, par département de résidence. Le rapport des "
         "deux colonnes donne la part de bénéficiaires ayant diversifié leurs "
         "pratiques. Les montants octroyés et dépensés donnent la part de crédit "
         "dépensée. Seuls les bénéficiaires dont le dernier crédit est un crédit "
@@ -584,7 +468,6 @@ RESOURCES = {
                 "(peu d'expirations, population non représentative).",
             ),
             *GEO_FIELDS,
-            *QPV_DENSITY_FIELDS,
             count_field(
                 "total_expired_deposit_beneficiaries",
                 "Nombre de bénéficiaires dont le crédit a expiré",
@@ -602,13 +485,21 @@ RESOURCES = {
                 "supérieur à total_expired_deposit_beneficiaries.",
                 33806,
             ),
+            count_field(
+                "total_expired_deposit_beneficiaries_with_amount",
+                "Nombre de bénéficiaires pris en compte dans les montants",
+                "Parmi les bénéficiaires dont le crédit a expiré dans le mois, nombre de "
+                "ceux pris en compte dans les montants octroyés et dépensés (les très "
+                "petits groupes en sont exclus). Dénominateur des montants moyens par "
+                "bénéficiaire.",
+                60000,
+            ),
             plain_field(
                 "total_deposit_amount_at_expiration",
                 "Montant des crédits octroyés (€)",
-                "Somme en euros de tous les crédits reçus par les bénéficiaires dont le "
-                "crédit a expiré dans le mois. Vide si la ligne porte sur moins de 5 "
-                "bénéficiaires : exclure alors la ligne des effectifs avant de calculer "
-                "un montant moyen.",
+                "Somme en euros de tous les crédits reçus par les bénéficiaires comptés "
+                "dans total_expired_deposit_beneficiaries_with_amount. Vide si aucun "
+                "montant ne peut être publié.",
                 30000,
                 "number",
                 required=False,
@@ -616,9 +507,8 @@ RESOURCES = {
             plain_field(
                 "total_actual_amount_spent_at_expiration",
                 "Montant des crédits dépensés (€)",
-                "Somme en euros des réservations non annulées faites avec ces crédits. "
-                "Divisée par total_deposit_amount_at_expiration, elle donne la part de "
-                "crédit dépensée. Vide si la ligne porte sur moins de 5 bénéficiaires.",
+                "Somme en euros des réservations non annulées faites avec ces crédits, "
+                "pour les mêmes bénéficiaires. Vide si aucun montant ne peut être publié.",
                 25000.5,
                 "number",
                 required=False,
@@ -626,12 +516,13 @@ RESOURCES = {
         ],
     },
     "diversity_by_category": {
+        "version": "2.0.0",
         "title": "Catégories d'offres réservées à l'expiration du crédit",
         "description": "Pour chaque catégorie d'offre, nombre de bénéficiaires dont "
         "le crédit passe Culture a expiré dans le mois et ayant réservé au moins une "
-        "offre de cette catégorie, par territoire de résidence, QPV et densité. Le "
+        "offre de cette catégorie, par département de résidence. Le "
         "dénominateur est total_expired_deposit_beneficiaries du jeu « diversity » "
-        "pour le même mois et la même ligne (mêmes territoire, QPV et densité). Un "
+        "pour le même mois et le même département. Un "
         "même bénéficiaire pouvant réserver dans plusieurs catégories, la somme des "
         "parts dépasse 100 %.",
         "kpi_doc": "kpis/diversity/booking_share_by_category/",
@@ -644,7 +535,6 @@ RESOURCES = {
                 "février 2026).",
             ),
             *GEO_FIELDS,
-            *QPV_DENSITY_FIELDS,
             {
                 "name": "offer_category_id",
                 "title": "Catégorie d'offre",
@@ -671,8 +561,8 @@ RESOURCES = {
     },
     "beneficiary_booking": {
         "title": "Réservations individuelles par territoire de résidence et catégorie",
-        "description": "Réservations individuelles utilisées par les bénéficiaires et "
-        "montants dépensés avec leur crédit, par mois d'utilisation, territoire de "
+        "description": "Réservations individuelles utilisées par les bénéficiaires "
+        "avec leur crédit, par mois d'utilisation, territoire de "
         "résidence et catégorie d'offre, depuis janvier 2022. "
         "Additionner les lignes pour obtenir une région, la France ou toutes les "
         "catégories. Les très petits effectifs sont laissés hors des sommes : une "
@@ -698,14 +588,6 @@ RESOURCES = {
                 "bruitée.",
                 100,
             ),
-            plain_field(
-                "total_used_amount",
-                "Montant dépensé (€)",
-                "Montant en euros des réservations individuelles utilisées dans le mois, "
-                "payé avec le crédit. Valeur non bruitée.",
-                1500.5,
-                "number",
-            ),
         ],
     },
     "cultural_partner_activity": {
@@ -728,11 +610,11 @@ RESOURCES = {
         ],
     },
     "cultural_partner_activity_by_type": {
-        "title": "Partenaires culturels actifs et activés par type de partenaire",
-        "description": "Mêmes indicateurs que le jeu « cultural_partner_activity », par "
-        "type de partenaire culturel. Un partenaire peut relever de plusieurs types et "
-        "les types « tag_ » sont des sous-ensembles (labels) : ne pas additionner les "
-        "types. Un type sans partenaire activé dans le département n'a pas de ligne.",
+        "title": "Partenaires culturels actifs par type de partenaire",
+        "description": "Nombre de partenaires culturels (lieux) actifs sur 365 jours "
+        "glissants, par type de partenaire et département du lieu, depuis juin 2023. Un "
+        "partenaire peut relever de plusieurs types : ne pas additionner les types. Un "
+        "type sans partenaire actif dans le département n'a pas de ligne.",
         "kpi_doc": "kpis/partners/active_cultural_partners_by_type/",
         "fields": [
             month_field(
@@ -744,12 +626,18 @@ RESOURCES = {
             code_field(
                 "partner_type",
                 "Type de partenaire culturel",
-                "Type de partenaire, déduit de l'activité déclarée et des labels du lieu",
+                "Type de partenaire, déduit de l'activité déclarée du lieu",
                 PARTNER_TYPES,
                 "cinemas",
             ),
             *VENUE_GEO_FIELDS,
-            *partner_fields(),
+            plain_field(
+                "total_active_partners_global",
+                "Nombre de partenaires culturels actifs",
+                "Nombre de partenaires culturels (lieux) du type ayant eu au moins une "
+                f"offre individuelle ou collective {ACTIVE_PARTNER}",
+                100,
+            ),
         ],
     },
     "cultural_partner_booking_individual": {
@@ -836,13 +724,6 @@ RESOURCES = {
                 90,
             ),
             plain_field(
-                "total_ever_credited_institutions",
-                "Nombre d'établissements crédités depuis 2021-2022",
-                "Nombre d'établissements scolaires crédités au moins une fois depuis "
-                "l'ouverture du volet collectif (année scolaire 2021-2022).",
-                110,
-            ),
-            plain_field(
                 "total_deposit",
                 "Crédit octroyé (€)",
                 "Crédit collectif en euros octroyé aux établissements pour toute l'année "
@@ -857,15 +738,6 @@ RESOURCES = {
                 "scolaire. Divisé par total_deposit, il donne la part de crédit "
                 "consommée.",
                 350000.5,
-                "number",
-            ),
-            plain_field(
-                "cumulative_reimbursed_amount",
-                "Crédit remboursé aux partenaires (€)",
-                "Montant en euros des réservations collectives remboursées aux "
-                "partenaires culturels depuis le début de l'année scolaire, par mois "
-                "d'utilisation.",
-                300000.5,
                 "number",
             ),
         ],
@@ -917,7 +789,7 @@ RESOURCES = {
                 "constraints": {"required": True},
             },
             *SCHOOL_GEO_FIELDS,
-            *school_booking_split("domaine"),
+            school_booking_split("domaine"),
         ],
     },
     "institution_booking_collective_by_format": {
@@ -939,7 +811,7 @@ RESOURCES = {
                 "REPRESENTATION",
             ),
             *SCHOOL_GEO_FIELDS,
-            *school_booking_split("format"),
+            school_booking_split("format"),
         ],
     },
     "student_coverage": {

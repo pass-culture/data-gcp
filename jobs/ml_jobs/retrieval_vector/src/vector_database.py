@@ -199,6 +199,8 @@ def _create_items_table(
     table.create_scalar_index("search_group_name", index_type="BITMAP")
     table.create_scalar_index("subcategory_id", index_type="BITMAP")
     table.create_scalar_index("stock_price", index_type="BTREE")
+    # BITMAP is not supported on float columns.
+    table.create_scalar_index("is_geolocated", index_type="BTREE")
     logger.info("Indexes created.")
 
 

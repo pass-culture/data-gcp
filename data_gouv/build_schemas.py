@@ -673,23 +673,16 @@ RESOURCES = {
         "title": "Réservations individuelles par territoire de résidence et catégorie",
         "description": "Réservations individuelles utilisées par les bénéficiaires et "
         "montants dépensés avec leur crédit, par mois d'utilisation, territoire de "
-        "résidence, QPV, densité et catégorie d'offre, depuis janvier 2022. "
+        "résidence et catégorie d'offre, depuis janvier 2022. "
         "Additionner les lignes pour obtenir une région, la France ou toutes les "
-        "catégories.",
+        "catégories. Les très petits effectifs sont laissés hors des sommes : une "
+        "combinaison absente correspond à zéro ou à un très petit effectif.",
         "kpi_doc": "kpis/usage/individual_bookings_beneficiary_territory/",
         "fields": [
             month_field(
                 "partition_month", "Mois", "Mois d'utilisation de la réservation."
             ),
             *GEO_FIELDS,
-            {
-                **QPV_DENSITY_FIELDS[0],
-                "description": QPV_DENSITY_FIELDS[0]["description"]
-                + " Vide aussi lorsque les deux valeurs (QPV et hors QPV) sont "
-                "regroupées pour protéger un petit effectif : exclure ces lignes d'une "
-                "comparaison QPV / hors QPV.",
-            },
-            *QPV_DENSITY_FIELDS[1:],
             code_field(
                 "offer_category_id",
                 "Catégorie d'offre",
@@ -698,33 +691,20 @@ RESOURCES = {
                 OFFER_CATEGORIES,
                 "LIVRE",
             ),
-            {
-                "name": "is_low_count",
-                "title": "Petit effectif",
-                "description": "Vrai si moins de 5 bénéficiaires distincts de la ligne "
-                "(territoire, QPV, densité) ont réservé dans la catégorie depuis janvier "
-                "2022. Les chiffres sont alors vides sur tous les mois.",
-                "type": "boolean",
-                "trueValues": ["true"],
-                "falseValues": ["false"],
-                "constraints": {"required": True},
-            },
             plain_field(
                 "total_used_bookings",
                 "Nombre de réservations utilisées",
                 "Nombre de réservations individuelles utilisées dans le mois. Valeur non "
-                "bruitée. Vide si is_low_count est vrai.",
+                "bruitée.",
                 100,
-                required=False,
             ),
             plain_field(
                 "total_used_amount",
                 "Montant dépensé (€)",
                 "Montant en euros des réservations individuelles utilisées dans le mois, "
-                "payé avec le crédit. Valeur non bruitée. Vide si is_low_count est vrai.",
+                "payé avec le crédit. Valeur non bruitée.",
                 1500.5,
                 "number",
-                required=False,
             ),
         ],
     },

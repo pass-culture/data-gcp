@@ -20,7 +20,7 @@ Ce jeu de données porte sur les jeunes bénéficiaires du **volet individuel** 
 | `beneficiary_coverage.csv` | Nombre de bénéficiaires ayant atteint un âge donné (de 16 à 19 ans inclus) sur 12 mois glissants : numérateur du taux de couverture | Mois × département × âge atteint |
 | `diversity.csv` | Bénéficiaires dont le crédit a expiré dans le mois, parmi eux ceux ayant réservé dans au moins 3 catégories d'offres (3 ou plus), et montants des crédits octroyés et dépensés | Mois d'expiration × département × QPV × densité |
 | `diversity_by_category.csv` | Pour chaque catégorie d'offre, bénéficiaires dont le crédit a expiré dans le mois et ayant réservé dans cette catégorie | Mois d'expiration × département × QPV × densité × catégorie |
-| `beneficiary_booking.csv` | Réservations individuelles utilisées et montants dépensés par les jeunes, selon leur territoire de résidence | Mois × département × QPV × densité × catégorie |
+| `beneficiary_booking.csv` | Réservations individuelles utilisées et montants dépensés par les jeunes, selon leur territoire de résidence | Mois × département × catégorie |
 | `cultural_partner_activity.csv` | Partenaires culturels actifs (365 derniers jours) et activés (cumul), par type d'offre | Mois × département du partenaire |
 | `cultural_partner_activity_by_type.csv` | Mêmes indicateurs par type de partenaire (cinéma, librairie, musée…) | Mois × type × département du partenaire |
 | `cultural_partner_booking_individual.csv` | Réservations individuelles reçues par les partenaires culturels et chiffre d'affaires | Mois × territoire du partenaire (département, région, France) |
@@ -33,7 +33,7 @@ Ce jeu de données porte sur les jeunes bénéficiaires du **volet individuel** 
 
 Chaque ressource est décrite par un schéma de données (Table Schema) qui définit chaque colonne : voir l'onglet « Schéma » de la ressource ou le [dépôt du code](https://github.com/pass-culture/data-gcp/tree/master/data_gouv).
 
-Les fichiers sont au format CSV (UTF-8, séparateur virgule). Les dates sont au format AAAA-MM-JJ (premier jour du mois). Les codes région et département sont les codes INSEE du Code officiel géographique. Une cellule vide signifie « non renseigné » (par exemple un bénéficiaire dont l'adresse n'a pas pu être localisée) ou « masqué » (secret statistique ou petit effectif, signalé par les colonnes `is_statistic_secret` et `is_low_count`), jamais zéro.
+Les fichiers sont au format CSV (UTF-8, séparateur virgule). Les dates sont au format AAAA-MM-JJ (premier jour du mois). Les codes région et département sont les codes INSEE du Code officiel géographique. Une cellule vide signifie « non renseigné » (par exemple un bénéficiaire dont l'adresse n'a pas pu être localisée) ou « masqué » (secret statistique, signalé par la colonne `is_statistic_secret`, ou montant portant sur moins de 5 bénéficiaires), jamais zéro.
 
 ## Indicateurs
 
@@ -65,7 +65,7 @@ Le passe Culture respecte le secret statistique : aucune donnée publiée ne doi
 - **Additionner les lignes (département, région, trimestre, année) avant de calculer un taux.** Un taux calculé sur une seule petite ligne peut être fortement bruité.
 - La somme des lignes d'un département ne correspond pas exactement à un total qui serait perturbé directement.
 
-**Réservations par territoire de résidence** (`beneficiary_booking.csv`). Les réservations et les montants ne sont pas bruités. Ils sont masqués sur tous les mois (`is_low_count`) lorsque moins de 5 jeunes de la ligne ont réservé dans la catégorie depuis janvier 2022, ou regroupés entre QPV et hors QPV (`is_in_qpv` vide). Les lignes masquées représentent une part négligeable des totaux.
+**Réservations par territoire de résidence** (`beneficiary_booking.csv`). Les réservations et les montants ne sont pas bruités. Les très petits effectifs (moins de 5 jeunes d'un même type de territoire ayant réservé dans la catégorie depuis janvier 2022) sont laissés hors des sommes : ils représentent une part négligeable des totaux. Une combinaison absente correspond à zéro ou à un très petit effectif.
 
 **Montants à l'expiration du crédit** (`diversity.csv`). Ils sont vides lorsque la ligne porte sur moins de 5 bénéficiaires : exclure ces lignes des effectifs avant de calculer un montant moyen.
 

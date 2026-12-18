@@ -2,7 +2,7 @@
   "$schema": "https://frictionlessdata.io/schemas/table-schema.json",
   "name": "pass-culture-beneficiary-booking",
   "title": "Réservations individuelles par territoire de résidence et catégorie",
-  "description": "Réservations individuelles utilisées par les bénéficiaires et montants dépensés avec leur crédit, par mois d'utilisation, territoire de résidence, QPV, densité et catégorie d'offre, depuis janvier 2022. Additionner les lignes pour obtenir une région, la France ou toutes les catégories.",
+  "description": "Réservations individuelles utilisées par les bénéficiaires et montants dépensés avec leur crédit, par mois d'utilisation, territoire de résidence et catégorie d'offre, depuis janvier 2022. Additionner les lignes pour obtenir une région, la France ou toutes les catégories. Les très petits effectifs sont laissés hors des sommes : une combinaison absente correspond à zéro ou à un très petit effectif.",
   "version": "1.0.0",
   "path": "https://raw.githubusercontent.com/pass-culture/data-gcp/master/data_gouv/schemas/beneficiary_booking/1.0.0/schema.json",
   "homepage": "https://github.com/pass-culture/data-gcp/tree/master/data_gouv",
@@ -93,56 +93,6 @@
       }
     },
     {
-      "name": "is_in_qpv",
-      "title": "Résident en QPV",
-      "description": "Vrai si l'adresse déclarée par le bénéficiaire est située dans un quartier prioritaire de la politique de la ville (QPV). L'adresse peut différer du lieu de résidence effectif (domicile parental, études). Vide si l'adresse n'a pas pu être localisée. Vide aussi lorsque les deux valeurs (QPV et hors QPV) sont regroupées pour protéger un petit effectif : exclure ces lignes d'une comparaison QPV / hors QPV.",
-      "type": "boolean",
-      "trueValues": [
-        "true"
-      ],
-      "falseValues": [
-        "false"
-      ],
-      "constraints": {
-        "required": false
-      }
-    },
-    {
-      "name": "macro_density_label",
-      "title": "Densité (2 niveaux)",
-      "description": "Densité de la commune de l'adresse déclarée selon la grille communale de densité de l'INSEE : « urbain » (niveaux 1 à 4), « rural » (niveaux 5 à 7), « non localisé » si l'adresse n'a pas pu être rattachée à une commune.",
-      "type": "string",
-      "example": "rural",
-      "constraints": {
-        "required": false,
-        "enum": [
-          "urbain",
-          "rural",
-          "non localisé"
-        ]
-      }
-    },
-    {
-      "name": "micro_density_label",
-      "title": "Densité (7 niveaux)",
-      "description": "Niveau de la grille communale de densité de l'INSEE (7 niveaux) de la commune de l'adresse déclarée, « non localisé » si l'adresse n'a pas pu être rattachée à une commune.",
-      "type": "string",
-      "example": "Bourgs ruraux",
-      "constraints": {
-        "required": false,
-        "enum": [
-          "Grands centres urbains",
-          "Centres urbains intermédiaires",
-          "Ceintures urbaines",
-          "Petites villes",
-          "Bourgs ruraux",
-          "Rural à habitat dispersé",
-          "Rural à habitat très dispersé",
-          "non localisé"
-        ]
-      }
-    },
-    {
       "name": "offer_category_id",
       "title": "Catégorie d'offre",
       "description": "Catégorie de l'offre, renseignée par le partenaire culturel lors de la création de l'offre : BEAUX_ARTS = Beaux-arts ; CARTE_JEUNES = Carte jeunes ; CINEMA = Cinéma (séances, abonnements) ; CONFERENCE = Conférences, rencontres ; FILM = Films, vidéos (supports physiques, VOD) ; INSTRUMENT = Instruments de musique ; JEU = Jeux ; LIVRE = Livres ; MEDIA = Médias, presse ; MUSEE = Musées, patrimoine, expositions, visites ; MUSIQUE_ENREGISTREE = Musique enregistrée ; MUSIQUE_LIVE = Musique live (concerts, festivals) ; PRATIQUE_ART = Pratiques artistiques (cours, ateliers) ; SPECTACLE = Spectacle vivant ; TECHNIQUE = Catégorie technique (offres internes).",
@@ -170,39 +120,24 @@
       }
     },
     {
-      "name": "is_low_count",
-      "title": "Petit effectif",
-      "description": "Vrai si moins de 5 bénéficiaires distincts de la ligne (territoire, QPV, densité) ont réservé dans la catégorie depuis janvier 2022. Les chiffres sont alors vides sur tous les mois.",
-      "type": "boolean",
-      "trueValues": [
-        "true"
-      ],
-      "falseValues": [
-        "false"
-      ],
-      "constraints": {
-        "required": true
-      }
-    },
-    {
       "name": "total_used_bookings",
       "title": "Nombre de réservations utilisées",
-      "description": "Nombre de réservations individuelles utilisées dans le mois. Valeur non bruitée. Vide si is_low_count est vrai.",
+      "description": "Nombre de réservations individuelles utilisées dans le mois. Valeur non bruitée.",
       "type": "integer",
       "example": "100",
       "constraints": {
-        "required": false,
+        "required": true,
         "minimum": 0
       }
     },
     {
       "name": "total_used_amount",
       "title": "Montant dépensé (€)",
-      "description": "Montant en euros des réservations individuelles utilisées dans le mois, payé avec le crédit. Valeur non bruitée. Vide si is_low_count est vrai.",
+      "description": "Montant en euros des réservations individuelles utilisées dans le mois, payé avec le crédit. Valeur non bruitée.",
       "type": "number",
       "example": "1500.5",
       "constraints": {
-        "required": false,
+        "required": true,
         "minimum": 0
       }
     }

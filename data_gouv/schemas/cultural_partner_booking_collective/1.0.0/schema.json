@@ -1,0 +1,137 @@
+{
+  "$schema": "https://frictionlessdata.io/schemas/table-schema.json",
+  "name": "pass-culture-cultural-partner-booking-collective",
+  "title": "Réservations collectives reçues par les partenaires culturels",
+  "description": "Réservations collectives (temps scolaire) reçues par les partenaires culturels et montants correspondants, par mois de création et territoire du partenaire (et non de l'établissement scolaire), depuis janvier 2022. Une ligne par département, région et pour la France entière.",
+  "version": "1.0.0",
+  "path": "https://raw.githubusercontent.com/pass-culture/data-gcp/master/data_gouv/schemas/cultural_partner_booking_collective/1.0.0/schema.json",
+  "homepage": "https://github.com/pass-culture/data-gcp/tree/master/data_gouv",
+  "countryCode": "FR",
+  "licenses": [
+    {
+      "name": "etalab-2.0",
+      "title": "Licence Ouverte / Open Licence version 2.0",
+      "path": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
+    }
+  ],
+  "contributors": [
+    {
+      "title": "passe Culture - Pôle données",
+      "email": "donnees@passculture.app",
+      "role": "author"
+    }
+  ],
+  "sources": [
+    {
+      "title": "Modèle dbt exp_data_gouv__cultural_partner_booking_collective",
+      "path": "https://github.com/pass-culture/data-gcp/blob/master/orchestration/dags/data_gcp_dbt/models/export/data_gouv/exp_data_gouv__cultural_partner_booking_collective.sql"
+    },
+    {
+      "title": "Définition de l'indicateur (documentation, en anglais)",
+      "path": "https://pass-culture.github.io/data-gcp/dbt/kpis/collective/eac_collective_bookings/"
+    },
+    {
+      "title": "Méthode de protection statistique (en anglais)",
+      "path": "https://pass-culture.github.io/data-gcp/dbt/references/statistical_confidentiality/"
+    }
+  ],
+  "missingValues": [
+    ""
+  ],
+  "fields": [
+    {
+      "name": "partition_month",
+      "title": "Mois",
+      "description": "Mois d'observation. Date au format AAAA-MM-JJ, toujours le premier jour du mois. Seuls les mois terminés sont publiés.",
+      "type": "date",
+      "format": "%Y-%m-%d",
+      "example": "2026-01-01",
+      "constraints": {
+        "required": true
+      }
+    },
+    {
+      "name": "territory_level",
+      "title": "Niveau géographique",
+      "description": "Niveau du territoire de la ligne. Lire chaque niveau sur ses propres lignes : additionner les départements ne donne ni la région ni la France, car les territoires sous secret manqueraient : DEP = département ; REG = région ; NAT = France entière.",
+      "type": "string",
+      "example": "DEP",
+      "constraints": {
+        "required": true,
+        "enum": [
+          "DEP",
+          "REG",
+          "NAT"
+        ]
+      }
+    },
+    {
+      "name": "territory_code",
+      "title": "Code du territoire",
+      "description": "Code INSEE (Code officiel géographique) du département ou de la région ; « NAT » pour la France entière.",
+      "type": "string",
+      "example": "75",
+      "constraints": {
+        "required": true
+      }
+    },
+    {
+      "name": "territory_name",
+      "title": "Territoire",
+      "description": "Nom du territoire où se trouve le partenaire culturel.",
+      "type": "string",
+      "example": "Paris",
+      "constraints": {
+        "required": true
+      }
+    },
+    {
+      "name": "region_code",
+      "title": "Code région",
+      "description": "Code INSEE de la région du territoire. Vide pour la France entière et pour les collectivités d'outre-mer.",
+      "type": "string",
+      "example": "11",
+      "constraints": {
+        "required": false,
+        "pattern": "^[0-9]{2}$"
+      }
+    },
+    {
+      "name": "is_statistic_secret",
+      "title": "Secret statistique",
+      "description": "Vrai si le territoire est sous secret des affaires : moins de trois partenaires culturels avec un chiffre d'affaires, un partenaire concentrant plus de 85 % du chiffre d'affaires, ou secret secondaire. Les chiffres sont alors vides sur tous les mois.",
+      "type": "boolean",
+      "trueValues": [
+        "true"
+      ],
+      "falseValues": [
+        "false"
+      ],
+      "constraints": {
+        "required": true
+      }
+    },
+    {
+      "name": "total_collective_bookings",
+      "title": "Nombre de réservations collectives",
+      "description": "Nombre de réservations collectives confirmées, utilisées ou remboursées (hors préréservations et annulations), par mois de création. Vide si is_statistic_secret est vrai.",
+      "type": "integer",
+      "example": "100",
+      "constraints": {
+        "required": false,
+        "minimum": 0
+      }
+    },
+    {
+      "name": "total_collective_amount_spent",
+      "title": "Montant des réservations collectives (€)",
+      "description": "Montant en euros des mêmes réservations. Vide si is_statistic_secret est vrai.",
+      "type": "number",
+      "example": "30000.5",
+      "constraints": {
+        "required": false,
+        "minimum": 0
+      }
+    }
+  ]
+}

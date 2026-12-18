@@ -1,0 +1,59 @@
+version: 2
+
+models:
+  - name: exp_data_gouv__institution_booking_collective
+    description: "{{ doc('description__exp_data_gouv__institution_booking_collective') }}"
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - partition_month
+              - department_name
+    columns:
+      - name: partition_month
+        data_type: DATE
+        description: "{{ doc('column__partition_month') }}"
+        data_tests:
+          - not_null
+      - name: scholar_year
+        data_type: STRING
+        description: "{{ doc('column__reporting_scholar_year') }}"
+        data_tests:
+          - not_null
+      - name: region_code
+        data_type: STRING
+        description: "{{ doc('column__institution_region_code') }}"
+        data_tests:
+          - dbt_expectations.expect_column_values_to_match_regex:
+              arguments:
+                regex: "^[0-9]{2}$"
+      - name: region_name
+        data_type: STRING
+        description: "{{ doc('column__institution_region_name') }}"
+        data_tests:
+          - not_null
+      - name: department_code
+        data_type: STRING
+        description: "{{ doc('column__institution_department_code') }}"
+        data_tests:
+          - dbt_expectations.expect_column_values_to_match_regex:
+              arguments:
+                regex: "^([0-9]{2}|2A|2B|9[78][0-9])$"
+      - name: department_name
+        data_type: STRING
+        description: "{{ doc('column__institution_department_name') }}"
+        data_tests:
+          - not_null
+      - name: academy_name
+        data_type: STRING
+        description: "{{ doc('column__institution_academy_name') }}"
+      - name: total_collective_bookings
+        data_type: INT64
+        description: "{{ doc('column__total_collective_bookings') }}"
+        data_tests:
+          - not_null
+      - name: total_collective_amount_spent
+        data_type: NUMERIC
+        description: "{{ doc('column__total_collective_amount_spent') }}"
+        data_tests:
+          - not_null

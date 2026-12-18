@@ -15,6 +15,8 @@ Share of the institutions (schools) credited for a school year that made at leas
 
 [exp_vidoc_institution_activity](../../models/export/vidoc/description__exp_vidoc_institution__activity.md)
 
+**[data.gouv.fr](../../data_gouv/index.md)** (open data): [`institution_activity`](../../models/export/data_gouv/description__exp_data_gouv__institution_activity.md) (closed school years)
+
 **[Observatory](../../observatory/index.md)** (public website): [`institution_activity`](../../models/export/observatory/description__exp_observatory__institution_activity.md), [`institution_engaged_share_cumulative`](../../models/export/observatory/description__exp_observatory__institution_engaged_share_cumulative.md) (last month, then monthly series)
 
 ### Calculation

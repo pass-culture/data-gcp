@@ -1,0 +1,81 @@
+version: 2
+
+models:
+  - name: exp_data_gouv__beneficiary_booking
+    description: "{{ doc('description__exp_data_gouv__beneficiary_booking') }}"
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - partition_month
+              - department_name
+              - is_in_qpv
+              - macro_density_label
+              - micro_density_label
+              - offer_category_id
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "is_low_count = (total_used_bookings is null) and is_low_count = (total_used_amount is null)"
+    columns:
+      - name: partition_month
+        data_type: DATE
+        description: "{{ doc('column__partition_month') }}"
+        data_tests:
+          - not_null
+      - name: region_code
+        data_type: STRING
+        description: "{{ doc('column__user_region_code') }}"
+        data_tests:
+          - dbt_expectations.expect_column_values_to_match_regex:
+              arguments:
+                regex: "^[0-9]{2}$"
+      - name: region_name
+        data_type: STRING
+        description: "{{ doc('column__user_region_name') }}"
+        data_tests:
+          - not_null
+      - name: department_code
+        data_type: STRING
+        description: "{{ doc('column__user_department_code') }}"
+        data_tests:
+          - dbt_expectations.expect_column_values_to_match_regex:
+              arguments:
+                regex: "^([0-9]{2}|2A|2B|9[78][0-9])$"
+      - name: department_name
+        data_type: STRING
+        description: "{{ doc('column__user_department_name') }}"
+        data_tests:
+          - not_null
+      - name: is_in_qpv
+        data_type: BOOL
+        description: "{{ doc('column__user_is_in_qpv') }}"
+      - name: macro_density_label
+        data_type: STRING
+        description: "{{ doc('column__user_macro_density_label') }}"
+      - name: micro_density_label
+        data_type: STRING
+        description: "{{ doc('column__user_density_label') }}"
+      - name: offer_category_id
+        data_type: STRING
+        description: "{{ doc('column__offer_category_id') }}"
+        data_tests:
+          - not_null
+      - name: is_low_count
+        data_type: BOOL
+        description: "{{ doc('column__exp_base__beneficiary_booking__is_low_count') }}"
+        data_tests:
+          - not_null
+      - name: total_used_bookings
+        data_type: INT64
+        description: "{{ doc('column__booking_individual__total_used_bookings') }}"
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+      - name: total_used_amount
+        data_type: NUMERIC
+        description: "{{ doc('column__booking_individual__total_used_amount') }}"
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0

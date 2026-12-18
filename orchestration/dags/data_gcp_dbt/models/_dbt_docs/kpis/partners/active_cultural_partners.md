@@ -30,6 +30,8 @@ Split by channel:
 
 [exp_vidoc_cultural_partner_activity](../../models/export/vidoc/description__exp_vidoc_cultural_partner_activity.md). Same KPIs as `external_reporting__cultural_partner` (`nombre_total_de_partenaire_actif_*`). The list of the partners active in the current month is [exp_vidoc_cultural_partner_list](../../models/export/vidoc/description__exp_vidoc_cultural_partner_list.md).
 
+**[data.gouv.fr](../../data_gouv/index.md)** (open data): [`cultural_partner_activity`](../../models/export/data_gouv/description__exp_data_gouv__cultural_partner_activity.md) (by department, from June 2023)
+
 **[Observatory](../../observatory/index.md)** (public website): [`cultural_partner_activity`](../../models/export/observatory/description__exp_observatory__cultural_partner_activity.md)
 
 ### Calculation

@@ -72,3 +72,9 @@ models:
         description: "{{ doc('column__metrics__total_3plus_category_booked_beneficiaries') }}"
         data_tests:
           - not_null
+      - name: total_deposit_amount_at_expiration
+        data_type: NUMERIC
+        description: "{{ doc('column__metrics__total_deposit_amount_at_expiration') }}"
+      - name: total_actual_amount_spent_at_expiration
+        data_type: NUMERIC
+        description: "{{ doc('column__metrics__total_actual_amount_spent_at_expiration') }}"

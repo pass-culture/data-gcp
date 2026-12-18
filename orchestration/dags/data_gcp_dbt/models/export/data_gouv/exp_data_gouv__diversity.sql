@@ -1,5 +1,6 @@
--- data.gouv.fr diversity, from the perturbed base: only the 3+ categories
--- indicator and its denominator (no amounts), closed months only
+-- data.gouv.fr diversity, from the perturbed base: the 3+ categories indicator, its
+-- denominator and the amounts granted and spent (empty under 5 young people),
+-- closed months only
 select
     deposit_expiration_month,
     {{ data_gouv_geo_columns() }},
@@ -7,7 +8,11 @@ select
     macro_density_label,
     micro_density_label,
     total_expired_deposit_beneficiaries,
-    total_3plus_category_booked_beneficiaries
+    total_3plus_category_booked_beneficiaries,
+    round(total_deposit_amount_at_expiration, 2) as total_deposit_amount_at_expiration,
+    round(
+        total_actual_amount_spent_at_expiration, 2
+    ) as total_actual_amount_spent_at_expiration
 from {{ ref("exp_base__diversity") }}
 -- from May 2023: first expirations of the credits granted since the national
 -- opening in May 2021 (24-month credits); earlier ones are pilot cohorts

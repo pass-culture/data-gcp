@@ -17,6 +17,8 @@ Eligible levels: 4e to Terminale (incl. CAP, SEGPA, MLDS) up to 2022-2023, 6e to
 
 [exp_vidoc_student_coverage](../../models/export/vidoc/description__exp_vidoc_student__coverage.md)
 
+**[data.gouv.fr](../../data_gouv/index.md)** (open data): [`student_coverage`](../../models/export/data_gouv/description__exp_data_gouv__student_coverage.md) (closed school years, engaged pupils only: the number of eligible pupils is not published)
+
 **[Observatory](../../observatory/index.md)** (public website): [`student_coverage`](../../models/export/observatory/description__exp_observatory__student_coverage.md) (engaged pupils and rate only: the number of eligible pupils is not published)
 
 ### Calculation

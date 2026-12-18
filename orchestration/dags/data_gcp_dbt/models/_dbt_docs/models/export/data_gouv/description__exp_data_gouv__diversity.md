@@ -13,7 +13,7 @@ The `exp_data_gouv__diversity` table counts the beneficiaries whose credit expir
 
 ## Table description
 
-Published on data.gouv.fr as the `diversity` resource. Only the 3+ categories indicator and its denominator are published. Counts come from the perturbed base [exp_base__diversity](../export_base/description__exp_base__diversity.md), closed months only, geographic codes formatted as in [exp_data_gouv_beneficiary](description__exp_data_gouv__beneficiary.md).
+Published on data.gouv.fr as the `diversity` resource. The 3+ categories indicator, its denominator and, from schema version 1.1.0, the amounts granted and spent are published. Amounts are empty under 5 young people: leave these rows out of both sides of an average. Counts come from the perturbed base [exp_base__diversity](../export_base/description__exp_base__diversity.md), closed months only, geographic codes formatted as in [exp_data_gouv_beneficiary](description__exp_data_gouv__beneficiary.md).
 
 **Grain**: `deposit_expiration_month`, `department_name`, `is_in_qpv`, `macro_density_label`, `micro_density_label`.
 

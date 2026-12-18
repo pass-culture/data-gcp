@@ -11,7 +11,7 @@ Last month of the export (export_last_month): the semester cut-off, 2026-12 in J
 {% enddocs %}
 
 {% docs column__observatory__scholar_year %}
-School year shown (export_scholar_year): the school year of the last month, running or not (2026-2027 for 2026-11).
+School year shown (export_scholar_year): the last closed school year, September to August (2025-2026 for 2026-12).
 {% enddocs %}
 
 {% docs column__observatory__scholar_year_last_month %}

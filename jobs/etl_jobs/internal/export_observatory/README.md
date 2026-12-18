@@ -50,6 +50,7 @@ BigQuery and the files compared with the tables row by row.
 
 | Case | In the file |
 | --- | --- |
+| No row for France in a table | the run fails, nothing is written |
 | No row for the page (e.g. no pupil data) | block `{"secret_status": "not_available"}` |
 | Whole block under the statistical secret | `"secret_status": "secret"`, values null |
 | One field missing or secret | value null, listed in `"field_status"` |

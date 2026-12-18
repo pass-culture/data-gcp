@@ -71,19 +71,19 @@ In the files, a missing value is null and explained: `secret_status` for a whole
 ### Period
 
 - **Last month.** The dbt variable `export_last_month` (`YYYY-MM`), by default the month before the run date.
-- **School year shown.** The school year of the last month, September to August, even if it is still running.
+- **School year shown.** The last closed school year, September to August: 2025-2026 for a December 2026 cut-off, and still 2025-2026 for June 2027. A running school year is never published.
 - **Folder.** `2026-S2` for a December cut-off, `2027-S1` for June. Any other month keeps its own name (`2026-11`) and is a sample.
 
 ### Export
 
 `dbt_run_dag` rebuilds the tables. The DAG `export_observatory` is started by hand and runs the job [`export_observatory`](https://github.com/pass-culture/data-gcp/tree/master/jobs/etl_jobs/internal/export_observatory), which:
 
-1. reads the tables, and stops if one is at another month than `last_month`;
+1. reads the tables, and stops if one has no row for France or is at another month than `last_month`;
 2. builds `manifest.json` (period and key figures), `territories.json` (the 116 pages) and one file per territory;
 3. checks every file against the [JSON Schema](https://github.com/pass-culture/data-gcp/blob/master/jobs/etl_jobs/internal/export_observatory/schema/observatory.schema.json), the contract shared with the website, and writes nothing if one is invalid;
 4. writes the files, then `latest.json`, a copy of the last manifest.
 
-Running the job again for a period overwrites its files. Before publishing, check that no table is empty: the job does not stop on an empty table, its block is written as `not_available` on every page.
+Running the job again for a period overwrites its files.
 
 ### Change a block
 

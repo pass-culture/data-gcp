@@ -1,0 +1,129 @@
+{
+  "$schema": "https://frictionlessdata.io/schemas/table-schema.json",
+  "name": "pass-culture-diversity-amount",
+  "title": "Crédits octroyés et dépensés à l'expiration",
+  "description": "Montant des crédits octroyés aux bénéficiaires dont le crédit a expiré dans le mois et montant qu'ils ont dépensé, par département de résidence. Les deux montants donnent la part de crédit dépensée. Mêmes bénéficiaires que le jeu « diversity », sauf les très petits groupes (moins de 5 jeunes), laissés hors des montants et de l'effectif.",
+  "version": "1.0.0",
+  "path": "https://raw.githubusercontent.com/pass-culture/data-gcp/master/data_gouv/schemas/diversity_amount/1.0.0/schema.json",
+  "homepage": "https://github.com/pass-culture/data-gcp/tree/master/data_gouv",
+  "countryCode": "FR",
+  "licenses": [
+    {
+      "name": "etalab-2.0",
+      "title": "Licence Ouverte / Open Licence version 2.0",
+      "path": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
+    }
+  ],
+  "contributors": [
+    {
+      "title": "passe Culture - Pôle données",
+      "email": "donnees@passculture.app",
+      "role": "author"
+    }
+  ],
+  "sources": [
+    {
+      "title": "Modèle dbt exp_data_gouv__diversity_amount",
+      "path": "https://github.com/pass-culture/data-gcp/blob/master/orchestration/dags/data_gcp_dbt/models/export/data_gouv/exp_data_gouv__diversity_amount.sql"
+    },
+    {
+      "title": "Définition de l'indicateur (documentation, en anglais)",
+      "path": "https://pass-culture.github.io/data-gcp/dbt/kpis/usage/credit_amount_at_expiration/"
+    },
+    {
+      "title": "Méthode de protection statistique (en anglais)",
+      "path": "https://pass-culture.github.io/data-gcp/dbt/references/statistical_confidentiality/"
+    }
+  ],
+  "missingValues": [
+    ""
+  ],
+  "fields": [
+    {
+      "name": "deposit_expiration_month",
+      "title": "Mois d'expiration du crédit",
+      "description": "Mois au cours duquel le crédit des bénéficiaires a expiré (voir le jeu « diversity » pour le creux statistique d'avril 2025 à février 2026). Date au format AAAA-MM-JJ, toujours le premier jour du mois. Seuls les mois terminés sont publiés.",
+      "type": "date",
+      "format": "%Y-%m-%d",
+      "example": "2026-01-01",
+      "constraints": {
+        "required": true
+      }
+    },
+    {
+      "name": "region_code",
+      "title": "Code région",
+      "description": "Code INSEE (Code officiel géographique) de la région de l'adresse déclarée par le bénéficiaire à l'inscription. Vide pour les collectivités d'outre-mer (975, 977, 978, 986, 987, 988) et pour les bénéficiaires non localisés.",
+      "type": "string",
+      "example": "11",
+      "constraints": {
+        "required": false,
+        "pattern": "^[0-9]{2}$"
+      }
+    },
+    {
+      "name": "region_name",
+      "title": "Région",
+      "description": "Nom de la région. « non localisé » lorsque l'adresse n'a pas pu être rattachée à une commune ; « Collectivités d'outre-mer » pour les collectivités d'outre-mer.",
+      "type": "string",
+      "example": "Île-de-France",
+      "constraints": {
+        "required": true
+      }
+    },
+    {
+      "name": "department_code",
+      "title": "Code département",
+      "description": "Code INSEE (Code officiel géographique) du département de l'adresse déclarée par le bénéficiaire à l'inscription (2A, 2B pour la Corse, 971 à 988 pour l'outre-mer). Vide pour les bénéficiaires non localisés.",
+      "type": "string",
+      "example": "75",
+      "constraints": {
+        "required": false,
+        "pattern": "^([0-9]{2}|2A|2B|9[78][0-9])$"
+      }
+    },
+    {
+      "name": "department_name",
+      "title": "Département",
+      "description": "Nom du département. « non localisé » lorsque l'adresse n'a pas pu être rattachée à une commune.",
+      "type": "string",
+      "example": "Paris",
+      "constraints": {
+        "required": true
+      }
+    },
+    {
+      "name": "total_beneficiaries_with_amount",
+      "title": "Nombre de bénéficiaires pris en compte dans les montants",
+      "description": "Nombre de bénéficiaires dont le crédit a expiré dans le mois et pris en compte dans les montants. Dénominateur des montants moyens. Effectif protégé par la méthode des clés aléatoires (Cell Key Method, utilisée par l'INSEE et recommandée par Eurostat) : une valeur publiée vaut 0 ou au moins 5, et les petits effectifs sont légèrement bruités (±5 au maximum). Additionner plusieurs lignes (département, région, trimestre, année) avant de calculer un taux : le bruit se compense à l'agrégation.",
+      "type": "integer",
+      "example": "60000",
+      "constraints": {
+        "required": true,
+        "minimum": 0
+      }
+    },
+    {
+      "name": "total_deposit_amount_at_expiration",
+      "title": "Montant des crédits octroyés (€)",
+      "description": "Somme en euros de tous les crédits reçus par ces bénéficiaires.",
+      "type": "number",
+      "example": "18000000",
+      "constraints": {
+        "required": true,
+        "minimum": 0
+      }
+    },
+    {
+      "name": "total_actual_amount_spent_at_expiration",
+      "title": "Montant des crédits dépensés (€)",
+      "description": "Somme en euros des réservations non annulées faites avec ces crédits. Divisée par total_deposit_amount_at_expiration, elle donne la part de crédit dépensée.",
+      "type": "number",
+      "example": "15000000.5",
+      "constraints": {
+        "required": true,
+        "minimum": 0
+      }
+    }
+  ]
+}

@@ -597,6 +597,47 @@ RESOURCES = {
             ),
         ],
     },
+    "diversity_amount": {
+        "title": "Crédits octroyés et dépensés à l'expiration",
+        "description": "Montant des crédits octroyés aux bénéficiaires dont le crédit a "
+        "expiré dans le mois et montant qu'ils ont dépensé, par département de résidence. "
+        "Les deux montants donnent la part de crédit dépensée. Mêmes bénéficiaires que le "
+        "jeu « diversity », sauf les très petits groupes (moins de 5 jeunes), laissés hors "
+        "des montants et de l'effectif.",
+        "kpi_doc": "kpis/usage/credit_amount_at_expiration/",
+        "fields": [
+            month_field(
+                "deposit_expiration_month",
+                "Mois d'expiration du crédit",
+                "Mois au cours duquel le crédit des bénéficiaires a expiré (voir le jeu "
+                "« diversity » pour le creux statistique d'avril 2025 à février 2026).",
+            ),
+            *GEO_FIELDS,
+            count_field(
+                "total_beneficiaries_with_amount",
+                "Nombre de bénéficiaires pris en compte dans les montants",
+                "Nombre de bénéficiaires dont le crédit a expiré dans le mois et pris en "
+                "compte dans les montants. Dénominateur des montants moyens.",
+                60000,
+            ),
+            plain_field(
+                "total_deposit_amount_at_expiration",
+                "Montant des crédits octroyés (€)",
+                "Somme en euros de tous les crédits reçus par ces bénéficiaires.",
+                18000000,
+                "number",
+            ),
+            plain_field(
+                "total_actual_amount_spent_at_expiration",
+                "Montant des crédits dépensés (€)",
+                "Somme en euros des réservations non annulées faites avec ces crédits. "
+                "Divisée par total_deposit_amount_at_expiration, elle donne la part de "
+                "crédit dépensée.",
+                15000000.5,
+                "number",
+            ),
+        ],
+    },
     "beneficiary_booking": {
         "title": "Réservations individuelles par territoire de résidence et catégorie",
         "description": "Réservations individuelles utilisées par les bénéficiaires "

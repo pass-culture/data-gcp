@@ -21,6 +21,8 @@ The credit amount depends on the generation (500 € before the 2023 reform, the
 
 [exp_vidoc_diversity](../../models/export/vidoc/description__exp_vidoc_diversity.md)
 
+**[data.gouv.fr](../../data_gouv/index.md)** (open data): [`diversity_amount`](../../models/export/data_gouv/description__exp_data_gouv__diversity_amount.md) (total amounts by month and department)
+
 **[Observatory](../../observatory/index.md)** (public website): [`diversity_amount`](../../models/export/observatory/description__exp_observatory__diversity_amount.md) (averages by quarter of expiration)
 
 ### Calculation

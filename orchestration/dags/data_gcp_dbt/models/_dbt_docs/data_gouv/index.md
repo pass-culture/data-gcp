@@ -7,7 +7,7 @@ description: passe Culture datasets published as open data on data.gouv.fr, thei
 
 passe Culture publishes open data on [data.gouv.fr](https://www.data.gouv.fr), tagged `culture`: indicators on the young beneficiaries, the cultural partners and the schools, by month and territory.
 
-**Scope**: the indicators of the [observatory pages](../observatory/index.md), not all those of VIDOC. The files give them by month and department, so that the pages can be recomputed. The four resources public since November 2026 keep their age, QPV and density splits; the new ones have none. Amounts are only published as overall totals (bookings received by the partners, school bookings and credit), not by category, domain or format, nor at credit expiration. Rates based on a private total (coverage rate, share of pupils) are shown on the pages only.
+**Scope**: the indicators of the [observatory pages](../observatory/index.md), not all those of VIDOC. The files give them by month and department, so that the pages can be recomputed. The four resources public since November 2026 keep their age, QPV and density splits; the new ones have none. Amounts are only published as overall totals (credit granted and spent at expiration, bookings received by the partners, school bookings and credit), not by category, domain or format. Rates based on a private total (coverage rate, share of pupils) are shown on the pages only.
 
 The first four resources below are public since November 2026. The others are ready in the code and are published by hand with the next update, once the source tables are complete in the new infrastructure.
 
@@ -21,6 +21,7 @@ Only passe Culture data is published. The INSEE population estimates used as the
 | `beneficiary_coverage` | Beneficiaries who reached an age (16 to 19) over the last 12 months, by department | [exp_data_gouv__beneficiary_coverage](../models/export/data_gouv/description__exp_data_gouv__beneficiary_coverage.md) | [Coverage rate](../kpis/beneficiaries/beneficiary_coverage_rate.md) numerator |
 | `diversity` | Beneficiaries whose credit expired in the month, and those who booked in 3+ categories | [exp_data_gouv__diversity](../models/export/data_gouv/description__exp_data_gouv__diversity.md) | [Diversity rate (3+ categories)](../kpis/diversity/diversity_3plus_categories.md) |
 | `diversity_by_category` | Same population, by offer category booked | [exp_data_gouv__diversity_by_category](../models/export/data_gouv/description__exp_data_gouv__diversity_by_category.md) | [Booking share by category](../kpis/diversity/booking_share_by_category.md) |
+| `diversity_amount` | Credit granted and spent at expiration, by month and department | [exp_data_gouv__diversity_amount](../models/export/data_gouv/description__exp_data_gouv__diversity_amount.md) | [Amount granted and spent](../kpis/usage/credit_amount_at_expiration.md) |
 | `beneficiary_booking` | Used individual bookings by month, department of residence and offer category | [exp_data_gouv__beneficiary_booking](../models/export/data_gouv/description__exp_data_gouv__beneficiary_booking.md) | [Individual bookings by category](../kpis/usage/individual_bookings_beneficiary_territory.md) |
 | `cultural_partner_activity` | Active cultural partners by channel, and partners ever activated, by department | [exp_data_gouv__cultural_partner_activity](../models/export/data_gouv/description__exp_data_gouv__cultural_partner_activity.md) | [Active](../kpis/partners/active_cultural_partners.md) and [activated](../kpis/partners/activated_cultural_partners.md) partners |
 | `cultural_partner_activity_by_type` | Active partners by type (no label rows) | [exp_data_gouv__cultural_partner_activity_by_type](../models/export/data_gouv/description__exp_data_gouv__cultural_partner_activity_by_type.md) | [Partners by type](../kpis/partners/active_cultural_partners_by_type.md) |
@@ -36,7 +37,7 @@ Every model reads the same base `exp_base__*` (see [A single perturbed base](../
 
 ### Format
 
-- **First month**: May 2021 for `beneficiary` and `beneficiary_coverage` (national opening of the individual credit at 18; the 2019-2021 pilot is not published), May 2023 for `diversity` and `diversity_by_category` (first expirations of the credits granted since May 2021), January 2022 for bookings, June 2023 for partner counts (first full 365-day window), September 2022 for schools. Set in the models with `data_gouv_month_filter` and `data_gouv_school_year_filter`.
+- **First month**: May 2021 for `beneficiary` and `beneficiary_coverage` (national opening of the individual credit at 18; the 2019-2021 pilot is not published), May 2023 for `diversity`, `diversity_by_category` and `diversity_amount` (first expirations of the credits granted since May 2021), January 2022 for bookings, June 2023 for partner counts (first full 365-day window), September 2022 for schools. Set in the models with `data_gouv_month_filter` and `data_gouv_school_year_filter`.
 - **Months**: published each semester, up to the end of June and the end of December. The tables keep every closed month (the current month is excluded); the cut-off is applied by `data_gouv/export_csv.py --last-month`.
 - **School years**: the resources on schools only hold closed school years (September to August). The January publication adds the school year closed the summer before; the July one adds nothing to them.
 - **Geography**: INSEE COG codes as strings, so that data.gouv.fr detects them (`region_code` zero-padded, e.g. `01` for Guadeloupe). Codes are empty for non-localised beneficiaries (label `non localisé` kept so that totals stay complete) and overseas collectivities (975, 977, 978, 986, 987, 988) have an empty `region_code` and the region label `Collectivités d'outre-mer`.
@@ -49,6 +50,7 @@ Each rule is applied once, in the base:
 | Resources | Rule |
 |---|---|
 | `beneficiary`, `beneficiary_coverage`, `diversity`, `diversity_by_category` | Cell key perturbation |
+| `diversity_amount` | Exact amounts, by department only; cells under 5 young people left out |
 | `beneficiary_booking` | Low count rule: the base cells with fewer than 5 young people who booked in the category since 2022 are left out of the department sums |
 | `cultural_partner_booking_*` | Statistical secret of businesses: figures empty (`is_statistic_secret`) |
 | `cultural_partner_activity*`, `institution_*`, `student_coverage` | None: counts of venues and schools, school headcounts and public credit |

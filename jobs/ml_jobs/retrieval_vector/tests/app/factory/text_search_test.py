@@ -37,6 +37,23 @@ def test_factory_routes_semantic_search_without_fallback():
     assert handler.fallback_client is None
 
 
+@pytest.mark.parametrize(
+    ("embedding_model_type", "has_fallback"),
+    [
+        (EmbeddingModelTypes.TWO_TOWER, True),
+        (EmbeddingModelTypes.METADATA_GRAPH, False),
+        (EmbeddingModelTypes.SEMANTIC, False),
+    ],
+)
+def test_factory_similar_offer_fallback_by_model(embedding_model_type, has_fallback):
+    handler = PredictionHandlerFactory.get_handler(
+        request_type="similar_offer",
+        embedding_model_type=embedding_model_type,
+    )
+    assert isinstance(handler, SimilarOfferHandler)
+    assert (handler.fallback_client is not None) == has_fallback
+
+
 def test_prediction_request_accepts_text_search():
     request = PredictionRequest.model_validate(
         {"model_type": "text_search", "text": "roman policier", "size": 10}

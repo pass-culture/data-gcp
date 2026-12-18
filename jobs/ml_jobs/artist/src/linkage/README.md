@@ -34,7 +34,7 @@ uv run python main.py linkage deduplicate --applicative-artist-filepath ... --ou
 | `deduplication.py` | Namesake detection (`get_namesakes`) and the dedup-matching logic behind `deduplicate`. |
 | `preprocessing_utils.py` | Artist-name cleaning/normalization shared across matching, dedup, and metadata refresh. |
 | `evaluation.py` | Precision/recall/F1 metric computation behind `evaluate`. |
-| `loading.py` | `load_wikidata` — reads the latest Wikidata extraction dump (shared with `similarity`). |
+| `loading.py` | `load_wikidata` — reads the Wikidata extraction published by the `artist_wikidata_dump` DAG (shared with `similarity`). |
 | `clustering_utils.py` | Fuzzy-clustering helpers. Has its own tests but no current caller anywhere in the codebase — orphaned, kept rather than deleted; worth a deliberate call on whether to remove it. |
 
 `src/common/mlflow.py` (lazy-imports `mlflow` so it doesn't break domains that

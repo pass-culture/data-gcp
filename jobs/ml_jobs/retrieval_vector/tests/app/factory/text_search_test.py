@@ -28,7 +28,7 @@ def test_factory_rejects_text_search_for_non_semantic_model():
         )
 
 
-def test_factory_routes_semantic_search_without_fallback():
+def test_factory_routes_semantic_search_to_similar_offer_handler():
     handler = PredictionHandlerFactory.get_handler(
         request_type="semantic_search",
         embedding_model_type=EmbeddingModelTypes.SEMANTIC,
@@ -37,20 +37,21 @@ def test_factory_routes_semantic_search_without_fallback():
 
 
 @pytest.mark.parametrize(
-    ("embedding_model_type", "has_fallback"),
+    "embedding_model_type",
     [
-        (EmbeddingModelTypes.TWO_TOWER, True),
-        (EmbeddingModelTypes.METADATA_GRAPH, False),
-        (EmbeddingModelTypes.SEMANTIC, False),
+        EmbeddingModelTypes.TWO_TOWER,
+        EmbeddingModelTypes.METADATA_GRAPH,
+        EmbeddingModelTypes.SEMANTIC,
     ],
 )
-def test_factory_similar_offer_fallback_by_model(embedding_model_type, has_fallback):
+def test_factory_similar_offer_routes_to_similar_offer_handler(embedding_model_type):
+    """`similar_offer` always returns a `SimilarOfferHandler` regardless of the
+    embedding model: there is no more `tops` fallback to vary on."""
     handler = PredictionHandlerFactory.get_handler(
         request_type="similar_offer",
         embedding_model_type=embedding_model_type,
     )
     assert isinstance(handler, SimilarOfferHandler)
-    assert (handler.fallback_client is not None) == has_fallback
 
 
 def test_prediction_request_accepts_text_search():

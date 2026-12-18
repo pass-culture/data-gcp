@@ -67,7 +67,7 @@ def main(
         )
 
         # Transactional
-        if env_short_name == "prod":
+        if env_short_name in ("prod", "prd"):
             transactional_group_ids = [
                 "Cancel_booking",
                 "Offer_link",
@@ -77,7 +77,7 @@ def main(
             ]
             start_date = (datetime.today() - timedelta(days=7)).strftime("%Y-%m-%d")
             end_date = datetime.today().strftime("%Y-%m-%d")
-        elif env_short_name == "dev":
+        elif env_short_name in ("dev", "tst"):
             transactional_group_ids = [
                 "Offer_link",
                 "Cancel_booking",

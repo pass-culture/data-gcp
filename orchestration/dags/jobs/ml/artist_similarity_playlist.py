@@ -58,8 +58,10 @@ SIMILART_ARTIST_TABLE = "similar_artist"
 # GCS Paths / Filenames
 GCS_FOLDER_PATH = f"artist_linkage_{ENV_SHORT_NAME}/{{{{ ds_nodash }}}}"
 STORAGE_BASE_PATH = f"gs://{ML_BUCKET_TEMP}/{GCS_FOLDER_PATH}"
-WIKIDATA_STORAGE_BASE_PATH = f"gs://{DE_DATALAKE_BUCKET_NAME}/dump_wikidata"
-WIKIDATA_EXTRACTION_GCS_FILENAME = "wikidata_extraction.parquet"
+# Latest Wikidata extraction, published (overwritten) by the artist_wikidata_dump DAG
+WIKIDATA_EXTRACTION_GCS_PATH = (
+    f"gs://{DE_DATALAKE_BUCKET_NAME}/dump_wikidata_latest/wikidata_extraction.parquet"
+)
 ARTIST_WITH_BIOGRAPHY_GCS_PATH = (
     f"{STORAGE_BASE_PATH}/artist_metadata_with_embedding.parquet"
 )
@@ -181,8 +183,7 @@ with DAG(
         command=f"""
              uv run python main.py similarity encode-biographies \
                 --artist-with-biography-file-path {ARTIST_WITH_BIOGRAPHY_GCS_PATH} \
-                --wiki-base-path {WIKIDATA_STORAGE_BASE_PATH} \
-                --wiki-file-name {WIKIDATA_EXTRACTION_GCS_FILENAME} \
+                --wiki-file-path {WIKIDATA_EXTRACTION_GCS_PATH} \
                 --output-file-path {ARTIST_WITH_ENCODED_BIOGRAPHY_GCS_PATH}
             """,
     )

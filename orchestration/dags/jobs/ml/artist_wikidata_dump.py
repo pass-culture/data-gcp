@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from airflow import DAG
 from airflow.models import Param
 from airflow.operators.python import PythonOperator
+from airflow.providers.google.cloud.transfers.gcs_to_gcs import GCSToGCSOperator
 from airflow.utils.task_group import TaskGroup
 from common import macros
 from common.callback import on_failure_vm_callback
@@ -13,6 +14,7 @@ from common.config import (
     DAG_TAGS,
     DE_DATALAKE_BUCKET_NAME,
     ENV_SHORT_NAME,
+    ML_BUCKET_TEMP,
 )
 from common.operators.gce import (
     DeleteGCEOperator,
@@ -39,19 +41,27 @@ DAG_NAME = "artist_wikidata_dump"
 # same DAG run, which keeps writing to that run's folder.
 
 # GCS Paths / Filenames
-# One folder per DAG run, named after the day the run is for (resolved at runtime
-# via Jinja, not at DAG parse time): a scheduled run's `logical_date` is the
+# Two stages:
+# 1. Work area (ML temp bucket): one folder per DAG run holding the raw per-target
+#    dumps and the merged extraction.
+# 2. Published extraction (DE datalake bucket): a single file, overwritten by each
+#    successful run, that consumers (artist_linkage, artist_similarity_playlist)
+#    read directly.
+#
+# The run folder is named after the day the run is for (resolved at runtime via
+# Jinja, not at DAG parse time): a scheduled run's `logical_date` is the
 # *previous* month (start of its data interval), so it uses `data_interval_end`;
 # a manual run's data interval is the last completed one (it ends on the 1st), so
 # it uses `logical_date`, its trigger time. `max` picks the right one in both
 # cases, and both stay fixed when tasks are cleared or retried.
-# Format `YYYYMMDD`: `get_last_date_from_bucket` in artist_linkage picks the
-# latest dump via plain string sort.
 STORAGE_PATH_PREFIX_TEMPLATE = (
     "dump_wikidata/{{ ([logical_date, data_interval_end] | max).strftime('%Y%m%d') }}"
 )
-STORAGE_PATH_TEMPLATE = f"gs://{DE_DATALAKE_BUCKET_NAME}/{STORAGE_PATH_PREFIX_TEMPLATE}"
+STORAGE_PATH_TEMPLATE = f"gs://{ML_BUCKET_TEMP}/{STORAGE_PATH_PREFIX_TEMPLATE}"
 WIKIDATA_EXTRACTION_GCS_FILENAME = "wikidata_extraction.parquet"
+PUBLISHED_WIKIDATA_EXTRACTION_GCS_OBJECT = (
+    f"dump_wikidata_latest/{WIKIDATA_EXTRACTION_GCS_FILENAME}"
+)
 
 # One `extract` task per target, each writing its own raw file below, so a SPARQL
 # failure on one target is isolated (its own task_id, its own retries) instead of
@@ -176,6 +186,17 @@ with DAG(
             """,
     )
 
+    # Only publish once the merge succeeded (default `all_success`), so consumers
+    # always read the last complete extraction.
+    publish_wikidata_extraction = GCSToGCSOperator(
+        task_id="publish_wikidata_extraction",
+        source_bucket=ML_BUCKET_TEMP,
+        source_object=f"{STORAGE_PATH_PREFIX_TEMPLATE}/{WIKIDATA_EXTRACTION_GCS_FILENAME}",
+        destination_bucket=DE_DATALAKE_BUCKET_NAME,
+        destination_object=PUBLISHED_WIKIDATA_EXTRACTION_GCS_OBJECT,
+        exact_match=True,
+    )
+
     gce_instance_stop = DeleteGCEOperator(
         task_id="gce_stop_task",
         instance_name=GCE_INSTANCE,
@@ -189,5 +210,5 @@ with DAG(
         >> vm_init
         >> extract_from_wikidata
         >> merge_wikidata_extraction
-        >> gce_instance_stop
+        >> [publish_wikidata_extraction, gce_instance_stop]
     )

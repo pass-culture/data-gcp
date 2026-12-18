@@ -48,8 +48,10 @@ SUMMARIZE_BIOGRAPHY_OPTIONS = {
 # GCS Paths / Filenames
 GCS_FOLDER_PATH = f"artist_linkage_{ENV_SHORT_NAME}/{{{{ ds_nodash }}}}"
 STORAGE_BASE_PATH = f"gs://{ML_BUCKET_TEMP}/{GCS_FOLDER_PATH}"
-WIKIDATA_STORAGE_BASE_PATH = f"gs://{DE_DATALAKE_BUCKET_NAME}/dump_wikidata"
-WIKIDATA_EXTRACTION_GCS_FILENAME = "wikidata_extraction.parquet"
+# Latest Wikidata extraction, published (overwritten) by the artist_wikidata_dump DAG
+WIKIDATA_EXTRACTION_GCS_PATH = (
+    f"gs://{DE_DATALAKE_BUCKET_NAME}/dump_wikidata_latest/wikidata_extraction.parquet"
+)
 PRODUCTS_TO_LINK_GCS_FILENAME = "products_to_link.parquet"
 APPLICATIVE_ARTISTS_GCS_FILENAME = "applicative_database_artist.parquet"
 APPLICATIVE_ARTIST_MUSIC_PLATFORM_GCS_FILENAME = (
@@ -355,8 +357,7 @@ with DAG(
             --artist-music-platform-filepath {os.path.join(STORAGE_BASE_PATH, APPLICATIVE_ARTIST_MUSIC_PLATFORM_GCS_FILENAME)} \
             --product-artist-link-filepath {os.path.join(STORAGE_BASE_PATH, APPLICATIVE_PRODUCT_ARTIST_LINK_GCS_FILENAME)} \
             --product-filepath {os.path.join(STORAGE_BASE_PATH, PRODUCTS_TO_LINK_GCS_FILENAME)} \
-            --wiki-base-path {WIKIDATA_STORAGE_BASE_PATH} \
-            --wiki-file-name {WIKIDATA_EXTRACTION_GCS_FILENAME} \
+            --wiki-file-path {WIKIDATA_EXTRACTION_GCS_PATH} \
             --output-delta-artist-file-path {os.path.join(STORAGE_BASE_PATH, DELTA_ARTISTS_GCS_FILENAME_01)} \
             --output-delta-product-artist-link-filepath {os.path.join(STORAGE_BASE_PATH, DELTA_PRODUCT_ARTIST_LINK_GCS_FILENAME)}
             """,
@@ -377,8 +378,7 @@ with DAG(
             --artist-music-platform-filepath {os.path.join(STORAGE_BASE_PATH, APPLICATIVE_ARTIST_MUSIC_PLATFORM_GCS_FILENAME)} \
             --product-artist-link-filepath {os.path.join(STORAGE_BASE_PATH, APPLICATIVE_PRODUCT_ARTIST_LINK_GCS_FILENAME)} \
             --product-filepath {os.path.join(STORAGE_BASE_PATH, PRODUCTS_TO_LINK_GCS_FILENAME)} \
-            --wiki-base-path {WIKIDATA_STORAGE_BASE_PATH} \
-            --wiki-file-name {WIKIDATA_EXTRACTION_GCS_FILENAME} \
+            --wiki-file-path {WIKIDATA_EXTRACTION_GCS_PATH} \
             --output-delta-artist-file-path {os.path.join(STORAGE_BASE_PATH, DELTA_ARTISTS_GCS_FILENAME_01)} \
             --output-delta-product-artist-link-filepath {os.path.join(STORAGE_BASE_PATH, DELTA_PRODUCT_ARTIST_LINK_GCS_FILENAME)}
             """,
@@ -399,8 +399,7 @@ with DAG(
             --artist-music-platform-file-path {os.path.join(STORAGE_BASE_PATH, APPLICATIVE_ARTIST_MUSIC_PLATFORM_GCS_FILENAME)} \
             --product-artist-link-filepath {os.path.join(STORAGE_BASE_PATH, APPLICATIVE_PRODUCT_ARTIST_LINK_GCS_FILENAME)} \
             --product-filepath {os.path.join(STORAGE_BASE_PATH, PRODUCTS_TO_LINK_GCS_FILENAME)} \
-            --wiki-base-path {WIKIDATA_STORAGE_BASE_PATH} \
-            --wiki-file-name {WIKIDATA_EXTRACTION_GCS_FILENAME} \
+            --wiki-file-path {WIKIDATA_EXTRACTION_GCS_PATH} \
             --output-delta-artist-file-path {os.path.join(STORAGE_BASE_PATH, DELTA_ARTISTS_GCS_FILENAME_01)} \
             --output-delta-product-artist-link-file-path {os.path.join(STORAGE_BASE_PATH, DELTA_PRODUCT_ARTIST_LINK_GCS_FILENAME)}
             """,

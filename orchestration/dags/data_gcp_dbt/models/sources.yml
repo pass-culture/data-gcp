@@ -29,6 +29,11 @@ sources:
       - name: contentful_entry
       - name: contentful_relationship
       - name: contentful_tag
+      - name: firebase_android_performance
+      - name: firebase_events
+      - name: firebase_institutional_events
+      - name: firebase_ios_performance
+      - name: firebase_pro_events
       - name: google_download_stats
       - name: raw_dms_jeunes
       - name: raw_dms_pro
@@ -190,11 +195,6 @@ sources:
       - name: applicative_database_venue_registration
       - name: appsflyer_cost_channel
       - name: brevo_transactional
-      - name: firebase_android_performance
-      - name: firebase_events
-      - name: firebase_institutional_events
-      - name: firebase_ios_performance
-      - name: firebase_pro_events
       - name: gsheet_eac_webinar
       - name: gsheet_instagram_campaign_tag
       - name: gsheet_ml_recommendation_sensitive_item

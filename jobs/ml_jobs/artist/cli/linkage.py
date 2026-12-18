@@ -242,8 +242,7 @@ def _load_product_linking_inputs(
     artist_music_platform_filepath: str,
     product_artist_link_filepath: str,
     product_filepath: str,
-    wiki_base_path: str,
-    wiki_file_name: str,
+    wiki_file_path: str,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Load (product_df, product_artist_link_df, artist_df, artist_with_wiki_ids_df, wiki_df)."""
     product_artist_link_df = pd.read_parquet(product_artist_link_filepath).astype(
@@ -268,9 +267,7 @@ def _load_product_linking_inputs(
         lambda df: df[WIKIDATA_ID_KEY].notna(),
         [ARTIST_ID_KEY, WIKIDATA_ID_KEY],
     ]
-    wiki_df = load_wikidata(
-        wiki_base_path=wiki_base_path, wiki_file_name=wiki_file_name
-    ).reset_index(drop=True)
+    wiki_df = load_wikidata(wiki_file_path).reset_index(drop=True)
     return (
         product_df,
         product_artist_link_df,
@@ -349,8 +346,7 @@ def link_new_products(
     artist_music_platform_filepath: str = typer.Option(),
     product_artist_link_filepath: str = typer.Option(),
     product_filepath: str = typer.Option(),
-    wiki_base_path: str = typer.Option(),
-    wiki_file_name: str = typer.Option(),
+    wiki_file_path: str = typer.Option(),
     # Output files
     output_delta_artist_file_path: str = typer.Option(),
     output_delta_product_artist_link_filepath: str = typer.Option(),
@@ -362,8 +358,7 @@ def link_new_products(
             artist_music_platform_filepath=artist_music_platform_filepath,
             product_artist_link_filepath=product_artist_link_filepath,
             product_filepath=product_filepath,
-            wiki_base_path=wiki_base_path,
-            wiki_file_name=wiki_file_name,
+            wiki_file_path=wiki_file_path,
         )
     )
     artist_alias_df = build_artist_alias(
@@ -407,8 +402,7 @@ def remediate_product_links(
     artist_music_platform_filepath: str = typer.Option(),
     product_artist_link_filepath: str = typer.Option(),
     product_filepath: str = typer.Option(),
-    wiki_base_path: str = typer.Option(),
-    wiki_file_name: str = typer.Option(),
+    wiki_file_path: str = typer.Option(),
     # Output files
     output_delta_artist_file_path: str = typer.Option(),
     output_delta_product_artist_link_filepath: str = typer.Option(),
@@ -421,8 +415,7 @@ def remediate_product_links(
             artist_music_platform_filepath=artist_music_platform_filepath,
             product_artist_link_filepath=product_artist_link_filepath,
             product_filepath=product_filepath,
-            wiki_base_path=wiki_base_path,
-            wiki_file_name=wiki_file_name,
+            wiki_file_path=wiki_file_path,
         )
     )
     # Product names are not used as aliases: they would re-link a product to the
@@ -484,8 +477,7 @@ def refresh_metadata(
     artist_music_platform_file_path: str = typer.Option(),
     product_artist_link_filepath: str = typer.Option(),
     product_filepath: str = typer.Option(),
-    wiki_base_path: str = typer.Option(),
-    wiki_file_name: str = typer.Option(),
+    wiki_file_path: str = typer.Option(),
     # Output files
     output_delta_artist_file_path: str = typer.Option(),
     output_delta_product_artist_link_file_path: str = typer.Option(),
@@ -523,9 +515,7 @@ def refresh_metadata(
     artist_with_wikidata_ids_df = applicative_artist_df.loc[
         lambda df: df[WIKIDATA_ID_KEY].notna()
     ]
-    wiki_df = load_wikidata(
-        wiki_base_path=wiki_base_path, wiki_file_name=wiki_file_name
-    ).reset_index(drop=True)
+    wiki_df = load_wikidata(wiki_file_path).reset_index(drop=True)
     logger.success("Artist data loaded successfully.")
     logger.info(
         f"Number of artists: {len(applicative_artist_df)}, Number of artists with wikidata ids: {len(artist_with_wikidata_ids_df)}, Number of wikidata entries: {len(wiki_df)}"

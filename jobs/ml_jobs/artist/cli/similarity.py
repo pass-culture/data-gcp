@@ -247,13 +247,12 @@ def summarize_biographies(
 @app.command("encode-biographies")
 def encode_biographies(
     artist_with_biography_file_path: str = typer.Option(),
-    wiki_base_path: str = typer.Option(),
-    wiki_file_name: str = typer.Option(),
+    wiki_file_path: str = typer.Option(),
     output_file_path: str = typer.Option(),
 ) -> None:
     artists_df = pd.read_parquet(artist_with_biography_file_path)
     wikidata_df = (
-        load_wikidata(wiki_base_path, wiki_file_name)
+        load_wikidata(wiki_file_path)
         .loc[
             :,
             [

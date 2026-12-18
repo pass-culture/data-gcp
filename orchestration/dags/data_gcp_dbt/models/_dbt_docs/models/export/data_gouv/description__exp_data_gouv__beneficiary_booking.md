@@ -13,7 +13,7 @@ The `exp_data_gouv__beneficiary_booking` table gives the used individual booking
 
 ## Table description
 
-Resource `beneficiary_booking` of data.gouv.fr, read from [exp_base__beneficiary_booking](../export_base/description__exp_base__beneficiary_booking.md). Summed to the department, without QPV nor density split, as on the observatory pages. Cells under the low count rule (`is_low_count`) are left out of the sums. Closed months only, from January 2022.
+Resource `beneficiary_booking` of data.gouv.fr, read from [exp_base__beneficiary_booking](../export_base/description__exp_base__beneficiary_booking.md). Summed to the department, without QPV nor density split, which stay in the base. Cells under the low count rule (`is_low_count`) are left out of the sums. Closed months only, from January 2022.
 
 **Grain**: `partition_month`, `department_name`, `offer_category_id`.
 

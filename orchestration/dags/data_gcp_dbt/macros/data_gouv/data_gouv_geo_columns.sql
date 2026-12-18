@@ -38,9 +38,14 @@
 {% macro data_gouv_school_year_filter(month_column) %}
     {#-
         Published months of the collective part (schools): closed school years
-        only, from September 2022 (first full year, the collective part opened in
-        January 2022) to the August of export_scholar_year()
+        only (September to August), from September 2022 (first full year, the
+        collective part opened in January 2022) to the last August reached at
+        export_last_month(). The observatory pages show the running school year
+        instead (export_scholar_year)
     -#}
-    {{ month_column }} >= date("2022-09-01")
-    and {{ month_column }} <= date("{{ export_scholar_year().last_month }}")
+    {%- set last_month = export_last_month() -%}
+    {%- set year = last_month[:4] | int -%}
+    {%- set last_closed_year = year if last_month[5:7] | int >= 8 else year - 1 -%}
+    {{ month_column }}
+    between date("2022-09-01") and date("{{ last_closed_year }}-08-01")
 {% endmacro %}

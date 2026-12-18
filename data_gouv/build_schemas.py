@@ -33,6 +33,17 @@ PERTURBATION = (
     "année) avant de calculer un taux : le bruit se compense à l'agrégation."
 )
 
+MICRO_DENSITY = [
+    "Grands centres urbains",
+    "Centres urbains intermédiaires",
+    "Ceintures urbaines",
+    "Petites villes",
+    "Bourgs ruraux",
+    "Rural à habitat dispersé",
+    "Rural à habitat très dispersé",
+    "non localisé",
+]
+
 OFFER_CATEGORIES = {
     "BEAUX_ARTS": "Beaux-arts",
     "CARTE_JEUNES": "Carte jeunes",
@@ -167,6 +178,43 @@ SCHOLAR_YEAR_FIELD = {
     "example": "2025-2026",
     "constraints": {"required": True, "pattern": "^[0-9]{4}-[0-9]{4}$"},
 }
+
+
+QPV_DENSITY_FIELDS = [
+    {
+        "name": "is_in_qpv",
+        "title": "Résident en QPV",
+        "description": "Vrai si l'adresse déclarée par le bénéficiaire est située dans "
+        "un quartier prioritaire de la politique de la ville (QPV). L'adresse peut "
+        "différer du lieu de résidence effectif (domicile parental, études). Vide si "
+        "l'adresse n'a pas pu être localisée.",
+        "type": "boolean",
+        "trueValues": ["true"],
+        "falseValues": ["false"],
+        "constraints": {"required": False},
+    },
+    {
+        "name": "macro_density_label",
+        "title": "Densité (2 niveaux)",
+        "description": "Densité de la commune de l'adresse déclarée selon la grille "
+        "communale de densité de l'INSEE : « urbain » (niveaux 1 à 4), « rural » "
+        "(niveaux 5 à 7), « non localisé » si l'adresse n'a pas pu être rattachée à "
+        "une commune.",
+        "type": "string",
+        "example": "rural",
+        "constraints": {"required": False, "enum": ["urbain", "rural", "non localisé"]},
+    },
+    {
+        "name": "micro_density_label",
+        "title": "Densité (7 niveaux)",
+        "description": "Niveau de la grille communale de densité de l'INSEE (7 "
+        "niveaux) de la commune de l'adresse déclarée, « non localisé » si l'adresse "
+        "n'a pas pu être rattachée à une commune.",
+        "type": "string",
+        "example": "Bourgs ruraux",
+        "constraints": {"required": False, "enum": MICRO_DENSITY},
+    },
+]
 
 
 def count_field(name, title, description, example):
@@ -358,23 +406,28 @@ COLLECTIVE_FORMATS = {
 
 def school_booking_split(what):
     """Collective bookings split by domain or format."""
-    return plain_field(
-        "total_collective_bookings",
-        "Nombre de réservations collectives",
-        f"Nombre de {COLLECTIVE_BOOKING}, par mois de création. Une réservation compte "
-        f"dans chaque {what} de son offre : ne pas additionner les {what}s.",
-        50,
+    repeated = (
+        f"Une réservation compte dans chaque {what} de son offre : ne pas additionner "
+        f"les {what}s."
     )
+    return [
+        plain_field(
+            "total_collective_bookings",
+            "Nombre de réservations collectives",
+            f"Nombre de {COLLECTIVE_BOOKING}, par mois de création. {repeated}",
+            50,
+        ),
+    ]
 
 
 RESOURCES = {
     "beneficiary": {
-        "version": "2.0.0",
         "title": "Bénéficiaires du passe Culture par mois et territoire",
         "description": "Stock mensuel de bénéficiaires du volet individuel du passe "
         "Culture (jeunes ayant reçu un crédit individuel), et parmi eux des "
-        "bénéficiaires actuels (crédit encore disponible), par département de "
-        "résidence. Une ligne par mois et département.",
+        "bénéficiaires actuels (crédit encore disponible), par territoire de "
+        "résidence, âge, QPV et densité. Une ligne par mois et combinaison de "
+        "dimensions.",
         "kpi_doc": "kpis/beneficiaries/",
         "fields": [
             month_field(
@@ -383,6 +436,21 @@ RESOURCES = {
                 "Mois d'observation : le stock est mesuré à la fin de ce mois.",
             ),
             *GEO_FIELDS,
+            {
+                "name": "age_at_calculation",
+                "title": "Âge",
+                "description": "Âge révolu du bénéficiaire au premier jour du mois "
+                "d'observation : un jeune ayant reçu son crédit à 15 ans au cours du "
+                "mois apparaît donc à 14 ans. Un même jeune change de tranche d'âge "
+                "au fil des mois, et le stock comprenant tous les bénéficiaires "
+                "depuis 2019, les âges dépassent 21 ans. Vide si la date de "
+                "naissance est inconnue ou incohérente avec l'historique des "
+                "crédits.",
+                "type": "integer",
+                "example": "18",
+                "constraints": {"required": False, "minimum": 14, "maximum": 30},
+            },
+            *QPV_DENSITY_FIELDS,
             count_field(
                 "total_beneficiaries",
                 "Nombre de bénéficiaires",
@@ -407,10 +475,9 @@ RESOURCES = {
         ],
     },
     "beneficiary_coverage": {
-        "version": "2.0.0",
         "title": "Bénéficiaires du passe Culture ayant atteint un âge sur 12 mois glissants",
         "description": "Nombre de bénéficiaires du passe Culture ayant atteint un âge "
-        "donné (18 ou 19 ans) au cours des 12 derniers mois, par département de "
+        "donné (16 à 19 ans) au cours des 12 derniers mois, par département de "
         "résidence. C'est le numérateur du taux de couverture : divisé par la "
         "population de cet âge estimée par l'INSEE sur la même période et le même "
         "territoire, il donne la part des jeunes ayant bénéficié du passe Culture. "
@@ -433,7 +500,7 @@ RESOURCES = {
                 "Culture avant leurs 19 ans.",
                 "type": "integer",
                 "example": "19",
-                "constraints": {"required": True, "enum": ["18", "19"]},
+                "constraints": {"required": True, "minimum": 16, "maximum": 19},
             },
             count_field(
                 "total_beneficiaries_last_12_months",
@@ -447,14 +514,12 @@ RESOURCES = {
         ],
     },
     "diversity": {
-        "version": "2.0.0",
         "title": "Diversité des pratiques culturelles à l'expiration du crédit",
         "description": "Bénéficiaires dont le crédit passe Culture a expiré dans le "
         "mois, et parmi eux ceux ayant réservé dans au moins 3 catégories d'offres "
-        "distinctes, par département de résidence. Le rapport des "
+        "distinctes, par territoire de résidence, QPV et densité. Le rapport des "
         "deux colonnes donne la part de bénéficiaires ayant diversifié leurs "
-        "pratiques. Les montants octroyés et dépensés donnent la part de crédit "
-        "dépensée. Seuls les bénéficiaires dont le dernier crédit est un crédit "
+        "pratiques. Seuls les bénéficiaires dont le dernier crédit est un crédit "
         "17-18 ans sont pris en compte.",
         "kpi_doc": "kpis/diversity/diversity_3plus_categories/",
         "fields": [
@@ -468,6 +533,7 @@ RESOURCES = {
                 "(peu d'expirations, population non représentative).",
             ),
             *GEO_FIELDS,
+            *QPV_DENSITY_FIELDS,
             count_field(
                 "total_expired_deposit_beneficiaries",
                 "Nombre de bénéficiaires dont le crédit a expiré",
@@ -485,44 +551,15 @@ RESOURCES = {
                 "supérieur à total_expired_deposit_beneficiaries.",
                 33806,
             ),
-            count_field(
-                "total_expired_deposit_beneficiaries_with_amount",
-                "Nombre de bénéficiaires pris en compte dans les montants",
-                "Parmi les bénéficiaires dont le crédit a expiré dans le mois, nombre de "
-                "ceux pris en compte dans les montants octroyés et dépensés (les très "
-                "petits groupes en sont exclus). Dénominateur des montants moyens par "
-                "bénéficiaire.",
-                60000,
-            ),
-            plain_field(
-                "total_deposit_amount_at_expiration",
-                "Montant des crédits octroyés (€)",
-                "Somme en euros de tous les crédits reçus par les bénéficiaires comptés "
-                "dans total_expired_deposit_beneficiaries_with_amount. Vide si aucun "
-                "montant ne peut être publié.",
-                30000,
-                "number",
-                required=False,
-            ),
-            plain_field(
-                "total_actual_amount_spent_at_expiration",
-                "Montant des crédits dépensés (€)",
-                "Somme en euros des réservations non annulées faites avec ces crédits, "
-                "pour les mêmes bénéficiaires. Vide si aucun montant ne peut être publié.",
-                25000.5,
-                "number",
-                required=False,
-            ),
         ],
     },
     "diversity_by_category": {
-        "version": "2.0.0",
         "title": "Catégories d'offres réservées à l'expiration du crédit",
         "description": "Pour chaque catégorie d'offre, nombre de bénéficiaires dont "
         "le crédit passe Culture a expiré dans le mois et ayant réservé au moins une "
-        "offre de cette catégorie, par département de résidence. Le "
+        "offre de cette catégorie, par territoire de résidence, QPV et densité. Le "
         "dénominateur est total_expired_deposit_beneficiaries du jeu « diversity » "
-        "pour le même mois et le même département. Un "
+        "pour le même mois et la même ligne (mêmes territoire, QPV et densité). Un "
         "même bénéficiaire pouvant réserver dans plusieurs catégories, la somme des "
         "parts dépasse 100 %.",
         "kpi_doc": "kpis/diversity/booking_share_by_category/",
@@ -535,6 +572,7 @@ RESOURCES = {
                 "février 2026).",
             ),
             *GEO_FIELDS,
+            *QPV_DENSITY_FIELDS,
             {
                 "name": "offer_category_id",
                 "title": "Catégorie d'offre",
@@ -789,7 +827,7 @@ RESOURCES = {
                 "constraints": {"required": True},
             },
             *SCHOOL_GEO_FIELDS,
-            school_booking_split("domaine"),
+            *school_booking_split("domaine"),
         ],
     },
     "institution_booking_collective_by_format": {
@@ -811,7 +849,7 @@ RESOURCES = {
                 "REPRESENTATION",
             ),
             *SCHOOL_GEO_FIELDS,
-            school_booking_split("format"),
+            *school_booking_split("format"),
         ],
     },
     "student_coverage": {

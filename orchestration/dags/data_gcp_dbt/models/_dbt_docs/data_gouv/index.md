@@ -7,9 +7,9 @@ description: passe Culture datasets published as open data on data.gouv.fr, thei
 
 passe Culture publishes open data on [data.gouv.fr](https://www.data.gouv.fr), tagged `culture`: indicators on the young beneficiaries, the cultural partners and the schools, by month and territory.
 
-**Scope**: the indicators of the [observatory pages](../observatory/index.md), not those of VIDOC. The files give them by month and department, so that the pages can be recomputed. Two things shown on the pages are not in the files: rates based on a private total (coverage rate, share of pupils) and the QPV and rural shares of active beneficiaries (no QPV nor density split in open data for now).
+**Scope**: the indicators of the [observatory pages](../observatory/index.md), not all those of VIDOC. The files give them by month and department, so that the pages can be recomputed. The four resources public since November 2026 keep their age, QPV and density splits; the new ones have none. Amounts are only published as overall totals (bookings received by the partners, school bookings and credit), not by category, domain or format, nor at credit expiration. Rates based on a private total (coverage rate, share of pupils) are shown on the pages only.
 
-The first four resources below are public since November 2026 with schema 1.0.0, which still has the age (`beneficiary`), QPV and density splits. Schema 2.0.0 and the other resources are ready in the code and are published by hand with the next update, once the source tables are complete in the new infrastructure.
+The first four resources below are public since November 2026. The others are ready in the code and are published by hand with the next update, once the source tables are complete in the new infrastructure.
 
 Only passe Culture data is published. The INSEE population estimates used as the coverage rate denominator are not republished; their computation is public in [data-insee-population](https://github.com/pass-culture/data-insee-population). The number of pupils eligible to the collective part (ADAGE) is not published either.
 
@@ -17,9 +17,9 @@ Only passe Culture data is published. The INSEE population estimates used as the
 
 | Resource (CSV) | Content | dbt model | KPIs |
 |---|---|---|---|
-| `beneficiary` | Monthly stock of beneficiaries and active beneficiaries, by department | [exp_data_gouv__beneficiary](../models/export/data_gouv/description__exp_data_gouv__beneficiary.md) | [Ever-credited](../kpis/beneficiaries/ever_credited_beneficiaries.md) and [active](../kpis/beneficiaries/active_beneficiaries.md) beneficiaries |
-| `beneficiary_coverage` | Beneficiaries who reached 18 or 19 over the last 12 months, by department | [exp_data_gouv__beneficiary_coverage](../models/export/data_gouv/description__exp_data_gouv__beneficiary_coverage.md) | [Coverage rate](../kpis/beneficiaries/beneficiary_coverage_rate.md) numerator |
-| `diversity` | Beneficiaries whose credit expired in the month, those who booked in 3+ categories, and the amounts granted and spent | [exp_data_gouv__diversity](../models/export/data_gouv/description__exp_data_gouv__diversity.md) | [Diversity rate (3+ categories)](../kpis/diversity/diversity_3plus_categories.md) |
+| `beneficiary` | Monthly stock of beneficiaries and active beneficiaries, by department, age, QPV and density | [exp_data_gouv__beneficiary](../models/export/data_gouv/description__exp_data_gouv__beneficiary.md) | [Ever-credited](../kpis/beneficiaries/ever_credited_beneficiaries.md) and [active](../kpis/beneficiaries/active_beneficiaries.md) beneficiaries |
+| `beneficiary_coverage` | Beneficiaries who reached an age (16 to 19) over the last 12 months, by department | [exp_data_gouv__beneficiary_coverage](../models/export/data_gouv/description__exp_data_gouv__beneficiary_coverage.md) | [Coverage rate](../kpis/beneficiaries/beneficiary_coverage_rate.md) numerator |
+| `diversity` | Beneficiaries whose credit expired in the month, and those who booked in 3+ categories | [exp_data_gouv__diversity](../models/export/data_gouv/description__exp_data_gouv__diversity.md) | [Diversity rate (3+ categories)](../kpis/diversity/diversity_3plus_categories.md) |
 | `diversity_by_category` | Same population, by offer category booked | [exp_data_gouv__diversity_by_category](../models/export/data_gouv/description__exp_data_gouv__diversity_by_category.md) | [Booking share by category](../kpis/diversity/booking_share_by_category.md) |
 | `beneficiary_booking` | Used individual bookings by month, department of residence and offer category | [exp_data_gouv__beneficiary_booking](../models/export/data_gouv/description__exp_data_gouv__beneficiary_booking.md) | [Individual bookings by category](../kpis/usage/individual_bookings_beneficiary_territory.md) |
 | `cultural_partner_activity` | Active cultural partners by channel, and partners ever activated, by department | [exp_data_gouv__cultural_partner_activity](../models/export/data_gouv/description__exp_data_gouv__cultural_partner_activity.md) | [Active](../kpis/partners/active_cultural_partners.md) and [activated](../kpis/partners/activated_cultural_partners.md) partners |
@@ -48,7 +48,7 @@ Each rule is applied once, in the base:
 
 | Resources | Rule |
 |---|---|
-| `beneficiary`, `beneficiary_coverage`, `diversity`, `diversity_by_category` | Cell key perturbation, then sums of the perturbed cells; cells under 5 young people left out of the amounts |
+| `beneficiary`, `beneficiary_coverage`, `diversity`, `diversity_by_category` | Cell key perturbation |
 | `beneficiary_booking` | Low count rule: the base cells with fewer than 5 young people who booked in the category since 2022 are left out of the department sums |
 | `cultural_partner_booking_*` | Statistical secret of businesses: figures empty (`is_statistic_secret`) |
 | `cultural_partner_activity*`, `institution_*`, `student_coverage` | None: counts of venues and schools, school headcounts and public credit |

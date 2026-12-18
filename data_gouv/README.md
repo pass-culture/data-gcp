@@ -1,6 +1,6 @@
 # data.gouv.fr exports
 
-passe Culture open data published on [data.gouv.fr](https://www.data.gouv.fr): indicators on beneficiaries, coverage (numerator), diversity and spending at credit expiration, individual and collective bookings, cultural partners and schools. Technical documentation: [data.gouv.fr exports](https://pass-culture.github.io/data-gcp/dbt/data_gouv/).
+passe Culture open data published on [data.gouv.fr](https://www.data.gouv.fr): indicators on beneficiaries, coverage (numerator), diversity at credit expiration, individual and collective bookings, cultural partners and schools. Technical documentation: [data.gouv.fr exports](https://pass-culture.github.io/data-gcp/dbt/data_gouv/).
 
 | Path | Content |
 |---|---|

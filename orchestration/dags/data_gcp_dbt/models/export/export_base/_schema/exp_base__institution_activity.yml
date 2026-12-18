@@ -33,6 +33,8 @@ models:
         description: "{{ doc('column__metrics__total_ever_credited_institutions') }}"
       - name: total_deposit
         description: "{{ doc('column__metrics__total_deposit') }}"
+      - name: cumulative_deposit
+        description: "{{ doc('column__metrics__cumulative_deposit') }}"
       - name: cumulative_amount_spent
         description: "{{ doc('column__cumulative_total_collective_amount_spent') }}"
       - name: cumulative_reimbursed_amount

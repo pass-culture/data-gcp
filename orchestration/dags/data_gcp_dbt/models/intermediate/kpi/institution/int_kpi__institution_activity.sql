@@ -53,7 +53,11 @@ with
             inst.institution_department_name,
             inst.institution_epci_code,
             inst.institution_city_code,
-            inst.institution_municipality_code
+            inst.institution_municipality_code,
+            -- a scholar year can be credited in two parts: the jan-aug one only
+            -- opens in January
+            dep.educational_deposit_period != 'jan-aug'
+            or ms.partition_month >= date(dep.calendar_year, 1, 1) as is_deposit_opened
         from {{ ref("mrt_global__educational_deposit") }} as dep
         inner join
             months_spine as ms on dep.educational_year_id = ms.educational_year_id
@@ -88,7 +92,11 @@ with
             ) as total_engaged_institutions,
             -- credit granted for the whole scholar year (all its deposits),
             -- repeated on every month of the scholar year
-            sum(base.educational_deposit_amount) as total_deposit
+            sum(base.educational_deposit_amount) as total_deposit,
+            -- credit opened since the start of the scholar year
+            sum(
+                if(base.is_deposit_opened, base.educational_deposit_amount, 0)
+            ) as cumulative_deposit
         from institution_monthly_base as base
         left join
             first_bookings as fb
@@ -148,6 +156,7 @@ select
     coalesce(c.total_institutions, 0) as total_institutions,
     coalesce(c.total_engaged_institutions, 0) as total_engaged_institutions,
     coalesce(c.total_deposit, 0) as total_deposit,
+    coalesce(c.cumulative_deposit, 0) as cumulative_deposit,
     coalesce(e.total_ever_credited_institutions, 0) as total_ever_credited_institutions
 from coverage_keyed as c
 full outer join

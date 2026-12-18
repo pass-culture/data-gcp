@@ -242,16 +242,39 @@ VIDOC_MODELS = {
         "total_actions",
         "total_action_amount",
     ],
+    # lot 2.3: FI5.5, FI5.6 (domains and formats are not summable)
+    "institution_booking_collective_by_domain": [
+        "partition_month",
+        "scholar_year",
+        "educational_domain_name",
+        "institution_region_code",
+        "institution_region_name",
+        "institution_academy_name",
+        "institution_department_code",
+        "institution_department_name",
+        "total_collective_bookings",
+        "total_collective_booking_amount",
+        "total_collective_tickets",
+        "total_labelled_collective_bookings",
+        "total_collective_institutions",
+        "cumulative_total_collective_institutions",
+    ],
+    "institution_booking_collective_by_format": [
+        "partition_month",
+        "scholar_year",
+        "collective_offer_format",
+        "institution_region_code",
+        "institution_region_name",
+        "institution_academy_name",
+        "institution_department_code",
+        "institution_department_name",
+        "total_collective_bookings",
+        "total_collective_booking_amount",
+        "total_collective_tickets",
+        "total_collective_institutions",
+        "cumulative_total_collective_institutions",
+    ],
 }
-
-# lot 2.3: FI5.5, FI5.6, dev and staging buckets only until the business secrecy
-# of the domain and format splits is settled
-VIDOC_NON_PROD_MODELS = [
-    "institution_booking_collective_by_domain",
-    "institution_booking_collective_by_format",
-]
-if ENV_SHORT_NAME != "prod":
-    VIDOC_MODELS.update({name: ["*"] for name in VIDOC_NON_PROD_MODELS})
 
 
 def generate_table_configs(models: Dict[str, List[str]]) -> List[Dict[str, Any]]:

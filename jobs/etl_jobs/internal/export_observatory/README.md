@@ -14,14 +14,20 @@ build: manifest.json, territories.json (static), territories/<code>.json (116 pa
 check: schema/observatory.schema.json; an invalid file fails the run, nothing is written
    │
    ▼
-gs://de-bigquery-observatory-export-eu-<tst|stg|prd>/<period>/..., then latest.json
+gs://<bucket>/<prefix>/<period>/..., then <prefix>/latest.json
 ```
+
+`<bucket>` and `<prefix>` are parameters of the DAG: by default the shared export
+bucket `de-bigquery-data-export-<env>` and the folder `observatory`.
 
 `<period>` is `2026-S2` for the December cut-off, `2027-S1` for June, and the
 month itself (`2026-11`) for any other run (dev and stg samples).
 
-`latest.json`, at the root, is a copy of the manifest of the last run, written
+`latest.json`, at the root of the prefix, is a copy of the manifest of the last run, written
 after its folder: the site reads it to find the latest complete period.
+
+Definitions, windows and data protection of each block:
+[Observatory exports](https://pass-culture.github.io/data-gcp/dbt/observatory/).
 
 ## Code
 

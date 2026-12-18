@@ -19,6 +19,8 @@ Only beneficiaries whose last credit is a 17-18 credit (`GRANT_18`, `GRANT_17_18
 
 **[data.gouv.fr](../../data_gouv/index.md)** (open data): [`diversity`](../../models/export/data_gouv/description__exp_data_gouv__diversity.md)
 
+**[Observatory](../../observatory/index.md)** (public website): [`diversity`](../../models/export/observatory/description__exp_observatory__diversity.md)
+
 ### Calculation
 
 The share is the ratio of `total_3plus_category_booked_beneficiaries` to `total_expired_deposit_beneficiaries`.

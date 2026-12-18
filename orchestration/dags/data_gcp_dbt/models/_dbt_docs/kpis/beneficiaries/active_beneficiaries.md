@@ -19,6 +19,8 @@ A beneficiary is considered active if, on the last day of the observed month, th
 
 **[data.gouv.fr](../../data_gouv/index.md)** (open data): [`beneficiary`](../../models/export/data_gouv/description__exp_data_gouv__beneficiary.md)
 
+**[Observatory](../../observatory/index.md)** (public website): [`beneficiary`](../../models/export/observatory/description__exp_observatory__beneficiary.md)
+
 ### Calculation
 
 Sum the `total_actual_beneficiaries` column over the desired dimensions.

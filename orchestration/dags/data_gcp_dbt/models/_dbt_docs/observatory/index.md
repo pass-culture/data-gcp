@@ -71,7 +71,7 @@ In the files, a missing value is null and explained: `secret_status` for a whole
 ### Period
 
 - **Last month.** The dbt variable `export_last_month` (`YYYY-MM`), by default the month before the run date.
-- **School year shown.** The last closed school year, September to August: 2025-2026 for a December 2026 cut-off, and still 2025-2026 for June 2027. A running school year is never published.
+- **School year shown.** The school year of the last month, September to August, even if it is still running: 2026-2027 for a December 2026 cut-off, with figures from September to December. The curve of schools that booked also shows the previous school year.
 - **Folder.** `2026-S2` for a December cut-off, `2027-S1` for June. Any other month keeps its own name (`2026-11`) and is a sample.
 
 ### Export

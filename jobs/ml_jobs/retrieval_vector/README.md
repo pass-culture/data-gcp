@@ -41,7 +41,8 @@ The table has the following column types:
 | `booking_release_trend_desc` | `float32[1]` | Release trend rank (1D vector) |
 | `category`, `subcategory_id`, `search_group_name` | `string` | **Scalar-indexed** — used for `params` filtering |
 | `stock_price` | `float32` | **Scalar-indexed** (BTREE) |
-| Other metadata | various | `gtl_*`, `is_geolocated`, `booking_number*`, `stock_*`, `offer_*`, `example_*` |
+| `is_geolocated` | `float32` (1.0 / 0.0) | **Scalar-indexed** (BTREE, BITMAP is not supported on floats) — used for `params` filtering (digital-offer exclusion) |
+| Other metadata | various | `gtl_*`, `booking_number*`, `stock_*`, `offer_*`, `example_*` |
 
 The 1D trend columns (`booking_number_desc`, etc.) are vector columns so they can be searched with the same LanceDB vector search interface as the embeddings — this is how `tops` ranking works.
 
@@ -398,7 +399,7 @@ Retrieves items similar to one or more input items by searching the `vector` col
 **Logic:**
 1. For each item in `items`, looks up its vector in `metadata/item.docs` and runs a vector search.
 2. If multiple items are given, results are merged and sorted by mean `_distance` across items.
-3. If no vector is found for any input item, falls back to `tops` with `vector_column_name=booking_number_desc` (no fallback when using the `metadata_graph` embedding model).
+3. If no vector is found for any input item, falls back to `tops` with `vector_column_name=booking_number_desc` (no fallback when using the `metadata_graph` or `semantic` embedding models).
 
 ---
 

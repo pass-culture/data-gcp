@@ -23,8 +23,12 @@ class PredictionHandlerFactory:
             return RecommendationHandler()
 
         elif request_type == "similar_offer":
-            if embedding_model_type == EmbeddingModelTypes.METADATA_GRAPH:
-                # For graph models, we do not want fallback
+            if embedding_model_type in (
+                EmbeddingModelTypes.METADATA_GRAPH,
+                EmbeddingModelTypes.SEMANTIC,
+            ):
+                # No fallback for graph models, nor for semantic ones whose table
+                # has no booking/trend vector columns to run `tops` on.
                 return SimilarOfferHandler(fallback_client=None)
 
             # TODO: Test if we want to keep fallback for regular similar offer handler

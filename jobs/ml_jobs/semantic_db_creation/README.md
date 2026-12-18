@@ -32,8 +32,9 @@ metadata, and is indexed for vector, full-text and hybrid search.
 | `item_name`, `item_description` | served metadata |
 | `search_text` (= name + description) | full-text / hybrid search |
 | `category`, `subcategory_id`, `search_group_name` | filterable metadata (BITMAP indexes) |
+| `is_geolocated` (`float32` 1.0 / 0.0, null → 0.0) | filterable metadata (BTREE index, BITMAP is not supported on floats) — same encoding as `two_tower` / `graph`, so the API's `{"is_geolocated": {"$eq": 1.0}}` filter (digital-offer exclusion) works on every retrieval |
 | `gtl_id`, `gtl_l3`, `gtl_l4` | other item metadata (same as `two_tower` / `graph` retrievals) |
-| `is_geolocated`, `booking_number*`, `booking_number_desc`, `total_offers`, `stock_price` (`float64`), `offer_creation_date`, `stock_beginning_date` (`int64` unix-epoch seconds), `semantic_emb_mean` (`float64`) | served item metadata (same as `two_tower` / `graph` retrievals) |
+| `booking_number*`, `booking_number_desc`, `total_offers`, `stock_price` (`float64`), `offer_creation_date`, `stock_beginning_date` (`int64` unix-epoch seconds), `semantic_emb_mean` (`float64`) | served item metadata (same as `two_tower` / `graph` retrievals) |
 | `example_offer_id`, `example_offer_name`, `example_venue_id`, `example_venue_latitude`, `example_venue_longitude` (`float64`) | served item metadata (same as `two_tower` / `graph` retrievals) |
 
 > ⚠️ `offer_creation_date` / `stock_beginning_date` (BQ `DATE`) and the
@@ -57,7 +58,7 @@ metadata, and is indexed for vector, full-text and hybrid search.
 - **Full-text**: native (Lance) FTS on `search_text` (`use_tantivy=False`, safe on
   object storage). Enables keyword and hybrid search.
 - **Scalar**: BTREE on `item_id`, BITMAP on `category` / `subcategory_id` /
-  `search_group_name`.
+  `search_group_name`, BTREE on `is_geolocated`.
 
 ## Usage
 

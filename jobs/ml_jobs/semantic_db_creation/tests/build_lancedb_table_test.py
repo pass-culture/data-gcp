@@ -1,7 +1,13 @@
 import json
 
+import pyarrow as pa
+import pyarrow.parquet as pq
 from build_lancedb_table import (
+    LANCEDB_COLUMNS,
     MANIFEST_FILENAME,
+    SOURCE_PASSTHROUGH_METADATA_COLUMNS,
+    SOURCE_STRING_METADATA_COLUMNS,
+    parquet_batch_generator,
     prune_old_versions,
     versioned_uri,
     write_latest_manifest,
@@ -52,3 +58,35 @@ def test_prune_old_versions_disabled_when_keep_is_zero(tmp_path):
     prune_old_versions(f"file://{tmp_path}", keep=0)
 
     assert (versions / "20260101T000000").exists()
+
+
+def test_parquet_batch_generator_casts_is_geolocated_to_float32(tmp_path):
+    """`is_geolocated` must be float32 1.0 / 0.0 (null -> 0.0), like the
+    two_tower / graph tables, so the API's `{"is_geolocated": {"$eq": 1.0}}`
+    filter resolves on the semantic retrieval too."""
+    n_rows = 3
+    data = {
+        "item_id": ["a", "b", "c"],
+        "emb": pa.array([[0.1, 0.2]] * n_rows, pa.list_(pa.float64())),
+        "offer_name": ["n"] * n_rows,
+        "offer_description": ["d"] * n_rows,
+        "is_geolocated": pa.array([True, False, None], pa.bool_()),
+        **{col: ["x"] * n_rows for col in SOURCE_STRING_METADATA_COLUMNS},
+        **{
+            col: pa.array([1.0] * n_rows, pa.float64())
+            for col in SOURCE_PASSTHROUGH_METADATA_COLUMNS
+        },
+    }
+    pq.write_table(pa.table(data), tmp_path / "part.parquet")
+
+    batches = list(
+        parquet_batch_generator(
+            str(tmp_path), batch_size=10, emb_size=2, vector_column_name="emb"
+        )
+    )
+
+    assert len(batches) == 1
+    batch = batches[0]
+    assert batch.column_names == LANCEDB_COLUMNS
+    assert batch.schema.field("is_geolocated").type == pa.float32()
+    assert batch.column("is_geolocated").to_pylist() == [1.0, 0.0, 0.0]

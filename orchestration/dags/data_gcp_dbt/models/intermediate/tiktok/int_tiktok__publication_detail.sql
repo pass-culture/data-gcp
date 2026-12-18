@@ -40,7 +40,7 @@ select
     safe_cast(
         video_detail.total_time_watched as int64
     ) as total_tiktok_publication_time_watched
-from {{ source("raw", "tiktok_video_detail") }} as video_detail
+from {{ source("raw_eu9", "tiktok_video_detail") }} as video_detail
 left join
     {{ source("raw_eu9", "gsheet_tiktok_campaign_tag") }} as campaign_tag
     on video_detail.item_id = campaign_tag.tiktotk_id

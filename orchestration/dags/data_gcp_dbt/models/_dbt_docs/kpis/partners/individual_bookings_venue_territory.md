@@ -17,6 +17,8 @@ Only bookings already included in a payment batch are counted: a used booking is
 
 [exp_vidoc_cultural_partner_booking_individual](../../models/export/vidoc/description__exp_vidoc_cultural_partner_booking_individual.md)
 
+**[data.gouv.fr](../../data_gouv/index.md)** (open data): [`cultural_partner_booking_individual`](../../models/export/data_gouv/description__exp_data_gouv__cultural_partner_booking_individual.md) (bookings only, no tickets)
+
 **[Observatory](../../observatory/index.md)** (public website): [`cultural_partner_booking`](../../models/export/observatory/description__exp_observatory__cultural_partner_booking.md) (bookings since January 2022, no tickets)
 
 ### Calculation

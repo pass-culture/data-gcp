@@ -17,6 +17,8 @@ Unlike the [venue territory KPIs](../partners/individual_bookings_venue_territor
 
 [exp_vidoc_beneficiary_booking](../../models/export/vidoc/description__exp_vidoc_beneficiary_booking.md)
 
+**[data.gouv.fr](../../data_gouv/index.md)** (open data): [`beneficiary_booking`](../../models/export/data_gouv/description__exp_data_gouv__beneficiary_booking.md) (number of bookings by department and category, no amounts, no QPV nor density split)
+
 **[Observatory](../../observatory/index.md)** (public website): [`beneficiary_booking`](../../models/export/observatory/description__exp_observatory__beneficiary_booking.md) (number of bookings since January 2022, no amounts)
 
 ### Calculation

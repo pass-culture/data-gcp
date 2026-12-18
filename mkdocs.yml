@@ -109,6 +109,16 @@ nav:
           - beneficiary_coverage: dbt/models/export/data_gouv/description__exp_data_gouv__beneficiary_coverage.md
           - diversity: dbt/models/export/data_gouv/description__exp_data_gouv__diversity.md
           - diversity_by_category: dbt/models/export/data_gouv/description__exp_data_gouv__diversity_by_category.md
+          - beneficiary_booking: dbt/models/export/data_gouv/description__exp_data_gouv__beneficiary_booking.md
+          - cultural_partner_activity: dbt/models/export/data_gouv/description__exp_data_gouv__cultural_partner_activity.md
+          - cultural_partner_activity_by_type: dbt/models/export/data_gouv/description__exp_data_gouv__cultural_partner_activity_by_type.md
+          - cultural_partner_booking_individual: dbt/models/export/data_gouv/description__exp_data_gouv__cultural_partner_booking_individual.md
+          - cultural_partner_booking_collective: dbt/models/export/data_gouv/description__exp_data_gouv__cultural_partner_booking_collective.md
+          - institution_activity: dbt/models/export/data_gouv/description__exp_data_gouv__institution_activity.md
+          - institution_booking_collective: dbt/models/export/data_gouv/description__exp_data_gouv__institution_booking_collective.md
+          - institution_booking_collective_by_domain: dbt/models/export/data_gouv/description__exp_data_gouv__institution_booking_collective_by_domain.md
+          - institution_booking_collective_by_format: dbt/models/export/data_gouv/description__exp_data_gouv__institution_booking_collective_by_format.md
+          - student_coverage: dbt/models/export/data_gouv/description__exp_data_gouv__student_coverage.md
         - VIDOC:
           - dbt/vidoc/index.md
           - beneficiary: dbt/models/export/vidoc/description__exp_vidoc_beneficiary.md

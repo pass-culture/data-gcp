@@ -51,6 +51,7 @@ ORDER BY scholar_year
 ### Notes and caveats
 
 - During an ongoing school year the rate is partial: the credit is for the whole year, the consumption only up to the month.
+- `cumulative_deposit` is the credit opened to date (the January to August part counts from January): use it as denominator for a month by month curve. The rate then drops in January when the credit is split in two parts.
 - `cumulative_reimbursed_amount / total_deposit` gives the stricter rate of credit actually reimbursed (by month of use).
 - Bookings of institutions without a known department are on a row with a null `department_code` and no credit: they count nationally but not in any territory.
 - Amounts are the spending of all the schools of a territory, not the revenue of a partner: no statistical secret applies.

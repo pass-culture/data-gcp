@@ -199,7 +199,59 @@ VIDOC_MODELS = {
             )
         ],
     ],
+    # lot 2.3: FI5.1 (ADAGE counts, stocks since September)
+    "student_coverage": [
+        "partition_month",
+        "scholar_year",
+        "region_code",
+        "region_name",
+        "academy_name",
+        "department_code",
+        "department_name",
+        "total_eligible_students",
+        "total_engaged_students",
+    ],
+    # lot 2.3: FI5.2, FI5.3 (stocks since September)
+    "institution_activity": [
+        "partition_month",
+        "scholar_year",
+        "region_code",
+        "region_name",
+        "academy_name",
+        "department_code",
+        "department_name",
+        "total_institutions",
+        "total_engaged_institutions",
+        "total_ever_credited_institutions",
+        "total_deposit",
+        "cumulative_deposit",
+        "cumulative_amount_spent",
+        "cumulative_reimbursed_amount",
+    ],
+    # lot 2.3: FI5.4, bookings by creation month and actions by event month
+    "institution_booking_collective": [
+        "partition_month",
+        "scholar_year",
+        "institution_region_code",
+        "institution_region_name",
+        "institution_academy_name",
+        "institution_department_code",
+        "institution_department_name",
+        "total_collective_bookings",
+        "total_collective_amount_spent",
+        "total_actions",
+        "total_action_amount",
+    ],
 }
+
+# lot 2.3: FI5.5, FI5.6, dev and staging buckets only until the business secrecy
+# of the domain and format splits is settled
+VIDOC_NON_PROD_MODELS = [
+    "institution_booking_collective_by_domain",
+    "institution_booking_collective_by_format",
+]
+if ENV_SHORT_NAME != "prod":
+    VIDOC_MODELS.update({name: ["*"] for name in VIDOC_NON_PROD_MODELS})
 
 
 def generate_table_configs(models: Dict[str, List[str]]) -> List[Dict[str, Any]]:

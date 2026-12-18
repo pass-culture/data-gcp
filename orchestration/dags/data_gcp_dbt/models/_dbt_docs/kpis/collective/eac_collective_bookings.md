@@ -12,7 +12,9 @@ Collective bookings are made by schools (EPLE) on the pass Culture EAC share for
 - **Bookings (`total_collective_bookings`)**: number of confirmed collective bookings.
 - **Amount (`total_collective_amount_spent`)**: booking amount, in euros, charged to the school's EAC credit.
 
-A booking is counted in the month it was **created**, within its scholar year (September to August). A booking created **before its scholar year starts** (e.g. in June for an action in the next school year) is counted in the **first month of that scholar year (September)**.
+- **Actions (`total_actions`, `total_action_amount`, school table only)**: the same confirmed bookings and amounts, counted in the month of their action (event date).
+
+For bookings and amounts, a booking is counted in the month it was **created**, within its scholar year (September to August). A booking created **before its scholar year starts** (e.g. in June for an action in the next school year) is counted in the **first month of that scholar year (September)**.
 
 Same values as the external reporting KPIs `total_reservations_collectives_etablissements` / `total_montant_engage_etablissements` (school geography) and `total_reservations_collectives` / `total_montant_engage` (cultural partner geography).
 

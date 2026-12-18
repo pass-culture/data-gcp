@@ -24,6 +24,7 @@ Each row gives, for a school year, a month and a department, the key indicators 
     - `total_engaged_institutions`: credited institutions with at least one non-cancelled booking since the start of the school year (cumulative);
     - `total_ever_credited_institutions`: institutions credited at least once since the generalisation (cumulative);
     - `total_deposit`: credit allocated for the whole school year, repeated on every month;
+    - `cumulative_deposit`: credit opened since the start of the school year. When the credit is split in two parts, the January to August part only counts from January: the value steps up in January and the rate `cumulative_amount_spent / cumulative_deposit` drops that month. Bookings made in autumn on the January to August credit already count in `cumulative_amount_spent`;
     - `cumulative_amount_spent`: credit engaged since the start of the school year (confirmed, used or reimbursed bookings, by month of booking creation) — the "consumed credit" also used by the external reporting;
     - `cumulative_reimbursed_amount`: amount of the reimbursed bookings since the start of the school year, by month of use.
 - **Ongoing school year**: the consumption rate `cumulative_amount_spent / total_deposit` is partial until the end of the school year.

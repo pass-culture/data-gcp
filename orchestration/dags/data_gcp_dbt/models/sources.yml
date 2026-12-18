@@ -280,6 +280,11 @@ sources:
       - name: region_department
       - name: siren_main_business_labels
       - name: siren_legal_category_labels
+
+  - name: seed_external
+    schema: seed_{{ var('ENV_SHORT_NAME') }}
+    database: *env_source_project
+    tables:
       - name: qpi_answers_v1
         external:
           location: "gs://de-bigquery-data-archive-{{ 'eu-' if target.project.startswith('pc-data-') else '' }}{{var('ENV_SHORT_NAME')}}/archive/2024/08/raw_{{var('ENV_SHORT_NAME')}}/qpi_answers_v1.jsonl"

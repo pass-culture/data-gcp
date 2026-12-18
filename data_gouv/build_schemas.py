@@ -514,12 +514,12 @@ RESOURCES = {
         ],
     },
     "diversity": {
+        "version": "2.0.0",
         "title": "Diversité des pratiques culturelles à l'expiration du crédit",
         "description": "Bénéficiaires dont le crédit passe Culture a expiré dans le "
-        "mois, et parmi eux ceux ayant réservé dans au moins 3 catégories d'offres "
-        "distinctes, par territoire de résidence, QPV et densité. Le rapport des "
-        "deux colonnes donne la part de bénéficiaires ayant diversifié leurs "
-        "pratiques. Seuls les bénéficiaires dont le dernier crédit est un crédit "
+        "mois, parmi eux ceux ayant réservé dans au moins 3 catégories d'offres "
+        "distinctes, et montants des crédits octroyés et dépensés, par département "
+        "de résidence. Seuls les bénéficiaires dont le dernier crédit est un crédit "
         "17-18 ans sont pris en compte.",
         "kpi_doc": "kpis/diversity/diversity_3plus_categories/",
         "fields": [
@@ -533,7 +533,6 @@ RESOURCES = {
                 "(peu d'expirations, population non représentative).",
             ),
             *GEO_FIELDS,
-            *QPV_DENSITY_FIELDS,
             count_field(
                 "total_expired_deposit_beneficiaries",
                 "Nombre de bénéficiaires dont le crédit a expiré",
@@ -551,15 +550,44 @@ RESOURCES = {
                 "supérieur à total_expired_deposit_beneficiaries.",
                 33806,
             ),
+            count_field(
+                "total_beneficiaries_with_amount",
+                "Nombre de bénéficiaires pris en compte dans les montants",
+                "Nombre de bénéficiaires dont le crédit a expiré dans le mois et pris en "
+                "compte dans les montants. Dénominateur des montants moyens ; les "
+                "groupes de moins de 5 jeunes en sont exclus.",
+                60000,
+            ),
+            plain_field(
+                "total_deposit_amount_at_expiration",
+                "Montant des crédits octroyés (€)",
+                "Somme en euros de tous les crédits reçus par les bénéficiaires comptés "
+                "dans total_beneficiaries_with_amount. Vide si aucun montant ne peut être "
+                "publié.",
+                18000000,
+                "number",
+                required=False,
+            ),
+            plain_field(
+                "total_actual_amount_spent_at_expiration",
+                "Montant des crédits dépensés (€)",
+                "Somme en euros des réservations non annulées faites avec ces crédits. "
+                "Divisée par total_deposit_amount_at_expiration, elle donne la part de "
+                "crédit dépensée. Vide si aucun montant ne peut être publié.",
+                15000000.5,
+                "number",
+                required=False,
+            ),
         ],
     },
     "diversity_by_category": {
+        "version": "2.0.0",
         "title": "Catégories d'offres réservées à l'expiration du crédit",
         "description": "Pour chaque catégorie d'offre, nombre de bénéficiaires dont "
         "le crédit passe Culture a expiré dans le mois et ayant réservé au moins une "
-        "offre de cette catégorie, par territoire de résidence, QPV et densité. Le "
+        "offre de cette catégorie, par département de résidence. Le "
         "dénominateur est total_expired_deposit_beneficiaries du jeu « diversity » "
-        "pour le même mois et la même ligne (mêmes territoire, QPV et densité). Un "
+        "pour le même mois et le même département. Un "
         "même bénéficiaire pouvant réserver dans plusieurs catégories, la somme des "
         "parts dépasse 100 %.",
         "kpi_doc": "kpis/diversity/booking_share_by_category/",
@@ -572,7 +600,6 @@ RESOURCES = {
                 "février 2026).",
             ),
             *GEO_FIELDS,
-            *QPV_DENSITY_FIELDS,
             {
                 "name": "offer_category_id",
                 "title": "Catégorie d'offre",
@@ -591,50 +618,9 @@ RESOURCES = {
                 "Parmi les bénéficiaires dont le crédit a expiré dans le mois, "
                 "nombre de ceux ayant effectué au moins une réservation validée dans "
                 "la catégorie avant l'expiration. Jamais supérieur à "
-                "total_expired_deposit_beneficiaries de la même ligne du jeu "
+                "total_expired_deposit_beneficiaries du même département dans le jeu "
                 "« diversity ».",
                 41000,
-            ),
-        ],
-    },
-    "diversity_amount": {
-        "title": "Crédits octroyés et dépensés à l'expiration",
-        "description": "Montant des crédits octroyés aux bénéficiaires dont le crédit a "
-        "expiré dans le mois et montant qu'ils ont dépensé, par département de résidence. "
-        "Les deux montants donnent la part de crédit dépensée. Mêmes bénéficiaires que le "
-        "jeu « diversity », sauf les très petits groupes (moins de 5 jeunes), laissés hors "
-        "des montants et de l'effectif.",
-        "kpi_doc": "kpis/usage/credit_amount_at_expiration/",
-        "fields": [
-            month_field(
-                "deposit_expiration_month",
-                "Mois d'expiration du crédit",
-                "Mois au cours duquel le crédit des bénéficiaires a expiré (voir le jeu "
-                "« diversity » pour le creux statistique d'avril 2025 à février 2026).",
-            ),
-            *GEO_FIELDS,
-            count_field(
-                "total_beneficiaries_with_amount",
-                "Nombre de bénéficiaires pris en compte dans les montants",
-                "Nombre de bénéficiaires dont le crédit a expiré dans le mois et pris en "
-                "compte dans les montants. Dénominateur des montants moyens.",
-                60000,
-            ),
-            plain_field(
-                "total_deposit_amount_at_expiration",
-                "Montant des crédits octroyés (€)",
-                "Somme en euros de tous les crédits reçus par ces bénéficiaires.",
-                18000000,
-                "number",
-            ),
-            plain_field(
-                "total_actual_amount_spent_at_expiration",
-                "Montant des crédits dépensés (€)",
-                "Somme en euros des réservations non annulées faites avec ces crédits. "
-                "Divisée par total_deposit_amount_at_expiration, elle donne la part de "
-                "crédit dépensée.",
-                15000000.5,
-                "number",
             ),
         ],
     },

@@ -89,7 +89,7 @@ Beneficiary counts are perturbed **once**, at their finest published grain, in t
 | Tool | Reads |
 |---|---|
 | vidoc (`exp_vidoc__*`) | the base cells (`select *`) |
-| data.gouv.fr (`exp_data_gouv__*`) | the base cells for beneficiaries, coverage and diversity, their sums by department for the other indicators; closed months and, for schools, closed school years |
+| data.gouv.fr (`exp_data_gouv__*`) | the base cells for beneficiaries and coverage, their sums by department for the other indicators; closed months and, for schools, closed school years |
 | observatory (`exp_observatory__*`) | sums of the base cells over the departments of each page, see [Observatory exports](../observatory/index.md) |
 | external reporting (`external_reporting__beneficiary`, `__coverage`, `__diversity`) | NAT, REG and DEP figures = sums of the base cells |
 

@@ -1,10 +1,10 @@
 {
   "$schema": "https://frictionlessdata.io/schemas/table-schema.json",
-  "name": "pass-culture-diversity-amount",
-  "title": "Crédits octroyés et dépensés à l'expiration",
-  "description": "Montant des crédits octroyés aux bénéficiaires dont le crédit a expiré dans le mois et montant qu'ils ont dépensé, par département de résidence. Les deux montants donnent la part de crédit dépensée. Mêmes bénéficiaires que le jeu « diversity », sauf les très petits groupes (moins de 5 jeunes), laissés hors des montants et de l'effectif.",
-  "version": "1.0.0",
-  "path": "https://raw.githubusercontent.com/pass-culture/data-gcp/master/data_gouv/schemas/diversity_amount/1.0.0/schema.json",
+  "name": "pass-culture-diversity-by-category",
+  "title": "Catégories d'offres réservées à l'expiration du crédit",
+  "description": "Pour chaque catégorie d'offre, nombre de bénéficiaires dont le crédit passe Culture a expiré dans le mois et ayant réservé au moins une offre de cette catégorie, par département de résidence. Le dénominateur est total_expired_deposit_beneficiaries du jeu « diversity » pour le même mois et le même département. Un même bénéficiaire pouvant réserver dans plusieurs catégories, la somme des parts dépasse 100 %.",
+  "version": "2.0.0",
+  "path": "https://raw.githubusercontent.com/pass-culture/data-gcp/master/data_gouv/schemas/diversity_by_category/2.0.0/schema.json",
   "homepage": "https://github.com/pass-culture/data-gcp/tree/master/data_gouv",
   "countryCode": "FR",
   "licenses": [
@@ -23,12 +23,12 @@
   ],
   "sources": [
     {
-      "title": "Modèle dbt exp_data_gouv__diversity_amount",
-      "path": "https://github.com/pass-culture/data-gcp/blob/master/orchestration/dags/data_gcp_dbt/models/export/data_gouv/exp_data_gouv__diversity_amount.sql"
+      "title": "Modèle dbt exp_data_gouv__diversity_by_category",
+      "path": "https://github.com/pass-culture/data-gcp/blob/master/orchestration/dags/data_gcp_dbt/models/export/data_gouv/exp_data_gouv__diversity_by_category.sql"
     },
     {
       "title": "Définition de l'indicateur (documentation, en anglais)",
-      "path": "https://pass-culture.github.io/data-gcp/dbt/kpis/usage/credit_amount_at_expiration/"
+      "path": "https://pass-culture.github.io/data-gcp/dbt/kpis/diversity/booking_share_by_category/"
     },
     {
       "title": "Méthode de protection statistique (en anglais)",
@@ -93,33 +93,38 @@
       }
     },
     {
-      "name": "total_beneficiaries_with_amount",
-      "title": "Nombre de bénéficiaires pris en compte dans les montants",
-      "description": "Nombre de bénéficiaires dont le crédit a expiré dans le mois et pris en compte dans les montants. Dénominateur des montants moyens. Effectif protégé par la méthode des clés aléatoires (Cell Key Method, utilisée par l'INSEE et recommandée par Eurostat) : une valeur publiée vaut 0 ou au moins 5, et les petits effectifs sont légèrement bruités (±5 au maximum). Additionner plusieurs lignes (département, région, trimestre, année) avant de calculer un taux : le bruit se compense à l'agrégation.",
+      "name": "offer_category_id",
+      "title": "Catégorie d'offre",
+      "description": "Catégorie de l'offre, renseignée par le partenaire culturel lors de la création de l'offre sur le portail passe Culture : BEAUX_ARTS = Beaux-arts ; CARTE_JEUNES = Carte jeunes ; CINEMA = Cinéma (séances, abonnements) ; CONFERENCE = Conférences, rencontres ; FILM = Films, vidéos (supports physiques, VOD) ; INSTRUMENT = Instruments de musique ; JEU = Jeux ; LIVRE = Livres ; MEDIA = Médias, presse ; MUSEE = Musées, patrimoine, expositions, visites ; MUSIQUE_ENREGISTREE = Musique enregistrée ; MUSIQUE_LIVE = Musique live (concerts, festivals) ; PRATIQUE_ART = Pratiques artistiques (cours, ateliers) ; SPECTACLE = Spectacle vivant ; TECHNIQUE = Catégorie technique (offres internes).",
+      "type": "string",
+      "example": "LIVRE",
+      "constraints": {
+        "required": true,
+        "enum": [
+          "BEAUX_ARTS",
+          "CARTE_JEUNES",
+          "CINEMA",
+          "CONFERENCE",
+          "FILM",
+          "INSTRUMENT",
+          "JEU",
+          "LIVRE",
+          "MEDIA",
+          "MUSEE",
+          "MUSIQUE_ENREGISTREE",
+          "MUSIQUE_LIVE",
+          "PRATIQUE_ART",
+          "SPECTACLE",
+          "TECHNIQUE"
+        ]
+      }
+    },
+    {
+      "name": "total_category_booked_beneficiaries",
+      "title": "Nombre de bénéficiaires ayant réservé dans la catégorie",
+      "description": "Parmi les bénéficiaires dont le crédit a expiré dans le mois, nombre de ceux ayant effectué au moins une réservation validée dans la catégorie avant l'expiration. Jamais supérieur à total_expired_deposit_beneficiaries du même département dans le jeu « diversity ». Effectif protégé par la méthode des clés aléatoires (Cell Key Method, utilisée par l'INSEE et recommandée par Eurostat) : une valeur publiée vaut 0 ou au moins 5, et les petits effectifs sont légèrement bruités (±5 au maximum). Additionner plusieurs lignes (département, région, trimestre, année) avant de calculer un taux : le bruit se compense à l'agrégation.",
       "type": "integer",
-      "example": "60000",
-      "constraints": {
-        "required": true,
-        "minimum": 0
-      }
-    },
-    {
-      "name": "total_deposit_amount_at_expiration",
-      "title": "Montant des crédits octroyés (€)",
-      "description": "Somme en euros de tous les crédits reçus par ces bénéficiaires.",
-      "type": "number",
-      "example": "18000000",
-      "constraints": {
-        "required": true,
-        "minimum": 0
-      }
-    },
-    {
-      "name": "total_actual_amount_spent_at_expiration",
-      "title": "Montant des crédits dépensés (€)",
-      "description": "Somme en euros des réservations non annulées faites avec ces crédits. Divisée par total_deposit_amount_at_expiration, elle donne la part de crédit dépensée.",
-      "type": "number",
-      "example": "15000000.5",
+      "example": "41000",
       "constraints": {
         "required": true,
         "minimum": 0

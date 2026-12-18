@@ -18,9 +18,8 @@ Ce jeu de données porte sur les jeunes bénéficiaires du **volet individuel** 
 |---|---|---|
 | `beneficiary.csv` | Nombre de bénéficiaires et de bénéficiaires actuels (crédit encore disponible), en stock à la fin de chaque mois | Mois × département × âge × QPV × densité |
 | `beneficiary_coverage.csv` | Nombre de bénéficiaires ayant atteint un âge donné (de 16 à 19 ans inclus) sur 12 mois glissants : numérateur du taux de couverture | Mois × département × âge atteint |
-| `diversity.csv` | Bénéficiaires dont le crédit a expiré dans le mois, et parmi eux ceux ayant réservé dans au moins 3 catégories d'offres (3 ou plus) | Mois d'expiration × département × QPV × densité |
-| `diversity_by_category.csv` | Pour chaque catégorie d'offre, bénéficiaires dont le crédit a expiré dans le mois et ayant réservé dans cette catégorie | Mois d'expiration × département × QPV × densité × catégorie |
-| `diversity_amount.csv` | Montants des crédits octroyés et dépensés par les bénéficiaires dont le crédit a expiré dans le mois | Mois d'expiration × département |
+| `diversity.csv` | Bénéficiaires dont le crédit a expiré dans le mois, parmi eux ceux ayant réservé dans au moins 3 catégories d'offres (3 ou plus), et montants des crédits octroyés et dépensés | Mois d'expiration × département |
+| `diversity_by_category.csv` | Pour chaque catégorie d'offre, bénéficiaires dont le crédit a expiré dans le mois et ayant réservé dans cette catégorie | Mois d'expiration × département × catégorie |
 | `beneficiary_booking.csv` | Réservations individuelles utilisées par les jeunes, selon leur territoire de résidence | Mois × département × catégorie |
 | `cultural_partner_activity.csv` | Partenaires culturels actifs (365 derniers jours) et activés (cumul), par type d'offre | Mois × département du partenaire |
 | `cultural_partner_activity_by_type.csv` | Partenaires culturels actifs par type de partenaire (cinéma, librairie, musée…) | Mois × type × département du partenaire |
@@ -44,7 +43,7 @@ Les fichiers sont au format CSV (UTF-8, séparateur virgule). Les dates sont au 
 
 **Diversité des usages.** Part des bénéficiaires ayant réservé dans au moins 3 catégories d'offres distinctes à l'expiration de leur crédit (`total_3plus_category_booked_beneficiaries / total_expired_deposit_beneficiaries`), et part ayant réservé dans chaque catégorie (`diversity_by_category.csv`, même dénominateur). Seuls les bénéficiaires dont le dernier crédit est un crédit 18 ans (avant mars 2025) ou 17-18 ans (depuis mars 2025) sont pris en compte. Les catégories sont celles renseignées par le partenaire culturel lors de la création de l'offre.
 
-**Part de crédit dépensée.** Montant dépensé divisé par le montant octroyé, pour les bénéficiaires dont le crédit a expiré (`diversity_amount.csv`). Montant moyen par bénéficiaire : diviser par `total_beneficiaries_with_amount`. Additionner les lignes avant de diviser.
+**Part de crédit dépensée.** Montant dépensé divisé par le montant octroyé, pour les bénéficiaires dont le crédit a expiré (`diversity.csv`). Montant moyen par bénéficiaire : diviser par `total_beneficiaries_with_amount`. Additionner les lignes avant de diviser.
 
 **Réservations individuelles.** Deux lectures à ne pas confondre : selon le lieu de **résidence du jeune** (`beneficiary_booking.csv`, pratiques des jeunes du territoire) ou selon le territoire du **partenaire culturel** (`cultural_partner_booking_individual.csv`, retombées pour les acteurs culturels). La seconde ne compte que les réservations déjà intégrées à un remboursement : les totaux diffèrent légèrement.
 
@@ -66,7 +65,7 @@ Le passe Culture respecte le secret statistique : aucune donnée publiée ne doi
 - **Additionner les lignes (département, région, trimestre, année) avant de calculer un taux.** Un taux calculé sur une seule petite ligne peut être fortement bruité.
 - La somme des lignes d'un département ne correspond pas exactement à un total qui serait perturbé directement.
 
-**Montants à l'expiration du crédit** (`diversity_amount.csv`). Les montants ne sont pas bruités. Ils sont publiés au département uniquement, sans les groupes de moins de 5 bénéficiaires.
+**Montants à l'expiration du crédit** (`diversity.csv`). Les montants ne sont pas bruités. Ils sont publiés au département uniquement, sans les groupes de moins de 5 bénéficiaires.
 
 **Réservations par territoire de résidence** (`beneficiary_booking.csv`). Les réservations ne sont pas bruitées. Les très petits effectifs (moins de 5 jeunes d'un même type de territoire ayant réservé dans la catégorie depuis janvier 2022) sont laissés hors des sommes : ils représentent une part négligeable des totaux. Une combinaison absente correspond à zéro ou à un très petit effectif.
 
@@ -105,7 +104,7 @@ Détail de la méthode : [secret statistique](https://pass-culture.github.io/dat
 
 ## Mise à jour et source
 
-Les données proviennent de l'entrepôt de données de l'opérateur passe Culture, alimenté par les données applicatives (inscriptions, crédits, réservations). Le jeu de données est mis à jour chaque semestre, avec les données jusqu'à fin juin et fin décembre. Les séries commencent en mai 2021, date de la généralisation du volet individuel à 18 ans (la phase d'expérimentation de 2019 à 2021 n'est pas publiée) ; les indicateurs à l'expiration du crédit (`diversity.csv`, `diversity_by_category.csv`, `diversity_amount.csv`) commencent en mai 2023, avec l'expiration des premiers crédits octroyés depuis la généralisation. Les réservations commencent en janvier 2022, le nombre de partenaires culturels en juin 2023 (premier mois disposant de 365 jours d'historique) et les fichiers sur les établissements scolaires et les élèves en septembre 2022. Ces derniers ne contiennent que des années scolaires terminées : une année scolaire est ajoutée à la mise à jour de janvier. Le code de production des données est public : [pass-culture/data-gcp](https://github.com/pass-culture/data-gcp/tree/master/orchestration/dags/data_gcp_dbt/models/export/data_gouv).
+Les données proviennent de l'entrepôt de données de l'opérateur passe Culture, alimenté par les données applicatives (inscriptions, crédits, réservations). Le jeu de données est mis à jour chaque semestre, avec les données jusqu'à fin juin et fin décembre. Les séries commencent en mai 2021, date de la généralisation du volet individuel à 18 ans (la phase d'expérimentation de 2019 à 2021 n'est pas publiée) ; les indicateurs à l'expiration du crédit (`diversity.csv`, `diversity_by_category.csv`) commencent en mai 2023, avec l'expiration des premiers crédits octroyés depuis la généralisation. Les réservations commencent en janvier 2022, le nombre de partenaires culturels en juin 2023 (premier mois disposant de 365 jours d'historique) et les fichiers sur les établissements scolaires et les élèves en septembre 2022. Ces derniers ne contiennent que des années scolaires terminées : une année scolaire est ajoutée à la mise à jour de janvier. Le code de production des données est public : [pass-culture/data-gcp](https://github.com/pass-culture/data-gcp/tree/master/orchestration/dags/data_gcp_dbt/models/export/data_gouv).
 
 Producteur : passe Culture, Pôle données.
 

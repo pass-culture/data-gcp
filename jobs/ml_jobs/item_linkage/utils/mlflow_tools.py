@@ -1,12 +1,23 @@
 import datetime
 import json
 import os
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
 
 import google.auth
 import mlflow
 from google.cloud import iam_credentials_v1
 
-from constants import MLFLOW_URI, SA_ACCOUNT
+from constants import (
+    EXPERIMENT_NAME,
+    MLFLOW_RUN_ID_FILENAME,
+    MLFLOW_URI,
+    RUN_NAME,
+    SA_ACCOUNT,
+)
+
+RUN_ID_FILE = Path(f"{MLFLOW_RUN_ID_FILENAME}.txt")
 
 
 def generate_jwt_payload(service_account_email: str, resource_url: str) -> str:
@@ -88,3 +99,20 @@ def get_mlflow_experiment(experiment_name: str):
         mlflow.create_experiment(name=experiment_name)
         experiment = mlflow.get_experiment_by_name(experiment_name)
     return experiment
+
+
+@contextmanager
+def start_linkage_run() -> Iterator[mlflow.ActiveRun]:
+    """Open the MLflow run shared by every step of one linkage run.
+
+    The first step creates the run and writes its id to `RUN_ID_FILE` in the working
+    directory of the VM; the following steps read the file and resume the same run.
+    """
+    connect_remote_mlflow()
+    experiment = get_mlflow_experiment(EXPERIMENT_NAME)
+    run_id = RUN_ID_FILE.read_text().strip() if RUN_ID_FILE.exists() else None
+    with mlflow.start_run(
+        experiment_id=experiment.experiment_id, run_name=RUN_NAME, run_id=run_id
+    ) as run:
+        RUN_ID_FILE.write_text(run.info.run_id)
+        yield run

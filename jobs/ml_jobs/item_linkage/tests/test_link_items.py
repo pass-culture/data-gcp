@@ -3,6 +3,7 @@ import pandas as pd
 from constants import MATCHING_FEATURES
 from link_items import (
     _chunkify,
+    build_linkage_metrics,
     extract_unmatched_elements,
     get_links,
     postprocess_matching,
@@ -170,3 +171,29 @@ class TestExtractUnmatchedElements:
         unmatched = extract_unmatched_elements(candidates, output)
 
         assert unmatched.empty
+
+
+class TestBuildLinkageMetrics:
+    def test_counts_offers_and_pairs(self):
+        linkage_final = pd.DataFrame(
+            {
+                "item_id_candidate": ["offer-1", "offer-1", "offer-2"],
+                "item_id_synchro": ["product-a", "product-b", "product-a"],
+            }
+        )
+
+        metrics = build_linkage_metrics(
+            linkage_type="product",
+            sources_count=10,
+            candidates_count=5,
+            linkage_final=linkage_final,
+            tied_offers_count=1,
+        )
+
+        assert metrics == {
+            "product_sources_count": 10,
+            "product_candidates_count": 5,
+            "product_linked_offers_count": 2,
+            "product_linked_pairs_count": 3,
+            "product_tied_offers_count": 1,
+        }

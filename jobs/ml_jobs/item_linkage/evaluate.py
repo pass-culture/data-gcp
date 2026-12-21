@@ -8,31 +8,130 @@ import typer
 from loguru import logger
 from matplotlib.backends.backend_pdf import PdfPages
 
-from constants import (
-    EVALUATION_FEATURES,
-    EXPERIMENT_NAME,
-    MLFLOW_RUN_ID_FILENAME,
-    RUN_NAME,
-)
+from constants import EVALUATION_FEATURES
 from utils.common import read_parquet_files_from_gcs_directory
-from utils.mlflow_tools import connect_remote_mlflow, get_mlflow_experiment
+from utils.mlflow_tools import start_linkage_run
 
 app = typer.Typer()
 
+CANDIDATE_ID_COL = "item_id_candidate"
+SUBCATEGORY_COL = "offer_subcategory_id_candidate"
+BOOKING_COL = "booking_count"
 
-def plot_graphs(
-    linkage_candidates,
-    output_file,
-    merged_df,
-    coverage_percentage,
-    match_frequency_df,
-    percentage_duplicates,
-):
+
+def _pct(numerator: float, denominator: float) -> float:
+    return float(numerator) / float(denominator) * 100 if denominator else 0.0
+
+
+def flag_matched_candidates(
+    candidates: pd.DataFrame, linked_items: pd.DataFrame
+) -> pd.DataFrame:
+    """
+    One row per candidate, with the number of links the linkage gave it.
+
+    Args:
+        candidates (pd.DataFrame): Candidates, with `item_id_candidate`.
+        linked_items (pd.DataFrame): Linkage output, one row per link, with
+            `item_id_candidate`.
+
+    Returns:
+        pd.DataFrame: The candidates, deduplicated on `item_id_candidate`, with
+        `match_count` (0 when unmatched) and `is_matched`.
+    """
+    match_count = linked_items.groupby(CANDIDATE_ID_COL).size().rename("match_count")
+    flagged = candidates.drop_duplicates(CANDIDATE_ID_COL).merge(
+        match_count, left_on=CANDIDATE_ID_COL, right_index=True, how="left"
+    )
+    flagged["match_count"] = flagged["match_count"].fillna(0).astype(int)
+    flagged["is_matched"] = flagged["match_count"] > 0
+    return flagged
+
+
+def compute_matching_metrics(flagged: pd.DataFrame) -> dict[str, float]:
+    """
+    Overall coverage metrics of one linkage step.
+
+    Args:
+        flagged (pd.DataFrame): Output of `flag_matched_candidates`.
+
+    Returns:
+        dict[str, float]: `candidates_count`, `matched_offers_count`,
+        `coverage_pct`, `tied_offers_pct` (matched candidates with several links,
+        among matched candidates) and, when bookings are known,
+        `booking_coverage_pct`.
+    """
+    candidates_count = len(flagged)
+    matched_count = int(flagged["is_matched"].sum())
+    tied_count = int((flagged["match_count"] > 1).sum())
+    metrics = {
+        "candidates_count": candidates_count,
+        "matched_offers_count": matched_count,
+        "coverage_pct": _pct(matched_count, candidates_count),
+        "tied_offers_pct": _pct(tied_count, matched_count),
+    }
+    if BOOKING_COL in flagged.columns:
+        bookings = flagged[BOOKING_COL].fillna(0)
+        metrics["booking_coverage_pct"] = _pct(
+            bookings[flagged["is_matched"]].sum(), bookings.sum()
+        )
+    return metrics
+
+
+def compute_subcategory_metrics(flagged: pd.DataFrame) -> pd.DataFrame:
+    """
+    Coverage metrics per candidate subcategory.
+
+    Args:
+        flagged (pd.DataFrame): Output of `flag_matched_candidates`, with
+            `offer_subcategory_id_candidate`.
+
+    Returns:
+        pd.DataFrame: One row per subcategory with `candidates_count`,
+        `matched_offers_count`, `tied_offers_count`, `coverage_pct`,
+        `tied_offers_pct` and, when bookings are known, `booking_coverage_pct`.
+    """
+    bookings = (
+        flagged[BOOKING_COL].fillna(0)
+        if BOOKING_COL in flagged.columns
+        else pd.Series(0, index=flagged.index)
+    )
+    data = flagged.assign(
+        is_tied=flagged["match_count"] > 1,
+        bookings=bookings,
+        matched_bookings=bookings.where(flagged["is_matched"], 0),
+    )
+    metrics = (
+        data.groupby(SUBCATEGORY_COL)
+        .agg(
+            candidates_count=(CANDIDATE_ID_COL, "size"),
+            matched_offers_count=("is_matched", "sum"),
+            tied_offers_count=("is_tied", "sum"),
+            bookings=("bookings", "sum"),
+            matched_bookings=("matched_bookings", "sum"),
+        )
+        .reset_index()
+    )
+    metrics["coverage_pct"] = [
+        _pct(m, c)
+        for m, c in zip(metrics["matched_offers_count"], metrics["candidates_count"])
+    ]
+    metrics["tied_offers_pct"] = [
+        _pct(t, m)
+        for t, m in zip(metrics["tied_offers_count"], metrics["matched_offers_count"])
+    ]
+    if BOOKING_COL in flagged.columns:
+        metrics["booking_coverage_pct"] = [
+            _pct(m, b) for m, b in zip(metrics["matched_bookings"], metrics["bookings"])
+        ]
+    return metrics.drop(columns=["bookings", "matched_bookings"])
+
+
+def plot_graphs(metrics: dict[str, float], flagged: pd.DataFrame, output_file: str):
     with PdfPages(output_file) as pdf:
         # Coverage Pie Chart
         plt.figure(figsize=(12, 12))
         plt.pie(
-            [coverage_percentage, 100 - coverage_percentage],
+            [metrics["coverage_pct"], 100 - metrics["coverage_pct"]],
             labels=["Matched Offers", "Unmatched Offers"],
             autopct="%1.1f%%",
             startangle=140,
@@ -44,8 +143,9 @@ def plot_graphs(
         plt.close()
 
         # Match Frequency Histogram
+        match_counts = flagged.loc[flagged["is_matched"], "match_count"]
         plt.figure(figsize=(16, 9))
-        if match_frequency_df.empty:
+        if match_counts.empty:
             # No matched offers: `.max()` would be NaN and `int(NaN)` raises.
             # Emit a placeholder page instead of crashing the whole evaluation.
             logger.warning("No matched offers; skipping match frequency histogram.")
@@ -59,9 +159,9 @@ def plot_graphs(
             )
             plt.axis("off")
         else:
-            max_match_count = int(match_frequency_df["match_count"].max())
+            max_match_count = int(match_counts.max())
             sns.histplot(
-                match_frequency_df["match_count"],
+                match_counts,
                 bins=range(1, max_match_count + 2),
                 kde=False,
                 color="skyblue",
@@ -74,11 +174,11 @@ def plot_graphs(
         pdf.savefig()
         plt.close()
 
-        # Percentage of Duplicate Matches
+        # Percentage of offers with several best-score matches
         plt.figure(figsize=(16, 9))
         plt.bar(
             ["Duplicates", "Unique Matches"],
-            [percentage_duplicates, 100 - percentage_duplicates],
+            [metrics["tied_offers_pct"], 100 - metrics["tied_offers_pct"]],
             color=["#ff9999", "#99ff99"],
         )
         plt.title("Percentage of Duplicate Matches")
@@ -88,22 +188,14 @@ def plot_graphs(
         pdf.savefig()
         plt.close()
 
-        if "booking_count" in linkage_candidates.columns:
+        if "booking_coverage_pct" in metrics:
             logger.info("Plot Booking Count Coverage...")
-
-            total_booking_count = merged_df["booking_count"].sum()
-            matched_booking_count = merged_df[merged_df["is_matched"]][
-                "booking_count"
-            ].sum()
-
-            # Calculate the coverage percentage
-            bookin_coverage_percentage = (
-                matched_booking_count / total_booking_count
-            ) * 100
-
             plt.figure(figsize=(12, 12))
             plt.pie(
-                [bookin_coverage_percentage, 100 - bookin_coverage_percentage],
+                [
+                    metrics["booking_coverage_pct"],
+                    100 - metrics["booking_coverage_pct"],
+                ],
                 labels=["Matched offers", "Unmatched offers"],
                 autopct="%1.1f%%",
                 startangle=140,
@@ -115,227 +207,54 @@ def plot_graphs(
             plt.close()
 
 
-def plot_subcat_graphs(linkage_candidates, output_file, merged_df, subcat_metrics):
+def plot_subcat_graphs(subcat_metrics: pd.DataFrame, output_file: str):
+    charts = [
+        ("coverage_pct", "Coverage by Subcategory", "Coverage (%)", "Blues_d"),
+        (
+            "tied_offers_pct",
+            "Percentage of Duplicate Matches by Subcategory",
+            "Percentage of Duplicates (%)",
+            "Reds_d",
+        ),
+        (
+            "booking_coverage_pct",
+            "Booking Count Coverage by Offer Subcategory ID",
+            "Coverage Percentage",
+            "viridis",
+        ),
+    ]
     with PdfPages(output_file) as pdf:
-        # Coverage by Subcategory
-        plt.figure(figsize=(24, 12))
-        sns.barplot(
-            data=subcat_metrics,
-            x="offer_subcategory_id_candidate",
-            y="coverage_pct",
-            palette="Blues_d",
-        )
-        plt.title("Coverage by Subcategory")
-        plt.xlabel("Offer Subcategory ID")
-        plt.ylabel("Coverage (%)")
-        plt.xticks(rotation=45)
-        plt.xticks(fontsize=6)
-        plt.tight_layout()
-        pdf.savefig()
-        plt.close()
-
-        # Percentage of Duplicate Matches by Subcategory
-        plt.figure(figsize=(24, 12))
-        sns.barplot(
-            data=subcat_metrics,
-            x="offer_subcategory_id_candidate",
-            y="duplicates_pct",
-            palette="Reds_d",
-        )
-        plt.title("Percentage of Duplicate Matches by Subcategory")
-        plt.xlabel("Offer Subcategory ID")
-        plt.ylabel("Percentage of Duplicates (%)")
-        plt.xticks(rotation=45)
-        plt.xticks(fontsize=6)
-        plt.tight_layout()
-        pdf.savefig()
-        plt.close()
-
-        if (
-            "booking_count" in linkage_candidates.columns
-            and "offer_subcategory_id_candidate" in linkage_candidates.columns
-        ):
-            logger.info("Plot Booking Count Coverage by Offer Subcategory ID...")
-
-            # Calculate total booking counts for all offers and matched offers
-            total_booking_counts = (
-                merged_df.groupby("offer_subcategory_id_candidate")["booking_count"]
-                .sum()
-                .reset_index()
-            )
-            matched_booking_counts = (
-                merged_df[merged_df["is_matched"]]
-                .groupby("offer_subcategory_id_candidate")["booking_count"]
-                .sum()
-                .reset_index()
-            )
-
-            # Merge the total and matched booking counts
-            booking_coverage = pd.merge(
-                total_booking_counts,
-                matched_booking_counts,
-                on="offer_subcategory_id_candidate",
-                suffixes=("_total", "_matched"),
-            )
-
-            # Calculate the coverage percentage
-            booking_coverage["coverage_percentage"] = (
-                booking_coverage["booking_count_matched"]
-                / booking_coverage["booking_count_total"]
-                * 100
-            )
-
-            # Plot the data
-            plt.figure(figsize=(14, 8))
+        for column, title, ylabel, palette in charts:
+            if column not in subcat_metrics.columns:
+                continue
+            plt.figure(figsize=(24, 12))
             sns.barplot(
-                data=booking_coverage,
-                x="offer_subcategory_id_candidate",
-                y="coverage_percentage",
-                palette="viridis",
+                data=subcat_metrics,
+                x=SUBCATEGORY_COL,
+                y=column,
+                hue=SUBCATEGORY_COL,
+                palette=palette,
+                legend=False,
             )
+            plt.title(title)
             plt.xlabel("Offer Subcategory ID")
-            plt.ylabel("Coverage Percentage")
-            plt.title("Booking Count Coverage by Offer Subcategory ID")
-            plt.xticks(rotation=45, ha="right")
+            plt.ylabel(ylabel)
+            plt.xticks(rotation=45, ha="right", fontsize=6)
             plt.tight_layout()
             pdf.savefig()
             plt.close()
 
 
-def evaluate_matching(
-    linkage_candidates: pd.DataFrame,
-    linked_items: pd.DataFrame,
-    output_file: str,
-):
-    """
-    Evaluates the matching between offers and products by computing various metrics,
-    including coverage, and generating plots to visualize the results.
-
-    Parameters:
-    - linkage_candidates (pd.DataFrame): DataFrame containing all candidate offers.
-    - linked_items (pd.DataFrame): DataFrame containing the results of the matching.
-    - output_file (str): Filename to save the plots.
-    """
-    CANDIDATE_ID_COL = "item_id_candidate"
-    merged_df = pd.merge(
-        linkage_candidates,
-        linked_items,
-        on=CANDIDATE_ID_COL,
-        how="left",
-        indicator=True,
-    )
-
-    # Identify matched and unmatched offers
-    merged_df = merged_df.assign(is_matched=lambda df: df._merge == "both")
-    # merged_df["is_matched"] = merged_df["_merge"] == "both"
-
-    # Calculate total number of offers and matched offers
-    total_offers = linkage_candidates[CANDIDATE_ID_COL].nunique()
-    total_matched_offers = merged_df[merged_df["is_matched"]][
-        CANDIDATE_ID_COL
-    ].nunique()
-
-    # Calculate coverage
-    coverage_percentage = (
-        (total_matched_offers / total_offers) * 100 if total_offers > 0 else 0
-    )
-
-    # Calculate match frequency
-    match_frequency = merged_df[merged_df["is_matched"]][
-        CANDIDATE_ID_COL
-    ].value_counts()
-    match_frequency_df = match_frequency.reset_index()
-    match_frequency_df.columns = [CANDIDATE_ID_COL, "match_count"]
-    match_frequency_df.fillna(0, inplace=True)
-    duplicate_matches_df = match_frequency_df[match_frequency_df["match_count"] > 1]
-    num_duplicate_matches = duplicate_matches_df.shape[0]
-    percentage_duplicates = (
-        (num_duplicate_matches / total_matched_offers) * 100
-        if total_matched_offers > 0
-        else 0
-    )
-
-    plot_graphs(
-        linkage_candidates,
-        output_file,
-        merged_df,
-        coverage_percentage,
-        match_frequency_df,
-        percentage_duplicates,
-    )
-
-
-def evaluate_matching_by_subcategory(
-    linkage_candidates: pd.DataFrame,
-    linked_items: pd.DataFrame,
-    output_file: str,
-):
-    """
-    Evaluates the matching process within each subcategory, including coverage.
-
-    Parameters:
-    - linkage_candidates (pd.DataFrame): DataFrame containing all candidate offers.
-    - linked_items (pd.DataFrame): DataFrame containing the results of the matching.
-    - output_file (str): Filename to save the plots.
-    """
-    required_columns = ["item_id_candidate", "offer_subcategory_id_candidate"]
-    for col in required_columns:
-        if col not in linkage_candidates.columns or col not in linked_items.columns:
-            raise ValueError(f"Both DataFrames must contain '{col}' column.")
-
-    # Merge DataFrames on 'item_id_candidate' and 'offer_subcategory_id_candidate'
-    merged_df = pd.merge(
-        linkage_candidates,
-        linked_items,
-        on=required_columns,
-        how="left",
-        indicator=True,
-    )
-
-    # Identify matched offers
-    merged_df = merged_df.assign(is_matched=lambda df: df._merge == "both")
-    # merged_df["is_matched"] = merged_df["_merge"] == "both"
-
-    # Group by subcategory and calculate metrics
-    subcat_metrics = (
-        merged_df.groupby("offer_subcategory_id_candidate")
-        .apply(
-            lambda df: pd.Series(
-                {
-                    "Total Offers": df["item_id_candidate"].nunique(),
-                    "Matched Offers": df[df["is_matched"]][
-                        "item_id_candidate"
-                    ].nunique(),
-                    "Total Matches": df[df["is_matched"]].shape[0],
-                    "Duplicate Matches": df[df["is_matched"]]["item_id_candidate"]
-                    .value_counts()
-                    .gt(1)
-                    .sum(),
-                }
-            )
-        )
-        .reset_index()
-    )
-
-    # Calculate additional metrics
-    subcat_metrics = subcat_metrics.assign(
-        coverage_pct=lambda df: df["Matched Offers"] / df["Total Offers"] * 100,
-        duplicates_pct=lambda df: df["Duplicate Matches"] / df["Matched Offers"] * 100,
-    ).fillna(0)
-
-    # Generate plots and save them to a single PDF file
-    plot_subcat_graphs(linkage_candidates, output_file, merged_df, subcat_metrics)
-
-
 def build_evaluation_paths(linkage_type: str) -> dict:
     """
-    Build evaluation paths for storing evaluation plots.
+    Build evaluation paths for storing evaluation plots and tables.
 
     Args:
         linkage_type (str): Type of linkage (product/offer).
 
     Returns:
-        dict: Paths for overall and subcategory evaluation plots.
+        dict: Paths for the overall plots, the subcategory plots and the
+        subcategory metrics table.
     """
     BASE_DIR = "plots"
     evaluation_dir = os.path.join(BASE_DIR, linkage_type)
@@ -344,6 +263,9 @@ def build_evaluation_paths(linkage_type: str) -> dict:
         "evaluation_plots": os.path.join(evaluation_dir, "evaluation_plots.pdf"),
         "subcategory_evaluation_plots": os.path.join(
             evaluation_dir, "subcategory_evaluation_plots.pdf"
+        ),
+        "subcategory_metrics": os.path.join(
+            evaluation_dir, f"subcategory_metrics_{linkage_type}.csv"
         ),
     }
 
@@ -360,56 +282,51 @@ def main(
     Evaluation of linkage results.
 
     This function:
-      1) Reads the candidates from the specified path.
-      2) Reads the final linkage output from another path.
-      3) Renames columns as needed for consistency.
-      4) Delegates to an evaluation function for further analysis.
+      1) Reads the candidates and the linkage output.
+      2) Computes the coverage metrics, overall and per subcategory.
+      3) Logs the metrics to MLflow, and the plots and the subcategory table as
+         artifacts.
 
     Args:
         linkage_type (str): The type of linkage to evaluate.
         input_candidates_path (str): The GCS path where linkage candidates are found.
         linkage_path (str): The GCS path where the final linkage output is found.
     """
-    # Increase plot size and resolution
     candidates_clean = read_parquet_files_from_gcs_directory(
         input_candidates_path, columns=EVALUATION_FEATURES
-    )
-    candidates_clean = candidates_clean.rename(
+    ).rename(
         columns={
-            "item_id": "item_id_candidate",
-            "offer_subcategory_id": "offer_subcategory_id_candidate",
+            "item_id": CANDIDATE_ID_COL,
+            "offer_subcategory_id": SUBCATEGORY_COL,
         }
     )
-
     linkage = read_parquet_files_from_gcs_directory(linkage_path)
     logger.info(f"linkage: {linkage.columns}")
     logger.info(f"candidates_clean: {candidates_clean.columns}")
+
+    flagged = flag_matched_candidates(candidates_clean, linkage)
+    metrics = compute_matching_metrics(flagged)
+    subcat_metrics = compute_subcategory_metrics(flagged)
+    logger.info(f"{linkage_type} evaluation metrics: {metrics}")
+
     paths = build_evaluation_paths(linkage_type)
     logger.info(f"paths: {paths}")
-    evaluate_matching(
-        candidates_clean,
-        linkage,
-        output_file=paths["evaluation_plots"],
+    plot_graphs(metrics, flagged, output_file=paths["evaluation_plots"])
+    plot_subcat_graphs(
+        subcat_metrics, output_file=paths["subcategory_evaluation_plots"]
     )
-    evaluate_matching_by_subcategory(
-        candidates_clean,
-        linkage,
-        output_file=paths["subcategory_evaluation_plots"],
-    )
+    subcat_metrics.to_csv(paths["subcategory_metrics"], index=False)
 
-    connect_remote_mlflow()
-    experiment = get_mlflow_experiment(EXPERIMENT_NAME)
-    with open(f"{MLFLOW_RUN_ID_FILENAME}.txt", mode="r") as file:
-        run_id = file.read()
-    with mlflow.start_run(
-        experiment_id=experiment.experiment_id, run_id=run_id, run_name=RUN_NAME
-    ):
-        mlflow.log_artifact(
-            "plots",
-            artifact_path="",
+    # Counts are logged by link_items.py from the same files: only the rates here.
+    with start_linkage_run():
+        mlflow.log_metrics(
+            {
+                f"{linkage_type}_{name}": value
+                for name, value in metrics.items()
+                if name.endswith("_pct")
+            }
         )
-
-    return
+        mlflow.log_artifact("plots", artifact_path="")
 
 
 if __name__ == "__main__":

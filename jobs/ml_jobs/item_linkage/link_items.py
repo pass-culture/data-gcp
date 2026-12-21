@@ -1,5 +1,4 @@
 import multiprocessing as mp
-import os
 from typing import List, Optional, Tuple
 
 import mlflow
@@ -9,16 +8,13 @@ import typer
 from loguru import logger
 
 from constants import (
-    EXPERIMENT_NAME,
     MATCHES_REQUIRED,
     MATCHING_FEATURES,
     METADATA_FEATURES,
-    MLFLOW_RUN_ID_FILENAME,
-    RUN_NAME,
 )
 from utils.common import read_parquet_files_from_gcs_directory
 from utils.gcs_utils import upload_parquet
-from utils.mlflow_tools import connect_remote_mlflow, get_mlflow_experiment
+from utils.mlflow_tools import start_linkage_run
 
 app = typer.Typer()
 
@@ -272,6 +268,37 @@ def extract_unmatched_elements(
     return unmatched_elements
 
 
+def build_linkage_metrics(
+    linkage_type: str,
+    sources_count: int,
+    candidates_count: int,
+    linkage_final: pd.DataFrame,
+    tied_offers_count: int,
+) -> dict[str, float]:
+    """
+    Counts of one linkage step, named for MLflow metrics.
+
+    Args:
+        linkage_type (str): Type of linkage (product/offer), used as name prefix.
+        sources_count (int): Number of source items.
+        candidates_count (int): Number of candidate items.
+        linkage_final (pd.DataFrame): Final linkage, one row per (source, candidate).
+        tied_offers_count (int): Candidates kept with several best-score matches.
+
+    Returns:
+        dict[str, float]: Metric name -> value.
+    """
+    return {
+        f"{linkage_type}_sources_count": sources_count,
+        f"{linkage_type}_candidates_count": candidates_count,
+        f"{linkage_type}_linked_offers_count": linkage_final[
+            "item_id_candidate"
+        ].nunique(),
+        f"{linkage_type}_linked_pairs_count": len(linkage_final),
+        f"{linkage_type}_tied_offers_count": tied_offers_count,
+    }
+
+
 @app.command()
 def main(
     linkage_type: str = typer.Option(default=..., help="Type of linkage to perform"),
@@ -357,28 +384,16 @@ def main(
     unmatched_elements = extract_unmatched_elements(candidates, linkage_final)
     logger.info(f"Unmatched elements: {len(unmatched_elements)}")
 
-    connect_remote_mlflow()
-    experiment = get_mlflow_experiment(EXPERIMENT_NAME)
-    run_id_file = f"{MLFLOW_RUN_ID_FILENAME}.txt"
-    if os.path.exists(run_id_file):
-        with open(run_id_file, mode="r") as file:
-            run_id = file.read()
-    else:
-        run_id = None
-    with mlflow.start_run(
-        experiment_id=experiment.experiment_id, run_name=RUN_NAME, run_id=run_id
-    ):
-        run_id = mlflow.active_run().info.run_id
-        with open(f"{MLFLOW_RUN_ID_FILENAME}.txt", mode="w") as file:
-            file.write(run_id)
-        mlflow.log_params(
-            params={
-                f"sources_ {linkage_type}_count": len(sources),
-                f"candidates_ {linkage_type}_count": len(candidates),
-                f"linkage_{linkage_type}_count": len(linkage_final),
-                f"duplicated_matches_{linkage_type}_count": num_duplicate_matches,
-            }
-        )
+    metrics = build_linkage_metrics(
+        linkage_type=linkage_type,
+        sources_count=len(sources),
+        candidates_count=len(candidates),
+        linkage_final=linkage_final,
+        tied_offers_count=num_duplicate_matches,
+    )
+    logger.info(f"Linkage metrics: {metrics}")
+    with start_linkage_run():
+        mlflow.log_metrics(metrics)
     upload_parquet(dataframe=linkage_final, gcs_path=f"{output_path}/data.parquet")
     upload_parquet(
         dataframe=unmatched_elements, gcs_path=f"{unmatched_elements_path}/data.parquet"

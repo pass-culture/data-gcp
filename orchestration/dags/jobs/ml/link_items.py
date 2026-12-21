@@ -71,6 +71,7 @@ DAG_CONFIG = {
         "INPUT_CANDIDATES_TABLE": f"{DATE}_input_candidates_data",
         "LINKED_PRODUCT_TABLE": "linked_product",
         "LINKED_OFFER_TABLE": "linked_offer",
+        "LINKED_IDENTIFIER_TABLE": "linked_identifier",
         "ITEM_MAPPING_TABLE": "item_offer_mapping",
     },
     "PARAMS": {
@@ -151,6 +152,14 @@ with DAG(
         # link and stay out of the candidates pool. Every other method is relinked.
         # Only PRESERVABLE_LINK_METHODS are accepted (validated at trigger time).
         # Default: product links are kept; pass [] to recompute them as well.
+        # EAN/ISBN identifier linkage. off: no identifier link. shadow: links are
+        # computed into sandbox.linked_identifier only. live: they also take
+        # priority in the mapping and leave the ML candidates pool.
+        "identifier_linkage": Param(
+            default="shadow",
+            type="string",
+            enum=["off", "shadow", "live"],
+        ),
         "preserved_link_methods": Param(
             default=DAG_CONFIG["PARAMS"]["PRESERVABLE_LINK_METHODS"],
             type="array",
@@ -180,6 +189,27 @@ with DAG(
                     IMPORT_LINKAGE_SQL_PATH / "prepare_linkage_tables.sql"
                 ).as_posix(),
                 "useLegacySql": False,
+            }
+        },
+        params={"ml_linkage_dataset": BIGQUERY_ML_LINKAGE_DATASET},
+    )
+
+    # ---------------------------------------------------------------------
+    # 0b) IDENTIFIER (EAN/ISBN) LINKS
+    # ---------------------------------------------------------------------
+    link_identifier = BigQueryInsertJobOperator(
+        project_id=GCP_PROJECT_ID,
+        task_id="link_identifier",
+        configuration={
+            "query": {
+                "query": (IMPORT_LINKAGE_SQL_PATH / "link_identifier.sql").as_posix(),
+                "useLegacySql": False,
+                "destinationTable": {
+                    "projectId": GCP_PROJECT_ID,
+                    "datasetId": BIGQUERY_SANDBOX_DATASET,
+                    "tableId": DAG_CONFIG["BIGQUERY"]["LINKED_IDENTIFIER_TABLE"],
+                },
+                "writeDisposition": "WRITE_TRUNCATE",
             }
         },
         params={"ml_linkage_dataset": BIGQUERY_ML_LINKAGE_DATASET},
@@ -555,6 +585,7 @@ with DAG(
     (
         start
         >> prepare_linkage_tables
+        >> link_identifier
         >> import_data_group
         >> export_data_group
         >> gce_instance_start

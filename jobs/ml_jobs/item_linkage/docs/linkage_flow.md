@@ -134,6 +134,30 @@ Every code in both models passes the EAN-13 check digit (macro `ean13_is_valid`)
 never identify a traded product (macro `is_product_ean_prefix`: `02`, `04`, `2`, `977`, `98`, `99`). The macros are
 in `macros/function_utils/ean_identifier.sql`.
 
+#### Cases left without an identifier
+
+These offers get no identifier link, so they go through the ML matching like any offer without identifier. Volumes are
+orders of magnitude on prod; "—" means not measured.
+
+| Case | Offers | Why |
+|---|---|---|
+| Valid code in the description of an offer outside the 5 physical-goods subcategories | ~19k | the description is only read for the 5 physical-goods subcategories |
+| · `SUPPORT_PHYSIQUE_FILM` | ~10k | |
+| · `MATERIEL_ART_CREATIF` | ~8k | |
+| · `ACHAT_INSTRUMENT` | ~1k | |
+| · other subcategories (subscriptions, cards, VOD...) | ~150 | their numbers are rarely product codes |
+| Several distinct valid codes in the description | — | the code cannot be chosen safely |
+| Code written with separators in the description (`978-2-07-061275-8`) | — | non-digit characters split it into several numbers, so no 13-digit run is found |
+| Field ISBN-10 with a wrong check digit, or field code in a non-product range | ~2k | the field gives nothing; the description is then read if the offer is eligible, which recovers a few of them |
+
+`SUPPORT_PHYSIQUE_FILM`, `MATERIEL_ART_CREATIF` and `ACHAT_INSTRUMENT` carry real product codes (DVDs, art supplies,
+instruments), but few of them are backend products. Reading their descriptions only to group offers sharing a code
+into an `ean-<ean13>` item, never to link them to a product, is a possible extension.
+
+`ml_linkage__offer_identifier` has a wider scope than the linkage: it also holds offers in event series and offers
+that are not in `global_offer` (~200k offers on prod). `link_identifier.sql` only keeps offers of `global_offer`
+with no backend product and outside event series, so counts of the dbt table are higher than the identifier links.
+
 ### Sources (truth): `linkage_item_sources_data.sql`
 
 - **Rows:** offers from `global_offer` with `offer_product_id is not null`, keeping one offer per `product-*` item (the

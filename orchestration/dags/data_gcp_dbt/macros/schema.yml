@@ -106,3 +106,41 @@ macros:
 
   - name: custom_incremental_config
     description: "materialize incremental models as views in CI"
+
+  - name: ean13_check_digit
+    description: |
+      Check digit (0-9) of an EAN-13, computed from the first 12 digits of `code`
+      (weights 1, 3, 1, 3...). Used by `ean13_is_valid` and `isbn10_to_ean13`.
+    arguments:
+      - name: code
+        description: SQL expression of a STRING whose first 12 characters are digits.
+        type: string
+
+  - name: ean13_is_valid
+    description: |
+      True when `code` is exactly 13 digits and its last digit is the EAN-13 check digit.
+      Returns false, never null, for null or malformed input.
+    arguments:
+      - name: code
+        description: SQL expression of a STRING (already stripped of spaces and dashes).
+        type: string
+
+  - name: isbn10_to_ean13
+    description: |
+      Converts a valid ISBN-10 into its EAN-13: `978` + the first 9 digits + the EAN-13 check digit.
+      The ISBN-10 check digit (weights 10 to 1, modulo 11, `X` or `x` = 10) must be correct; otherwise,
+      or for any other input, returns null.
+    arguments:
+      - name: code
+        description: SQL expression of a STRING (already stripped of spaces and dashes).
+        type: string
+
+  - name: is_product_ean_prefix
+    description: |
+      False for EAN-13 ranges that never identify a traded product: restricted and in-store codes
+      (`02`, `04`, `2`), ISSN (`977`), coupons and receipts (`98`, `99`). Apply it to codes that
+      already passed `ean13_is_valid`.
+    arguments:
+      - name: code
+        description: SQL expression of a 13-digit STRING.
+        type: string

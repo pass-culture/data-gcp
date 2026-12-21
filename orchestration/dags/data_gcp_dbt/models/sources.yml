@@ -398,4 +398,3 @@ sources:
       {%- endif -%}
     tables:
       - name: cohort_unified_timezone_versioned
-      - name: installs

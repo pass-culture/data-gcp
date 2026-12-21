@@ -53,6 +53,7 @@ DAG_CONFIG = {
         "BASE": "data-gcp/jobs/ml_jobs/item_linkage/",
         "INPUT_SOURCES": "sources_data",
         "INPUT_CANDIDATES": "candidates_data",
+        "IDENTIFIER_LINKS": "identifier_links",
         "SOURCES_CLEAN": "sources_clean",
         "CANDIDATES_CLEAN": "candidates_clean",
         "PRODUCT_SOURCES_READY": "product_sources_ready",
@@ -302,6 +303,29 @@ with DAG(
                     "destinationUris": os.path.join(
                         DAG_CONFIG["BASE_PATHS"]["STORAGE"],
                         DAG_CONFIG["DIRS"]["INPUT_CANDIDATES"],
+                        "data-*.parquet",
+                    ),
+                }
+            },
+        )
+
+        # Identifier links of this run, read by the evaluation against the
+        # identifier reference (empty when identifier_linkage is off).
+        export_identifier_bq = BigQueryInsertJobOperator(
+            project_id=GCP_PROJECT_ID,
+            task_id="export_identifier_bq",
+            configuration={
+                "extract": {
+                    "sourceTable": {
+                        "projectId": GCP_PROJECT_ID,
+                        "datasetId": BIGQUERY_SANDBOX_DATASET,
+                        "tableId": DAG_CONFIG["BIGQUERY"]["LINKED_IDENTIFIER_TABLE"],
+                    },
+                    "compression": None,
+                    "destinationFormat": "PARQUET",
+                    "destinationUris": os.path.join(
+                        DAG_CONFIG["BASE_PATHS"]["STORAGE"],
+                        DAG_CONFIG["DIRS"]["IDENTIFIER_LINKS"],
                         "data-*.parquet",
                     ),
                 }

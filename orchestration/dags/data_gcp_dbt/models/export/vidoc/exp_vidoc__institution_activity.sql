@@ -9,6 +9,7 @@ select
     total_engaged_institutions,
     total_ever_credited_institutions,
     total_deposit,
+    cumulative_deposit,
     cumulative_amount_spent,
     cumulative_reimbursed_amount,
     region_code

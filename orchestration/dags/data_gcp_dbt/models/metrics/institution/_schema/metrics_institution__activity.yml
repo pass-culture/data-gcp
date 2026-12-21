@@ -54,6 +54,9 @@ models:
       - name: total_deposit
         description: "{{ doc('column__metrics__total_deposit') }}"
         data_type: FLOAT64
+      - name: cumulative_deposit
+        description: "{{ doc('column__metrics__cumulative_deposit') }}"
+        data_type: FLOAT64
       - name: total_amount_spent
         description: "{{ doc('column__metrics__total_amount_spent') }}"
         data_type: FLOAT64

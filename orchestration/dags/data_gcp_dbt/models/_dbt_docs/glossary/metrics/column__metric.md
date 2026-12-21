@@ -361,6 +361,10 @@ Number of institutions of the territory credited at least once since the general
 Credit granted to the institutions of the territory for the row's scholar year (sum of all their educational deposits of that year), repeated on every month of the scholar year.
 {% enddocs %}
 
+{% docs column__metrics__cumulative_deposit %}
+Credit opened to the institutions of the territory since the start of the row's scholar year. When the scholar year is credited in two parts, the January to August part is only counted from January; equal to total_deposit otherwise, and from January on.
+{% enddocs %}
+
 {% docs column__metrics__total_amount_spent %}
 Total amount spent (consumed) by the institutions of the territory during the specified month and school year.
 {% enddocs %}

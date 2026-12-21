@@ -9,7 +9,8 @@ with
             sum(total_institutions) as total_institutions,
             sum(total_engaged_institutions) as total_engaged_institutions,
             sum(total_ever_credited_institutions) as total_ever_credited_institutions,
-            sum(total_deposit) as total_deposit
+            sum(total_deposit) as total_deposit,
+            sum(cumulative_deposit) as cumulative_deposit
         from {{ ref("metrics_institution__activity") }}
         where partition_month < date_trunc(date('{{ ds() }}'), month)
         group by
@@ -49,6 +50,7 @@ with
                 activity.total_ever_credited_institutions, 0
             ) as total_ever_credited_institutions,
             coalesce(activity.total_deposit, 0) as total_deposit,
+            coalesce(activity.cumulative_deposit, 0) as cumulative_deposit,
             coalesce(bookings.cumulative_amount_spent, 0) as cumulative_amount_spent,
             coalesce(
                 bookings.cumulative_reimbursed_amount, 0
@@ -73,6 +75,7 @@ select
     joined.total_engaged_institutions,
     joined.total_ever_credited_institutions,
     joined.total_deposit,
+    joined.cumulative_deposit,
     joined.cumulative_amount_spent,
     joined.cumulative_reimbursed_amount,
     if(

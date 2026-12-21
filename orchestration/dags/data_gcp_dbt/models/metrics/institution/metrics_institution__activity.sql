@@ -11,6 +11,7 @@ select
     ic.total_engaged_institutions,
     ic.total_ever_credited_institutions,
     ic.total_deposit,
+    ic.cumulative_deposit,
     du.total_amount_spent,
     du.total_bookings,
     du.cumulative_total_amount_spent,

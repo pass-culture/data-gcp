@@ -1,0 +1,306 @@
+# Item linkage flow
+
+Item linkage groups offers that sell the same work into one **item**, identified by `item_id`. An offer is linked in
+one of two ways:
+- to an existing **backend product**: the offer gets that product's item;
+- to **other offers** with no product: together they form a cluster item.
+
+The flow runs weekly in the Airflow DAG `link_items`. It reads offers from BigQuery, runs the matching job on a GCE VM,
+and writes `ml_linkage_<env>.item_offer_mapping`. dbt reads that table to set `item_id` on every offer.
+
+---
+
+## Overview
+
+```mermaid
+flowchart TD
+    subgraph BQ_IN["BigQuery inputs"]
+        GO[("analytics.global_offer")]
+        EMB[("ml_semantic_embedding.all_items_offer_names_128")]
+        PREV[("ml_linkage.item_offer_mapping<br/>(previous run)")]
+    end
+
+    PREP["prepare_linkage_tables<br/>create mapping table / columns if missing"]
+    SRC["import_sources<br/>sources: offers with a backend product"]
+    CAND["import_candidates<br/>candidates: offers without a backend product"]
+
+    PREP --> PREV
+    GO --> SRC
+    EMB --> SRC
+    GO --> CAND
+    EMB --> CAND
+    PREV --> CAND
+
+    SRC --> GCS[("GCS parquet")]
+    CAND --> GCS
+
+    subgraph VM["GCE VM: Python job"]
+        PP["preprocess.py<br/>clean text · edition / oeuvre · L2-normalized vectors"]
+        subgraph PW["Product workflow"]
+            P1["prepare_tables.py --linkage-type product<br/>candidates in synchro subcategories"]
+            P2["build_semantic_space.py<br/>LanceDB index of the sources"]
+            P3["linkage_candidates.py<br/>ANN: candidate → sources"]
+            P4["link_items.py<br/>Jaro-Winkler(oeuvre) ≥ 0.90"]
+        end
+        subgraph OW["Offer workflow"]
+            O1["prepare_tables.py --linkage-type offer<br/>other subcategories + product leftovers"]
+            O2["build_semantic_space.py<br/>LanceDB index of these candidates"]
+            O3["linkage_candidates.py<br/>ANN: candidate → candidates"]
+            O4["link_items.py<br/>Jaro-Winkler(oeuvre) ≥ 0.95"]
+            O5["assign_linked_ids.py<br/>connected components → cluster ids"]
+        end
+        PP --> P1 --> P2 --> P3 --> P4
+        P4 -- "unmatched candidates" --> O1
+        PP --> O1 --> O2 --> O3 --> O4 --> O5
+    end
+
+    GCS --> PP
+    P4 --> LP[("sandbox.linked_product")]
+    O5 --> LO[("sandbox.linked_offer")]
+
+    LP --> MAP["build_mapping.sql<br/>one row per offer"]
+    LO --> MAP
+    PREV --> MAP
+    MAP --> IOM[("ml_linkage.item_offer_mapping")]
+    IOM --> DBT["dbt int_applicative__offer_item_id"]
+    DBT --> GO
+```
+
+The arrow from dbt back to `global_offer` closes the loop: the next run starts from the `item_id` values that this run
+produced.
+
+---
+
+## Identifiers
+
+### `item_id` formats
+
+| Format | Meaning | Set by |
+|---|---|---|
+| `product-<product_id>` | the offer belongs to a backend product's item | dbt: from the backend `offer_product_id`, or from the mapping (product linkage) |
+| `event-<event_series_id>` | the offer belongs to an event series | dbt |
+| `item_cluster_o<offer_id>` | the offer belongs to a cluster of offers. `<offer_id>` is the smallest numeric offer id in the cluster | `assign_linked_ids.py`, through the mapping |
+| `offer-<offer_id>` | the offer is not linked: it is its own item | dbt fallback |
+
+The prefix gives the **target** of the link. The heuristic that made it is in `link_method` (see
+[Mapping](#mapping)).
+
+### Ids along the pipeline
+
+| Table | Id columns | Format |
+|---|---|---|
+| `tmp.<ts>_input_sources_table` | `item_id` | `product-<product_id>` |
+| `tmp.<ts>_input_candidates_data` | `item_id` | always `offer-<offer_id>` |
+| `sandbox.linked_product` | `item_id_candidate` → `item_id_synchro` | `offer-<offer_id>` → `product-<product_id>` |
+| `sandbox.linked_offer` | `item_id_candidate` → `new_item_id` | `offer-<offer_id>` → `item_cluster_o<offer_id>` |
+| `ml_linkage.item_offer_mapping` | `offer_id`, `item_id` | raw offer id (STRING, no prefix), `product-*` or `item_cluster_o*` |
+
+---
+
+## Inputs
+
+### Sources (truth): `linkage_item_sources_data.sql`
+
+- **Rows:** offers from `global_offer` with `offer_product_id is not null`, keeping one offer per `product-*` item (the
+  one with the highest `performer` in sort order).
+- **Embedding:** the item's offer-name embedding (128 dimensions), from `all_items_offer_names_128`. The inner join
+  drops items that have no embedding.
+- **Columns:** `item_id`, `embedding`, `offer_name`, `offer_description`, `performer`, `offer_subcategory_id`.
+
+### Candidates: `linkage_item_candidates_data.sql`
+
+An offer from `global_offer` is a candidate when all of these hold:
+- it has **no backend product**: `offer_product_id is null`;
+- it is **not in an event series**: `item_id not like 'event-%'`;
+- its link in the previous mapping is **open for recomputation**: it has no `link_method` (never linked), or its
+  `link_method` is in the DAG param `relink_methods`.
+
+Every candidate is sent as `offer-<offer_id>`, whatever its current `item_id`. The embedding is joined on the
+offer's current `item_id`, and candidates without an embedding are dropped. The `booking_count` column (from
+`global_booking`) is only used for evaluation.
+
+---
+
+## Preprocessing: `preprocess.py`
+
+This step runs on both sources and candidates.
+
+**Text cleaning**
+- **`offer_name`, `offer_description`, `performer`:** lowercased, trimmed, with punctuation and accents removed.
+- **Missing `performer`:** becomes `unkn`.
+
+**Edition and oeuvre**
+- **`edition`:** a volume number extracted from the cleaned name, from patterns like `tome 5`, `t4`, `vol 2`,
+  `episode 3` or `n 7`.
+- **`oeuvre`:** the cleaned name with the edition patterns and any trailing number removed. Matching compares this
+  field.
+
+**Vectors**
+- **Dropped:** rows whose embedding is all zeros.
+- **Kept:** each embedding is checked to be 128-dimensional, then L2-normalized into `vector`.
+
+---
+
+## Product workflow
+
+The product workflow links candidates to backend products.
+
+1. **Scope** (`prepare_tables.py`): candidates whose `offer_subcategory_id` is a synchro subcategory: `LIVRE_PAPIER`,
+   `SUPPORT_PHYSIQUE_MUSIQUE_CD`, `SUPPORT_PHYSIQUE_MUSIQUE_VINYLE`, `SEANCE_CINE`.
+2. **Index** (`build_semantic_space.py`): the sources go into a LanceDB IVF-PQ index (cosine distance, 16 sub-vectors;
+   1,500 partitions in prod, 128 elsewhere).
+3. **Retrieval** (`linkage_candidates.py`): for each candidate, the job looks for sources:
+   - with the **same `edition`**: equal values, or both null;
+   - with the **same `offer_subcategory_id`**;
+   - at a **cosine distance ≤ 0.1** (`nprobes = 5`, `refine_factor = 10`, no cap on the number of neighbours).
+4. **Matching** (`link_items.py`):
+   - **Score:** each retrieved pair gets a Jaro-Winkler score on `oeuvre`. A pair is a match when the score is
+     ≥ 0.90.
+   - **Edition guard:** a pair whose two editions are both known and different is dropped.
+   - **Best match:** for each candidate, only the pairs with its highest score are kept. A tie keeps several products.
+5. **Outputs:**
+   - the matches go to `sandbox.linked_product`;
+   - candidates with no match are passed to the offer workflow as "unmatched elements";
+   - `evaluate.py` logs counts and evaluation plots to MLflow (`item_linkage_v2.0_<env>`).
+
+## Offer workflow
+
+The offer workflow groups candidates that have no product into clusters.
+
+1. **Scope** (`prepare_tables.py`): candidates **outside** the synchro subcategories, plus the candidates the product
+   workflow did not match.
+2. **Index:** these candidates themselves go into a LanceDB index.
+3. **Retrieval:** each candidate is compared with the other candidates, using the same filters as the product
+   workflow (edition, subcategory, cosine distance ≤ 0.1).
+4. **Matching:** a pair matches when Jaro-Winkler on `oeuvre` is ≥ 0.95. The edition guard and the best-score rule
+   apply as in the product workflow.
+5. **Clustering** (`assign_linked_ids.py`):
+   - **Graph:** the matched pairs are the edges of a graph, and each connected component becomes a cluster.
+   - **Id:** a cluster's id is `item_cluster_o<offer_id>`, where `<offer_id>` is its smallest numeric offer id. The id
+     stays the same while that offer is in the cluster: when newer offers join, the oldest offer is still the anchor;
+     when clusters merge, the oldest anchor wins.
+   - **Kept:** only components with at least 2 offers. Self-pairs are removed.
+6. **Outputs:** one row per (offer, cluster) in `sandbox.linked_offer`, and evaluation results in MLflow.
+
+---
+
+## Mapping
+
+`build_mapping.sql` writes `ml_linkage_<env>.item_offer_mapping` with **one row per offer**.
+
+| Column | Content |
+|---|---|
+| `offer_id` | raw offer id (STRING, no prefix) |
+| `item_id` | `product-<product_id>` or `item_cluster_o<offer_id>` |
+| `link_method` | the heuristic that made the link |
+| `linked_at` | date of the run that made the link |
+
+Rows come from three branches. When an offer appears in more than one, the lowest `link_priority` wins. Remaining ties
+are broken on the highest `item_id`.
+
+| Branch | `link_method` | `link_priority` | `linked_at` |
+|---|---|---|---|
+| previous mapping rows whose `link_method` is **not** in `relink_methods` | unchanged | 0 | unchanged |
+| `sandbox.linked_product` | `product_linkage` | 1 | run date |
+| `sandbox.linked_offer` | `offer_clustering` | 2 | run date |
+
+The table is fully rewritten at each run (`WRITE_TRUNCATE`), and each run writes the complete set of links: new links,
+plus the links that were carried over.
+
+### Recomputed links and carried-over links
+
+The DAG param `relink_methods` lists the heuristics that each run recomputes. The default is
+`["product_linkage", "offer_clustering"]`.
+
+- **Methods in the list:** their offers go back into the candidates pool as `offer-<offer_id>` and are matched again.
+  If nothing about the offer or its match has changed, it gets the same `item_id` as before. The result is
+  idempotent, and a link that is no longer valid can be corrected.
+- **Methods not in the list:** their offers are not candidates. Their previous row is copied unchanged, including
+  `linked_at`.
+
+```mermaid
+flowchart TD
+    A["Offer: no backend product, not an event"] --> K{"Previous link_method set<br/>and NOT in relink_methods?"}
+    K -- yes --> R0["previous row kept<br/>same item_id, link_method, linked_at"]
+    K -- "no / never linked" --> C["candidate as offer-&lt;offer_id&gt;"]
+    C --> D{"Synchro subcategory and<br/>matched to a product?"}
+    D -- yes --> R1["product-&lt;product_id&gt;<br/>product_linkage"]
+    D -- no --> E{"In a cluster of ≥ 2 offers?"}
+    E -- yes --> R2["item_cluster_o&lt;offer_id&gt;<br/>offer_clustering"]
+    E -- no --> R3["no mapping row"]
+```
+
+**Keep `offer_clustering` in `relink_methods`.** The offer workflow only compares candidates with each other, so
+offers left out of the pool cannot attract new copies of the same work into their cluster.
+
+---
+
+## Final `item_id`: dbt `int_applicative__offer_item_id`
+
+For each offer, the first rule that applies sets the `item_id`:
+
+| # | Rule | `item_id` |
+|---|---|---|
+| 1 | the backend attached a product (`offer_product_id`) | `product-<offer_product_id>` |
+| 2 | the offer is in an event series | `event-<event_series_id>` |
+| 3 | the offer has a row in `item_offer_mapping` | the mapping's `item_id` |
+| 4 | otherwise | `offer-<offer_id>` |
+
+The result reaches `global_offer.item_id`. The next run of the linkage DAG reads it from there.
+
+---
+
+## DAG `link_items`
+
+```mermaid
+flowchart LR
+    S["start"] --> PT["prepare_linkage_tables"]
+    PT --> IS["import_sources"]
+    PT --> IC["import_candidates"]
+    IS --> ES["export_sources_bq"]
+    IC --> EC["export_candidates_bq"]
+    ES --> VM["gce_start_task → fetch_install_code"]
+    EC --> VM
+    VM --> PD["process_sources · process_candidates"]
+    PD --> PW["product_workflow<br/>prepare → index → candidates → link → load → evaluate"]
+    PW --> OW["offer_workflow<br/>prepare → index → candidates → link → assign ids → load → evaluate"]
+    OW --> EM["export_item_mapping"]
+    EM --> STOP["gce_stop_task"] --> E["end"]
+```
+
+**Tasks that run in BigQuery**
+- `prepare_linkage_tables` runs `prepare_linkage_tables.sql`. It creates `item_offer_mapping` if it is missing and
+  adds the `link_method` / `linked_at` columns if they are missing, so the candidates query can read them on the
+  first run.
+- `import_*` write to `tmp_<env>`.
+- `load_linked_*` write to `sandbox_<env>` (`WRITE_TRUNCATE`).
+- `export_item_mapping` writes to `ml_linkage_<env>` (`WRITE_TRUNCATE`).
+
+**Everything else** runs on the VM `linkage-item-<env>`, reading and writing parquet under
+`gs://<ml temp bucket>/linkage_item_<env>/linkage_<ts>/`.
+
+### Params
+
+| Param | Default | Effect |
+|---|---|---|
+| `branch` | `production` in prod, `master` elsewhere | code checked out on the VM |
+| `instance_type` | `n1-standard-2` dev · `n1-standard-8` stg · `n1-standard-32` prod | VM size |
+| `instance_name` | `linkage-item-<env>` | VM name |
+| `batch_size` | `100000` | rows per batch in the Python steps |
+| `relink_methods` | `["product_linkage", "offer_clustering"]` | heuristics recomputed by the run (see [Mapping](#mapping)) |
+
+**Examples**
+- `relink_methods=["offer_clustering"]` keeps the existing product links and recomputes only the clusters.
+- `relink_methods=[]` keeps every existing link and only matches offers that were never linked.
+
+---
+
+## Outputs
+
+| Output | Content | Consumer |
+|---|---|---|
+| `sandbox.linked_product` | offer → product pairs from the product workflow | `build_mapping.sql` |
+| `sandbox.linked_offer` | offer → cluster rows from the offer workflow | `build_mapping.sql` |
+| `ml_linkage.item_offer_mapping` | one row per linked offer: `offer_id`, `item_id`, `link_method`, `linked_at` | dbt `int_applicative__offer_item_id`, then the next linkage run |
+| `global_offer.item_id` | final item of every offer | recommendation, analytics, exports |
+| MLflow `item_linkage_v2.0_<env>` | counts and evaluation of both workflows | data science |

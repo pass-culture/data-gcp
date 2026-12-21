@@ -152,6 +152,23 @@ with DAG(
     end = EmptyOperator(task_id="end")
 
     # ---------------------------------------------------------------------
+    # 0) PREPARE TABLES READ BACK BY THE LINKAGE QUERIES
+    # ---------------------------------------------------------------------
+    prepare_linkage_tables = BigQueryInsertJobOperator(
+        project_id=GCP_PROJECT_ID,
+        task_id="prepare_linkage_tables",
+        configuration={
+            "query": {
+                "query": (
+                    IMPORT_LINKAGE_SQL_PATH / "prepare_linkage_tables.sql"
+                ).as_posix(),
+                "useLegacySql": False,
+            }
+        },
+        params={"ml_linkage_dataset": BIGQUERY_ML_LINKAGE_DATASET},
+    )
+
+    # ---------------------------------------------------------------------
     # 1) IMPORT DATA
     # ---------------------------------------------------------------------
     with TaskGroup(
@@ -516,7 +533,13 @@ with DAG(
     # ---------------------------------------------------------------------
     # DAG SEQUENCE
     # ---------------------------------------------------------------------
-    start >> import_data_group >> export_data_group >> gce_instance_start
+    (
+        start
+        >> prepare_linkage_tables
+        >> import_data_group
+        >> export_data_group
+        >> gce_instance_start
+    )
     (
         gce_instance_start
         >> fetch_install_code

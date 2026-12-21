@@ -70,6 +70,7 @@ sources:
       - name: zendesk_ticket
       - name: siren_data
       - name: siret_data
+      - name: user_address
 
 
   - name: raw
@@ -224,7 +225,6 @@ sources:
       - name: sendinblue_transactional
       - name: sensitive_item_recommendation
       - name: stdout
-      - name: user_address
       - name: raw_titelive_products
   - name: history
     schema: history_{{ var('ENV_SHORT_NAME') }}

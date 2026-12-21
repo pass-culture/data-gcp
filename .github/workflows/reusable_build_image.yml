@@ -117,7 +117,7 @@ jobs:
           fi
 
           # Add dev tag if dev environment
-          if [ "${TARGET_ENV}" == "dev" ]; then
+          if [ "${TARGET_ENV}" == "dev" ] || [ "${TARGET_ENV}" == "tst" ]; then
             tags="${tags}\n${IMAGE}:dev"
           fi
 

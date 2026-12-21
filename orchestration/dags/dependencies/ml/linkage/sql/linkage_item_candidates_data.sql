@@ -2,8 +2,11 @@
 -- Offers already linked stay in the pool and are linked again (idempotent if
 -- nothing changed), unless their link_method is listed in
 -- params.preserved_link_methods: those keep their link and are left out.
+-- When params.identifier_linkage is 'live', offers with an identifier link
+-- (sandbox.linked_identifier) are left out too: their item is decided by the
+-- identifier, so ML would be wasted on them.
 -- Every candidate is sent as offer-<offer_id>, whatever its current item_id
--- (product-*, item_cluster_*...).
+-- (product-*, item_cluster_*, ean-*...).
 with
     offers as (
         select
@@ -27,6 +30,13 @@ with
                     array<string> {{ params.preserved_link_methods | tojson }}
                 )
             )
+            {% if params.identifier_linkage == "live" %}
+                and not exists (
+                    select 1 as found
+                    from `{{ bigquery_sandbox_dataset }}.linked_identifier` li
+                    where li.offer_id = cast(go.offer_id as string)
+                )
+            {% endif %}
         qualify
             row_number() over (partition by go.offer_id order by go.performer desc) = 1
     ),

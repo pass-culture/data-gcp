@@ -68,6 +68,8 @@ sources:
       - name: zendesk_macro_usage
       - name: zendesk_survey_response
       - name: zendesk_ticket
+      - name: siren_data
+      - name: siret_data
 
 
   - name: raw
@@ -221,8 +223,6 @@ sources:
       - name: run_googleapis_com_stderr
       - name: sendinblue_transactional
       - name: sensitive_item_recommendation
-      - name: siren_data
-      - name: siret_data
       - name: stdout
       - name: user_address
       - name: raw_titelive_products

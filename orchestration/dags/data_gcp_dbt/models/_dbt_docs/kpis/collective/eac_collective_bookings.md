@@ -27,6 +27,8 @@ Two geographies are available; **the school geography is the vidoc default**.
 
 National totals are the same on both sides (except the venue departments masked by the secret).
 
+**[Observatory](../../observatory/index.md)** (public website): [`institution_activity`](../../models/export/observatory/description__exp_observatory__institution_activity.md), [`cultural_partner_booking`](../../models/export/observatory/description__exp_observatory__cultural_partner_booking.md) (by school territory, then by venue territory)
+
 ### Calculation
 
 All columns are monthly flows: sum the months of the scholar year (or up to the selected month for a year-to-date value).

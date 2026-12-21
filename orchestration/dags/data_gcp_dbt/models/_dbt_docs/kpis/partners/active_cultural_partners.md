@@ -30,6 +30,8 @@ Split by channel:
 
 [exp_vidoc_cultural_partner_activity](../../models/export/vidoc/description__exp_vidoc_cultural_partner_activity.md). Same KPIs as `external_reporting__cultural_partner` (`nombre_total_de_partenaire_actif_*`). The list of the partners active in the current month is [exp_vidoc_cultural_partner_list](../../models/export/vidoc/description__exp_vidoc_cultural_partner_list.md).
 
+**[Observatory](../../observatory/index.md)** (public website): [`cultural_partner_activity`](../../models/export/observatory/description__exp_observatory__cultural_partner_activity.md)
+
 ### Calculation
 
 Sum the columns over the desired dimensions. Each partner is counted once per row, so sums over departments and regions are exact.

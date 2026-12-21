@@ -9,4 +9,4 @@ select
     cast(total_eligible_students as int64) as total_eligible_students,
     cast(total_engaged_students as int64) as total_engaged_students
 from {{ ref("metrics_student__coverage") }}
-where partition_month < date_trunc(current_date(), month)
+where partition_month < date_trunc(date('{{ ds() }}'), month)

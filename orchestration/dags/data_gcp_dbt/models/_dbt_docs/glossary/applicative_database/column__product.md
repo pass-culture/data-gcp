@@ -20,7 +20,7 @@
 {% docs column__product_rayon %} Titelive shelf (`rayon`) of a book. {% enddocs %}
 {% docs column__product_release_date %} Release date of the product: publication date for books and music (`date_parution`, sent as `YYYY-MM-DD` or `DD/MM/YYYY`), release date for movies. NULL when the provider sends none. {% enddocs %}
 {% docs column__product_price %} Public price in euros sent by the provider (`prix_livre` for books, `prix_musique` for music); not the price of any offer. {% enddocs %}
-{% docs column__product_gtl_id %} Genre Tite Live (GTL) identifier of a book or music product, as sent by Titelive. Labels come from the GTL reference; an id absent from it leaves the labels NULL. {% enddocs %}
+{% docs column__product_gtl_id %} Genre Tite Live (GTL) identifier of a book or music product, as sent by Titelive, left-padded to 8 digits when the backend dropped the leading 0. Labels come from the GTL reference; an id absent from it leaves the labels NULL. {% enddocs %}
 {% docs column__product_allocine_id %} Allociné identifier of a cinema product. {% enddocs %}
 {% docs column__product_movie_visa %} Exploitation visa number of a movie (CNC). {% enddocs %}
 {% docs column__product_movie_runtime %} Runtime of a movie, in minutes. {% enddocs %}

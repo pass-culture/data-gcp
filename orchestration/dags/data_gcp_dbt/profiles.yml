@@ -148,3 +148,23 @@ CI:
       project: passculture-data-prod
       threads: 1
       type: bigquery
+    tst:
+      dataset: ci_tst
+      job_execution_timeout_seconds: 600
+      job_retries: 1
+      location: europe-west9
+      method: oauth
+      priority: interactive
+      project: pc-data-tst
+      threads: 1
+      type: bigquery
+    prd:
+      dataset: ci_prd
+      job_execution_timeout_seconds: 1200
+      job_retries: 4
+      location: europe-west9
+      method: oauth
+      priority: interactive
+      project: pc-data-prd
+      threads: 1
+      type: bigquery

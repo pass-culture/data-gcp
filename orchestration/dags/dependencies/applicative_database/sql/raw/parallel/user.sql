@@ -23,14 +23,16 @@ SELECT
 	, "user"."validatedBirthDate" AS user_validated_birth_date
 	, COALESCE("email" = CAST("id" AS varchar(255)) || '@email.supprime', FALSE) AS is_email_deleted
 	, ENCODE(
-    DIGEST(
-        LOWER(TRIM(COALESCE("firstName", ''))) || '|' ||
-        LOWER(TRIM(COALESCE("lastName", ''))) || '|' ||
-        COALESCE(CAST("dateOfBirth" AS TEXT), ''),
-        'sha256'
+    SHA256(
+        CONVERT_TO(
+            LOWER(TRIM(COALESCE("firstName", ''))) || '|' ||
+            LOWER(TRIM(COALESCE("lastName", ''))) || '|' ||
+            COALESCE(CAST("dateOfBirth" AS TEXT), ''),
+            'UTF8'
+        )
     ),
     'hex'
-	) AS user_identity_hash
+) AS user_identity_hash
 	, CASE
             WHEN "user"."schoolType" = \'PUBLIC_SECONDARY_SCHOOL\' THEN \'Collège public\'
             WHEN "user"."schoolType" = \'PUBLIC_HIGH_SCHOOL\' THEN \'Lycée public\'

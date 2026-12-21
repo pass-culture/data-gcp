@@ -1,7 +1,8 @@
 {#
     export_last_month(): last month of an export, 'YYYY-MM-01'.
     The dbt var export_last_month ('YYYY-MM') if set, else the month before the
-    run date. Shared by the observatory and data.gouv.fr exports.
+    run date. Used by the observatory export; data.gouv.fr cuts its months with
+    data_gouv_month_filter.
 #}
 {% macro export_last_month() %}
     {%- set run_date = modules.datetime.date.fromisoformat(ds()) -%}

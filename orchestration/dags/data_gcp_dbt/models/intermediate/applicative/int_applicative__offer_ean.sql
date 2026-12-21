@@ -10,11 +10,7 @@ with
             regexp_replace(isbn, r'[\\s\\-\\tA-Za-z]', '') as cleaned_isbn,
             length(regexp_replace(isbn, r'[\\s\\-\\tA-Za-z]', '')) as isbn_length,
             length(regexp_replace(offer_ean, r'[\\s\\-\\tA-Za-z]', '')) as ean_length,
-            case
-                when length(cast(titelive_gtl_id as string)) = 7
-                then concat('0', cast(titelive_gtl_id as string))
-                else cast(titelive_gtl_id as string)
-            end as normalized_gtl_id
+            {{ normalize_gtl_id("titelive_gtl_id") }} as normalized_gtl_id
         from {{ ref("int_applicative__extract_offer") }}
     ),
 

@@ -1,5 +1,5 @@
 ---
-title: Schools: activity and credit (export base)
+title: "Schools: activity and credit (export base)"
 description: Description of the `exp_base__institution_activity` table, the export base of `exp_vidoc__institution_activity`.
 ---
 

@@ -99,7 +99,7 @@ public.special_event_response: dateSubmitted, eventId, id, status, userId
 public.stock: beginningDatetime, bookingLimitDatetime, dateCreated, dateModified, dateModifiedAtLastProvider, features, fieldsUpdated, id, idAtProviders, isSoftDeleted, lastProviderId, offerId, price, priceCategoryId, quantity
 public.titelive_gtl_mapping: gtlId, gtlLabelLevel1, gtlLabelLevel2, gtlLabelLevel3, gtlLabelLevel4, gtlType
 public.trusted_device: dateCreated, deviceId, os, source, userId
-public.user: activity, address, city, civility, culturalSurveyFilledDate, culturalSurveyId, dateCreated, dateOfBirth, departementCode, email, id, isActive, isEmailValidated, lastConnectionDate, needsToFillCulturalSurvey, notificationSubscriptions, phoneValidationStatus, postalCode, roles, schoolType, validatedBirthDate
+public.user: activity, address, city, civility, culturalSurveyFilledDate, culturalSurveyId, dateCreated, dateOfBirth, departementCode, email, firstName, id, isActive, isEmailValidated, lastConnectionDate, lastName, needsToFillCulturalSurvey, notificationSubscriptions, phoneValidationStatus, postalCode, roles, schoolType, validatedBirthDate
 public.user_offerer: dateCreated, id, offererId, userId, validationStatus
 public.validation_rule_collective_offer_link: collectiveOfferId, id, ruleId
 public.validation_rule_collective_offer_template_link: collectiveOfferTemplateId, id, ruleId

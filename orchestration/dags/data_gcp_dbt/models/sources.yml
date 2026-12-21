@@ -22,9 +22,20 @@ sources:
     tables:
       - name: adage
       - name: adage_involved_student
+      - name: allocine_movie
+      - name: appfollow_ratings
+      - name: appfollow_reviews
+      - name: apple_download_stats
+      - name: appsflyer_cost_channel
       - name: contentful_entry
       - name: contentful_relationship
       - name: contentful_tag
+      - name: firebase_android_performance
+      - name: firebase_events
+      - name: firebase_institutional_events
+      - name: firebase_ios_performance
+      - name: firebase_pro_events
+      - name: google_download_stats
       - name: raw_dms_jeunes
       - name: raw_dms_pro
       - name: geo_iris
@@ -37,6 +48,8 @@ sources:
       - name: gsheet_instagram_campaign_tag
       - name: gsheet_ml_recommendation_sensitive_item
       - name: gsheet_tiktok_campaign_tag
+      - name: harvestr_messages
+      - name: instagram_post_detail
       - name: metabase_collection
       - name: metabase_core_user
       - name: metabase_document
@@ -46,6 +59,15 @@ sources:
       - name: metabase_report_dashboard_card
       - name: metabase_revision
       - name: metabase_view_log
+      - name: offer_types
+      - name: population_department
+      - name: qualtrics_answers
+      - name: qualtrics_opt_out_users
+      - name: subcategories
+      - name: tiktok_video_detail
+      - name: zendesk_macro_usage
+      - name: zendesk_survey_response
+      - name: zendesk_ticket
 
 
   - name: raw
@@ -59,7 +81,6 @@ sources:
       {%- else -%} passculture-data-ehp
       {%- endif -%}
     tables:
-      - name: allocine_movie
       - name: applicative_database_accessibility_provider
       - name: applicative_database_activation_code
       - name: applicative_database_action_history
@@ -187,23 +208,14 @@ sources:
       - name: applicative_database_venue_provider
       - name: applicative_database_venue_provider_external_urls
       - name: applicative_database_venue_registration
-      - name: appsflyer_cost_channel
       - name: brevo_transactional
-      - name: firebase_android_performance
-      - name: firebase_events
-      - name: firebase_institutional_events
-      - name: firebase_ios_performance
-      - name: firebase_pro_events
       - name: gsheet_eac_webinar
       - name: gsheet_instagram_campaign_tag
       - name: gsheet_ml_recommendation_sensitive_item
       - name: gsheet_fraudulent_device
       - name: gsheet_tiktok_campaign_tag
       - name: gsheet_company_contact
-      - name: instagram_post_detail
       - name: metabase_collection_taxonomy
-      - name: qualtrics_answers
-      - name: qualtrics_opt_out_users
       - name: qpi_answers_historical
       - name: qpi_answers_v4
       - name: run_googleapis_com_stderr
@@ -212,14 +224,7 @@ sources:
       - name: siren_data
       - name: siret_data
       - name: stdout
-      - name: subcategories
-      - name: tiktok_video_detail
-      - name: offer_types
-      - name: population_department
       - name: user_address
-      - name: zendesk_macro_usage
-      - name: zendesk_ticket
-      - name: zendesk_survey_response
       - name: raw_titelive_products
   - name: history
     schema: history_{{ var('ENV_SHORT_NAME') }}
@@ -375,8 +380,21 @@ sources:
       - name: qualtrics_exported_beneficiary_account
       - name: qualtrics_exported_venue_account
   - name: appsflyer_import
-    schema: appsflyer_import_{{ var('ENV_SHORT_NAME') }}
-    database: *env_source_project
+    schema: >
+      {%- if var('ENV_SHORT_NAME') in ['prd', 'prod'] -%}
+        appsflyer_import_prd
+      {%- elif var('ENV_SHORT_NAME') in ['dev', 'tst'] -%}
+        appsflyer_import_tst
+      {%- else -%}
+        appsflyer_import_stg
+      {%- endif -%}
+    database: >
+      {%- if var('ENV_SHORT_NAME') in ['prd', 'prod'] -%}
+        pc-data-prd
+      {%- elif var('ENV_SHORT_NAME') in ['dev', 'tst'] -%}
+        pc-data-tst
+      {%- else -%}
+        pc-data-stg
+      {%- endif -%}
     tables:
       - name: cohort_unified_timezone_versioned
-      - name: installs

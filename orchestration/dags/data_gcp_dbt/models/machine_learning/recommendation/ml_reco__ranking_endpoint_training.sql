@@ -1,7 +1,7 @@
 {{
     config(
         materialized="table",
-        tags=["weekly"],
+        tags=["weekly", "exclude_ci"],
         labels={"schedule": "weekly"},
     )
 }}

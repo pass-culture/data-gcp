@@ -102,12 +102,18 @@ def get_mlflow_experiment(experiment_name: str):
 
 
 @contextmanager
-def start_linkage_run() -> Iterator[mlflow.ActiveRun]:
+def start_linkage_run(new_run: bool = False) -> Iterator[mlflow.ActiveRun]:
     """Open the MLflow run shared by every step of one linkage run.
 
     The first step creates the run and writes its id to `RUN_ID_FILE` in the working
     directory of the VM; the following steps read the file and resume the same run.
+
+    Args:
+        new_run (bool): Start a new run even if `RUN_ID_FILE` exists. Used by the
+            first step of a DAG run, so a leftover file never resumes an old run.
     """
+    if new_run:
+        RUN_ID_FILE.unlink(missing_ok=True)
     connect_remote_mlflow()
     experiment = get_mlflow_experiment(EXPERIMENT_NAME)
     run_id = RUN_ID_FILE.read_text().strip() if RUN_ID_FILE.exists() else None

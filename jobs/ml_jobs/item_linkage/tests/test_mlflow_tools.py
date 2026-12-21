@@ -39,3 +39,13 @@ class TestStartLinkageRun:
 
         assert start_run.call_args.kwargs["run_id"] == "run-123"
         assert start_run.call_args.kwargs["experiment_id"] == "exp-1"
+
+    def test_new_run_ignores_a_leftover_run_id(self, tmp_path, monkeypatch):
+        patches, start_run = _patch_mlflow(tmp_path, monkeypatch, "run-new")
+        mlflow_tools.RUN_ID_FILE.write_text("run-old")
+        with patches[0], patches[1], patches[2]:
+            with mlflow_tools.start_linkage_run(new_run=True):
+                pass
+
+        assert start_run.call_args.kwargs["run_id"] is None
+        assert mlflow_tools.RUN_ID_FILE.read_text() == "run-new"

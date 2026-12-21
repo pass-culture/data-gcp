@@ -329,6 +329,17 @@ with DAG(
         retries=2,
     )
 
+    # Start the MLflow run of this DAG run and log its settings: the next VM
+    # steps log into the same run.
+    log_run_context = create_ssh_task(
+        task_id="log_run_context",
+        command="python log_run_context.py "
+        "--params '{{ params | tojson }}' "
+        "--dag-run-id '{{ run_id }}' ",
+        instance_name="{{ params.instance_name }}",
+        base_dir=DAG_CONFIG["DIRS"]["BASE"],
+    )
+
     # ---------------------------------------------------------------------
     # 4) PREPROCESS DATA (sources / candidates)
     # ---------------------------------------------------------------------
@@ -593,7 +604,7 @@ with DAG(
     (
         gce_instance_start
         >> fetch_install_code
-        # >> install_dependencies
+        >> log_run_context
         >> process_data_group
     )
 

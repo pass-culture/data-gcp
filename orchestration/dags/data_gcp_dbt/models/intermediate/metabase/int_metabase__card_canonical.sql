@@ -1,7 +1,7 @@
 with
     taxonomy as (
         select collection_id, tier, certified, in_scope
-        from {{ source("raw", "metabase_collection_taxonomy") }}
+        from {{ source("raw_eu9", "metabase_collection_taxonomy") }}
     ),
 
     dashboard_views as (

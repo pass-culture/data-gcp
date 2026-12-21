@@ -117,7 +117,7 @@
                 ) as reimbursement_month
             from {{ ref("mrt_global__collective_booking") }} as cb
             inner join
-                {{ source("raw", "applicative_database_educational_year") }} as ey
+                {{ source("raw_eu9", "applicative_database_educational_year") }} as ey
                 on cb.scholar_year = ey.scholar_year
             left join
                 {{ source("seed", "region_department") }} as rd
@@ -216,7 +216,7 @@
 
         scholar_year_months as (
             select ey.scholar_year, partition_month
-            from {{ source("raw", "applicative_database_educational_year") }} as ey
+            from {{ source("raw_eu9", "applicative_database_educational_year") }} as ey
             cross join
                 unnest(
                     generate_date_array(

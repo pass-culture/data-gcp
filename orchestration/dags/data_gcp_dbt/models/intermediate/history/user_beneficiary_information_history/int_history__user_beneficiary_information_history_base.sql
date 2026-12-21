@@ -35,7 +35,7 @@ with
                     "json_value(action_history_json_data, '" ~ json_path_city ~ "')",
                 )
             }} as normalized_address
-        from {{ source("raw", "applicative_database_action_history") }}
+        from {{ source("raw_eu9", "applicative_database_action_history") }}
         where
             true
             and action_type = 'INFO_MODIFIED'
@@ -76,7 +76,7 @@ with
                 )
             }}
             as normalized_address
-        from {{ source("raw", "applicative_database_beneficiary_fraud_check") }}
+        from {{ source("raw_eu9", "applicative_database_beneficiary_fraud_check") }}
         where
             true
             and type = 'PROFILE_COMPLETION'

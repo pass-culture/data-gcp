@@ -54,7 +54,7 @@
         {{ segment_config.is_secret_applicable }} as is_secret_applicable
     from {{ ref("external_reporting__" ~ model) }} as segment
     left join
-        {{ source("raw", "applicative_database_educational_year") }} as ey
+        {{ source("raw_eu9", "applicative_database_educational_year") }} as ey
         on segment.partition_month
         between date(ey.educational_year_beginning_date) and date(
             ey.educational_year_expiration_date

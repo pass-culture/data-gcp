@@ -1,1 +1,1 @@
-select * from {{ source("raw", "applicative_database_payment_status") }}
+select * from {{ source("raw_eu9", "applicative_database_payment_status") }}

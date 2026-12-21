@@ -18,6 +18,7 @@ select
     safe.parse_date(
         '%Y-%m-%d', regexp_extract(h.availability_datespan, r',([^)]+)')
     ) as highlight_availability_ending_date
-from {{ source("raw", "applicative_database_highlight_request") }} as hr
+from {{ source("raw_eu9", "applicative_database_highlight_request") }} as hr
 left join
-    {{ source("raw", "applicative_database_highlight") }} as h on hr.highlight_id = h.id
+    {{ source("raw_eu9", "applicative_database_highlight") }} as h
+    on hr.highlight_id = h.id

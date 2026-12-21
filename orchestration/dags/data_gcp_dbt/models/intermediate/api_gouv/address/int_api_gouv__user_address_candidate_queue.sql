@@ -23,7 +23,7 @@ with
             timestamp(user_creation_date) as address_declared_at,
             {{ user_full_address("user_address", "user_postal_code", "user_city") }}
             as user_full_address
-        from {{ source("raw", "applicative_database_user") }}
+        from {{ source("raw_eu9", "applicative_database_user") }}
         where coalesce(user_address, '') <> '' and user_postal_code is not null
     ),
 
@@ -57,7 +57,7 @@ select
     u.user_creation_date as user_creation_at
 from candidate
 inner join
-    {{ source("raw", "applicative_database_user") }} as u
+    {{ source("raw_eu9", "applicative_database_user") }} as u
     on candidate.user_id = u.user_id
 left join
     already_sent

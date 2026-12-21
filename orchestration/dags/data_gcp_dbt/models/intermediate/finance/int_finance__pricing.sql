@@ -1,1 +1,1 @@
-select * from {{ source("raw", "applicative_database_pricing") }}
+select * from {{ source("raw_eu9", "applicative_database_pricing") }}

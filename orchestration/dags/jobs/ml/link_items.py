@@ -590,7 +590,25 @@ with DAG(
             >> load_linked_offer_into_bq
             >> evaluate_offer
         )
-    # - ---------------------------------------------------------------------
+    # ---------------------------------------------------------------------
+    # 6b) EVALUATE THE ML LINKAGE AGAINST THE IDENTIFIER LINKS
+    # ---------------------------------------------------------------------
+    storage = DAG_CONFIG["BASE_PATHS"]["STORAGE"]
+    evaluate_identifier = create_ssh_task(
+        task_id="evaluate_identifier_reference",
+        command="uv run python evaluate_identifier.py "
+        f"--identifier-links-path {build_path(storage, DAG_CONFIG['DIRS']['IDENTIFIER_LINKS'])} "
+        f"--product-candidates-path {build_path(storage, DAG_CONFIG['DIRS']['PRODUCT_CANDIDATES_READY'])} "
+        f"--product-sources-path {build_path(storage, DAG_CONFIG['DIRS']['PRODUCT_SOURCES_READY'])} "
+        f"--product-retrieved-path {build_path(storage, DAG_CONFIG['FILES']('product')['LINKAGE_CANDIDATES'])} "
+        f"--product-links-path {build_path(storage, DAG_CONFIG['FILES']('product')['LINKED'])} "
+        f"--offer-candidates-path {build_path(storage, DAG_CONFIG['DIRS']['OFFER_CANDIDATES_READY'])} "
+        f"--offer-clusters-path {build_path(storage, DAG_CONFIG['FILES']('offer')['LINKED_W_ID'])} ",
+        instance_name="{{ params.instance_name }}",
+        base_dir=DAG_CONFIG["DIRS"]["BASE"],
+    )
+
+    # ---------------------------------------------------------------------
     #  7) Export item mapping to BigQuery
     # ---------------------------------------------------------------------
     export_item_mapping = BigQueryInsertJobOperator(
@@ -635,4 +653,10 @@ with DAG(
     product_workflow >> offer_workflow
 
     # then stop GCE and end
-    offer_workflow >> export_item_mapping >> gce_instance_stop >> end
+    (
+        offer_workflow
+        >> evaluate_identifier
+        >> export_item_mapping
+        >> gce_instance_stop
+        >> end
+    )

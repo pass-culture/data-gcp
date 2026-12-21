@@ -111,8 +111,7 @@ def test_link_new_products_to_artists(tmp_path):
             artist_music_platform_filepath=str(artist_music_platform_file),
             product_artist_link_filepath=str(product_artist_link_file),
             product_filepath=str(product_file),
-            wiki_base_path=str(tmp_path),
-            wiki_file_name="wiki.parquet",
+            wiki_file_path=str(tmp_path / "wiki.parquet"),  # dummy path
             output_delta_artist_file_path=str(output_delta_artist),
             output_delta_product_artist_link_filepath=str(output_delta_product_link),
         )
@@ -246,8 +245,7 @@ def test_remediates_existing_book_links_without_recreating_artists(tmp_path):
             artist_music_platform_filepath=str(artist_music_platform_file),
             product_artist_link_filepath=str(product_artist_link_file),
             product_filepath=str(product_file),
-            wiki_base_path=str(tmp_path),
-            wiki_file_name="wiki.parquet",
+            wiki_file_path=str(tmp_path / "wiki.parquet"),  # dummy path
             output_delta_artist_file_path=str(output_delta_artist),
             output_delta_product_artist_link_filepath=str(output_delta_product_link),
         )
@@ -321,8 +319,7 @@ def _run_book_linkage(tmp_path, command, artists, links, products):
             artist_music_platform_filepath=str(artist_music_platform_file),
             product_artist_link_filepath=str(product_artist_link_file),
             product_filepath=str(product_file),
-            wiki_base_path=str(tmp_path),
-            wiki_file_name="wiki.parquet",
+            wiki_file_path=str(tmp_path / "wiki.parquet"),  # dummy path
             output_delta_artist_file_path=str(output_delta_artist),
             output_delta_product_artist_link_filepath=str(output_delta_product_link),
         )

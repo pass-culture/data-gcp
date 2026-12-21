@@ -41,8 +41,15 @@ SOURCE_STRING_METADATA_COLUMNS = [
     "example_offer_name",
     "example_venue_id",
 ]
-SOURCE_PASSTHROUGH_METADATA_COLUMNS = [
+# Boolean flags stored as float32 (1.0 / 0.0, null -> 0.0), like the two_tower /
+# graph tables (`retrieval_vector/src/vector_database.py`), so the `params`
+# filters sent by the recommendation API (e.g. `{"is_geolocated": {"$eq": 1.0}}`)
+# resolve identically on every retrieval. A BOOL column would make LanceDB
+# reject the `is_geolocated = 1.0` filter expression.
+SOURCE_FLOAT_FLAG_METADATA_COLUMNS = [
     "is_geolocated",
+]
+SOURCE_PASSTHROUGH_METADATA_COLUMNS = [
     "booking_number",
     "booking_number_last_7_days",
     "booking_number_last_14_days",
@@ -65,6 +72,7 @@ SOURCE_PASSTHROUGH_METADATA_COLUMNS = [
 SOURCE_METADATA_COLUMNS = (
     SOURCE_TEXT_COLUMNS
     + SOURCE_STRING_METADATA_COLUMNS
+    + SOURCE_FLOAT_FLAG_METADATA_COLUMNS
     + SOURCE_PASSTHROUGH_METADATA_COLUMNS
 )
 
@@ -76,6 +84,7 @@ LANCEDB_COLUMNS = [
     "item_description",
     "search_text",
     *SOURCE_STRING_METADATA_COLUMNS,
+    *SOURCE_FLOAT_FLAG_METADATA_COLUMNS,
     *SOURCE_PASSTHROUGH_METADATA_COLUMNS,
 ]
 
@@ -91,7 +100,9 @@ def parquet_batch_generator(
     Each batch is reshaped to the LanceDB ``items`` schema (``LANCEDB_COLUMNS``):
     the embedding becomes a fixed-size ``float32`` ``vector`` column, the
     ``offer_*`` metadata is renamed / cast to string, ``search_text`` (name +
-    description) is derived to feed the full-text-search index, and the
+    description) is derived to feed the full-text-search index, boolean flags
+    (``is_geolocated``) are cast to ``float32`` 1.0 / 0.0 to match the
+    two_tower / graph tables and the API filters, and the
     ``recommendable_item`` metadata (booking numbers, ``search_group_name``,
     gtl, example offer/venue, dates, prices/coordinates, ...) is passed
     through as-is: it is already exported in the correct type (unix-epoch
@@ -134,6 +145,10 @@ def parquet_batch_generator(
             col: pc.fill_null(pc.cast(batch.column(col), pa.string()), "")
             for col in SOURCE_STRING_METADATA_COLUMNS
         }
+        float_flag_metadata = {
+            col: pc.fill_null(pc.cast(batch.column(col), pa.float32()), 0.0)
+            for col in SOURCE_FLOAT_FLAG_METADATA_COLUMNS
+        }
         # Booking numbers, dates and NUMERIC columns are passed through
         # as-is: their type is already correct in the BigQuery export (see
         # the `EXPORT DATA` query in the `create_semantic_db` DAG) and some
@@ -151,6 +166,7 @@ def parquet_batch_generator(
                 "item_description": item_description,
                 "search_text": search_text,
                 **string_metadata,
+                **float_flag_metadata,
                 **passthrough_metadata,
             }
         )
@@ -222,7 +238,9 @@ def create_index(lancedb_table: lancedb.Table) -> None:
      ``language="French"`` enables French stemming/stop-words;
     - Scalar indexes: BTREE on ``item_id`` for the fast query-item vector lookup,
       BITMAP on the low-cardinality ``category`` / ``subcategory_id`` /
-      ``search_group_name`` filters (used by the ``params`` filter input).
+      ``search_group_name`` filters, and BTREE on ``is_geolocated`` (LanceDB
+      does not support BITMAP on float columns), all used by the ``params``
+      filter input.
     """
     num_rows = lancedb_table.count_rows()
     vector_dim = lancedb_table.schema.field("vector").type.list_size
@@ -254,12 +272,14 @@ def create_index(lancedb_table: lancedb.Table) -> None:
 
     logger.info(
         "Creating scalar indexes on 'item_id', 'category', 'subcategory_id', "
-        "'search_group_name'"
+        "'search_group_name', 'is_geolocated'"
     )
     lancedb_table.create_scalar_index("item_id", index_type="BTREE")
     lancedb_table.create_scalar_index("category", index_type="BITMAP")
     lancedb_table.create_scalar_index("subcategory_id", index_type="BITMAP")
     lancedb_table.create_scalar_index("search_group_name", index_type="BITMAP")
+    # BITMAP is not supported on float columns.
+    lancedb_table.create_scalar_index("is_geolocated", index_type="BTREE")
 
     logger.success(f"Table '{lancedb_table}' indexed and ready!")
 

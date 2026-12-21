@@ -275,6 +275,122 @@ class TestRunIncremental:
     @patch("src.scripts.run_incremental.TiteliveClient")
     @patch("src.scripts.run_incremental.TokenManager")
     @patch("src.scripts.run_incremental.bigquery.Client")
+    def test_splits_by_price_when_codegtl_exceeds_limit(
+        self, mock_bq_class, mock_token_class, mock_client_class
+    ):
+        """Test that price range split is used when codegtl split exceeds API limit."""
+        mock_bq_client = Mock()
+        mock_bq_class.return_value = mock_bq_client
+        mock_api_client = Mock()
+        mock_client_class.return_value = mock_api_client
+
+        with (
+            patch("src.scripts.run_incremental.get_last_sync_date") as mock_last_sync,
+            patch(
+                "src.scripts.run_incremental.extract_gencods_from_search_response"
+            ) as mock_extract,
+            patch("src.scripts.run_incremental.process_eans_batch") as mock_process,
+            patch("src.scripts.run_incremental.count_table_rows") as mock_count,
+            patch("src.scripts.run_incremental.get_status_breakdown") as mock_status,
+            patch(
+                "src.scripts.run_incremental.get_images_status_breakdown"
+            ) as mock_img,
+            patch(
+                "src.scripts.run_incremental.get_sample_eans_by_status"
+            ) as mock_sample,
+            patch(
+                "src.scripts.run_incremental.get_destination_table_schema"
+            ) as mock_schema,
+        ):
+            two_days_ago = (datetime.now() - timedelta(days=2)).strftime("%Y-%m-%d")
+            mock_last_sync.return_value = two_days_ago
+
+            # Create a custom side effect to handle different calls
+            call_count = [0]
+
+            def search_by_date_side_effect(*args, **kwargs):
+                call_count[0] += 1
+                # Initial search calls that need dispo legend
+                if kwargs.get("codegtl") is None and kwargs.get("dispo") is None:
+                    if call_count[0] <= 1:  # First initial search exceeds limit
+                        return {
+                            "nbreponses": MAX_SEARCH_RESULTS + 100,
+                            "dispo": {1: "Dispo 1", 2: "Dispo 2"},
+                        }
+                    elif call_count[0] <= 4:  # Other initial searches are normal
+                        return {"nbreponses": 100}
+                # Dispo split calls
+                elif kwargs.get("codegtl") is None and kwargs.get("dispo") is not None:
+                    if call_count[0] <= 3:  # dispo split calls
+                        return {"nbreponses": MAX_SEARCH_RESULTS + 100}
+                    return {"nbreponses": 100}
+                # CodeGTL split calls without price_range
+                elif (
+                    kwargs.get("codegtl") is not None
+                    and kwargs.get("price_range") is None
+                ):
+                    return {"nbreponses": MAX_SEARCH_RESULTS + 50}  # Still exceeds
+                # Price range calls - should be within limit
+                elif kwargs.get("price_range") is not None:
+                    return {"nbreponses": 3000}  # Within limit
+                # Default for pagination or other calls
+                return {"result": [{"id": 1, "article": {"1": {"gencod": "123"}}}]}
+
+            mock_api_client.search_by_date.side_effect = search_by_date_side_effect
+
+            mock_count.return_value = 0
+            mock_status.return_value = {}
+            mock_img.return_value = {"NULL": 0}
+            mock_sample.return_value = []
+            mock_schema.return_value = []
+
+            mock_extract.return_value = (
+                ["123"],
+                {
+                    "filtered_count": 0,
+                    "filtered_samples": [],
+                    "no_date_count": 0,
+                    "total_articles": 1,
+                },
+            )
+            mock_process.return_value = [
+                {
+                    "ean": "123",
+                    "json_raw": '{"test": "data"}',
+                    "status": "processed",
+                }
+            ]
+
+            # Mock truncate query
+            mock_bq_client.query.return_value.result.return_value = None
+
+            run_incremental(
+                target_table="project.dataset.target",
+                project_id="test-project",
+                window_days=1,  # Only 1 day to reduce complexity
+            )
+
+            # Verify that search_by_date was called with price_range parameter
+            # for the price split attempts
+            price_range_calls = [
+                call
+                for call in mock_api_client.search_by_date.call_args_list
+                if "price_range" in call[1] and call[1]["price_range"] is not None
+            ]
+            # Should have made multiple price range calls
+            # (16 codegtl x 6 price ranges per codegtl for at least 1 dispo)
+            assert (
+                len(price_range_calls) >= 6
+            ), f"Expected at least 6 price range calls, got {len(price_range_calls)}"
+            # Verify that at least one price_range call was made
+            assert any(
+                "price_range" in call[1]
+                for call in mock_api_client.search_by_date.call_args_list
+            )
+
+    @patch("src.scripts.run_incremental.TiteliveClient")
+    @patch("src.scripts.run_incremental.TokenManager")
+    @patch("src.scripts.run_incremental.bigquery.Client")
     def test_handles_pagination(
         self, mock_bq_class, mock_token_class, mock_client_class
     ):

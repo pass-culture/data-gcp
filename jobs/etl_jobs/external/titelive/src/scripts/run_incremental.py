@@ -9,6 +9,7 @@ from config import (
     DEFAULT_BATCH_SIZE,
     GCP_PROJECT_ID,
     MAX_SEARCH_RESULTS,
+    PRICE_RANGE_BRACKETS,
     PROVIDER_EVENT_TABLE,
     RESULTS_PER_PAGE,
     GtlCodeLevel1,
@@ -260,7 +261,7 @@ def run_incremental(
                 )
 
             if dispo_values == [None]:
-                split_plan = [(None, None, total_results)]
+                split_plan = [(None, None, None, total_results)]
             else:
                 split_plan = []
                 for dispo_value in dispo_values:
@@ -287,7 +288,9 @@ def run_incremental(
                         raise ValueError(msg)
 
                     if not codegtl_values:
-                        split_plan.append((dispo_value, None, split_total_results))
+                        split_plan.append(
+                            (dispo_value, None, None, split_total_results)
+                        )
                         continue
 
                     for codegtl_value in codegtl_values:
@@ -303,19 +306,71 @@ def run_incremental(
                         support_total_results = support_response.get("nbreponses", 0)
                         if support_total_results == 0:
                             continue
-                        if support_total_results >= MAX_SEARCH_RESULTS:
-                            msg = (
-                                f"Split with dispo={dispo_value} and "
-                                f"codegtl={codegtl_value} still exceeds "
-                                f"API limit ({support_total_results} >= "
-                                f"{MAX_SEARCH_RESULTS})."
-                            )
-                            raise ValueError(msg)
-                        split_plan.append(
-                            (dispo_value, codegtl_value, support_total_results)
-                        )
 
-            for dispo_value, codegtl_value, split_total_results in split_plan:
+                        # If still exceeds limit after codegtl split,
+                        # try price range split
+                        if support_total_results >= MAX_SEARCH_RESULTS:
+                            logger.warning(
+                                f"API cap still reached for dispo={dispo_value}, "
+                                f"codegtl={codegtl_value} ({support_total_results}). "
+                                "Splitting by price ranges."
+                            )
+
+                            price_split_plan = []
+                            for price_min, price_max in PRICE_RANGE_BRACKETS:
+                                price_response = api_client.search_by_date(
+                                    base=base,
+                                    min_date=min_date_formatted,
+                                    max_date=max_date_formatted,
+                                    page=1,
+                                    results_per_page=results_per_page,
+                                    dispo=dispo_value,
+                                    codegtl=codegtl_value,
+                                    price_range=(price_min, price_max)
+                                    if price_max is not None
+                                    else (price_min, 999999),
+                                )
+                                price_total_results = price_response.get(
+                                    "nbreponses", 0
+                                )
+                                if price_total_results == 0:
+                                    continue
+                                if price_total_results >= MAX_SEARCH_RESULTS:
+                                    msg = (
+                                        f"Split with dispo={dispo_value}, "
+                                        f"codegtl={codegtl_value} and "
+                                        f"price_range=[{price_min}, {price_max}] "
+                                        f"still exceeds API limit "
+                                        f"({price_total_results} >= "
+                                        f"{MAX_SEARCH_RESULTS})."
+                                    )
+                                    raise ValueError(msg)
+                                price_split_plan.append(
+                                    (
+                                        dispo_value,
+                                        codegtl_value,
+                                        (price_min, price_max),
+                                        price_total_results,
+                                    )
+                                )
+
+                            split_plan.extend(price_split_plan)
+                        else:
+                            split_plan.append(
+                                (
+                                    dispo_value,
+                                    codegtl_value,
+                                    None,
+                                    support_total_results,
+                                )
+                            )
+
+            for (
+                dispo_value,
+                codegtl_value,
+                price_range,
+                split_total_results,
+            ) in split_plan:
                 total_pages = calculate_total_pages(
                     split_total_results, results_per_page
                 )
@@ -329,6 +384,7 @@ def run_incremental(
                             results_per_page=results_per_page,
                             dispo=dispo_value,
                             codegtl=codegtl_value,
+                            price_range=price_range,
                         )
 
                         results = response.get("result", [])
@@ -351,7 +407,8 @@ def run_incremental(
                         logger.error(
                             f"Error fetching page {page} for {base}/{date_str} "
                             f"(dispo={dispo_value}, "
-                            f"codegtl={codegtl_value}): {e}"
+                            f"codegtl={codegtl_value}, "
+                            f"price_range={price_range}): {e}"
                         )
 
             # Log filtered gencods if any

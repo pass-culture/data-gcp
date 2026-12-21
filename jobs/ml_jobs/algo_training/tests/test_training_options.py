@@ -1,0 +1,176 @@
+import os
+
+os.environ["TF_USE_LEGACY_KERAS"] = "1"
+
+import json
+from collections import OrderedDict
+from pathlib import Path
+from unittest.mock import patch
+
+import numpy as np
+import pandas as pd
+import pytest
+import tensorflow as tf
+
+from two_towers_model import train
+from two_towers_model.models.two_towers_model import TwoTowersModel
+from two_towers_model.utils.callbacks import epoch_metrics, recall_from_embeddings
+
+CONFIG_PATH = Path(__file__).parents[1] / "two_towers_model/configs"
+USER_CONFIG = OrderedDict(
+    [
+        ("user_id", {"type": "string", "embedding_size": 4}),
+        ("booking_cnt", {"type": "int", "embedding_size": 1}),
+    ]
+)
+ITEM_CONFIG = OrderedDict([("item_id", {"type": "string", "embedding_size": 4})])
+
+
+def load_config(name: str) -> OrderedDict:
+    with open(CONFIG_PATH / f"{name}.json") as config_file:
+        return json.load(config_file, object_pairs_hook=OrderedDict)
+
+
+def make_data(n_rows: int, seed: int) -> pd.DataFrame:
+    rng = np.random.default_rng(seed)
+    user_ids = [f"user{i}" for i in rng.integers(0, 8, n_rows)]
+    return pd.DataFrame(
+        {
+            "user_id": user_ids,
+            "booking_cnt": [int(user_id[4:]) for user_id in user_ids],
+            "item_id": [f"item{i}" for i in rng.integers(0, 6, n_rows)],
+        }
+    ).pipe(train.compute_candidate_sampling_probabilities)
+
+
+def make_model(data: pd.DataFrame) -> TwoTowersModel:
+    model = TwoTowersModel(
+        data=data,
+        user_features_config=USER_CONFIG,
+        item_features_config=ITEM_CONFIG,
+        user_columns=list(USER_CONFIG),
+        item_columns=list(ITEM_CONFIG),
+        embedding_size=4,
+    )
+    model.set_task()
+    return model
+
+
+def to_dataset(data: pd.DataFrame, batch_size: int) -> tf.data.Dataset:
+    return tf.data.Dataset.from_tensor_slices(
+        train.convert_df_to_tensor_dict(data)
+    ).batch(batch_size)
+
+
+def test_training_options_default_to_the_current_training():
+    options = train.get_training_options({})
+
+    assert options == train.DEFAULT_TRAINING_OPTIONS
+    assert options["learning_rate"] == 0.1
+    assert options["epochs"] == 100
+
+
+def test_training_options_override_defaults():
+    options = train.get_training_options({"learning_rate": 0.01, "epochs": 5})
+
+    assert options["learning_rate"] == 0.01
+    assert options["epochs"] == 5
+    assert options["early_stopping_patience"] == 10
+
+
+def test_training_options_reject_typos():
+    with pytest.raises(ValueError):
+        train.get_training_options({"learning_rte": 0.01})
+
+
+@pytest.mark.parametrize("config_file", sorted(CONFIG_PATH.glob("*.json")))
+def test_every_config_has_valid_training_options(config_file):
+    config = load_config(config_file.stem)
+
+    train.get_training_options(config.get("training", {}))
+
+
+def test_epoch_loss_is_the_mean_of_the_batch_losses():
+    data = make_data(n_rows=24, seed=0)
+    model = make_model(data)
+    model.compile(optimizer=tf.keras.optimizers.Adam(0.01))
+    dataset = to_dataset(data, batch_size=8)
+
+    logs = model.evaluate(dataset, return_dict=True, verbose=0)
+    batch_losses = [
+        float(model.compute_loss(batch, training=False)) for batch in dataset
+    ]
+
+    np.testing.assert_allclose(logs["epoch_loss"], np.mean(batch_losses), rtol=1e-5)
+    np.testing.assert_allclose(logs["loss"], batch_losses[-1], rtol=1e-5)
+
+
+def test_recall_from_embeddings_removes_items_seen_in_training():
+    item_ids = np.array(["a", "b", "c"])
+    item_embeddings = np.eye(3, dtype="float32")
+    # user1 prefers a then b, but saw a in training: its top 1 is b
+    user_embeddings = np.array([[0.9, 0.5, 0.0], [1.0, 0.0, 0.1]], dtype="float32")
+    validation_pairs = pd.DataFrame(
+        {"user_id": ["user1", "user2"], "item_id": ["b", "c"]}
+    )
+    train_pairs = pd.DataFrame({"user_id": ["user1"], "item_id": ["a"]})
+
+    recall = recall_from_embeddings(
+        user_embeddings,
+        np.array(["user1", "user2"]),
+        item_embeddings,
+        item_ids,
+        validation_pairs,
+        train_pairs,
+        k=1,
+    )
+
+    assert recall == pytest.approx(0.5)
+
+
+def test_training_logs_validation_recall_and_learning_rate():
+    train_data, validation_data = make_data(64, seed=0), make_data(32, seed=1)
+    model = make_model(train_data)
+    validation_recall = train.build_validation_recall(
+        train_data,
+        validation_data,
+        train_user_data=train_data.drop_duplicates("user_id"),
+        train_item_data=train_data.drop_duplicates("item_id"),
+        user_id_column="user_id",
+        user_count=5,
+    )
+
+    with (
+        patch("two_towers_model.utils.callbacks.mlflow") as mlflow,
+        patch("two_towers_model.utils.callbacks.connect_remote_mlflow"),
+    ):
+        history = train.train_two_tower_model(
+            to_dataset(train_data, batch_size=16),
+            to_dataset(validation_data, batch_size=16),
+            model,
+            training_steps=2,
+            validation_steps=2,
+            run_id="run",
+            training_options=train.get_training_options({"epochs": 2}),
+            validation_recall=validation_recall,
+        )
+
+    assert len(validation_recall.user_ids) == 5
+    recalls = history.history[train.MONITOR]
+    assert len(recalls) == 2
+    assert all(0 <= recall <= 1 for recall in recalls)
+    epoch_logs = [call.args[0] for call in mlflow.log_metrics.call_args_list]
+    assert all(
+        {"learning_rate", train.MONITOR, "val_epoch_loss", "epoch_loss_gap"}
+        <= set(logs)
+        for logs in epoch_logs
+    )
+
+
+def test_epoch_loss_gap_is_validation_minus_training_loss():
+    optimizer = tf.keras.optimizers.Adam(0.01)
+
+    metrics = epoch_metrics({"epoch_loss": 2.0, "val_epoch_loss": 3.5}, optimizer)
+
+    assert metrics["epoch_loss_gap"] == pytest.approx(1.5)
+    assert "epoch_loss_gap" not in epoch_metrics({"epoch_loss": 2.0}, optimizer)

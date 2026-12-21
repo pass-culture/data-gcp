@@ -100,9 +100,12 @@ def _vm_jobs_base_uri() -> str | None:
 
 
 VM_JOBS_BASE_URI = _vm_jobs_base_uri()
-# Default monitor of deferrable SSHGCEOperator jobs: "ssh" (status read over SSH by the
-# triggerer) or "gcs" (status published to VM_JOBS_BASE_URI by the VM, read from GCS)
-DEFERRABLE_MONITOR = os.environ.get("DEFERRABLE_MONITOR", "ssh")
+# Default monitor of deferrable SSHGCEOperator jobs: "gcs" (status published to
+# VM_JOBS_BASE_URI by the VM, read from GCS) or "ssh" (status read over SSH by the
+# triggerer). Falls back to "ssh" when VM_JOBS_BASE_URI is unavailable (local runs).
+DEFERRABLE_MONITOR = os.environ.get(
+    "DEFERRABLE_MONITOR", "gcs" if VM_JOBS_BASE_URI else "ssh"
+)
 # Region of our BigQuery datasets: the new datacenter (pc-data-* projects) is in Paris.
 BIGQUERY_LOCATION = (
     "europe-west9" if GCP_PROJECT_ID.startswith("pc-data-") else GCP_REGION
@@ -141,7 +144,7 @@ else:
 APPLICATIVE_EXTERNAL_CONNECTION_IDS_EU9 = {
     "tst": "pc-backend-tst.europe-west9.pcapi-tst-pg-pcapi-tst-eu9-ba7a837d689180e6-replica-big-query-eu9-ro",
     "stg": "pc-backend-stg.europe-west9.pcapi-stg-pg-pcapi-stg-eu9-2d4e3ae70a0de694-replica-big-query-eu9-ro",
-    "prd": "pc-backend-prd.europe-west9.pcapi-prd-pg-pcapi-prd-eu9-868d1bac7d27461b-replica-big-query-eu9-ro",
+    "prd": "pc-backend-prd.europe-west9.pcapi-prd-pg-pcapi-prd-eu9-6fe63f35e1982039-replica-big-query-eu9-ro",
 }
 
 
@@ -185,6 +188,9 @@ METABASE_EXTERNAL_CONNECTION_ID = _default_metabase_connection_id()
 DATA_GCS_BUCKET_NAME = os.environ.get(
     "DATA_GCS_BUCKET_NAME", f"data-bucket-{ENV_SHORT_NAME}"
 )
+
+DE_DATALAKE_BUCKET_NAME = f"de-lake-{ENV_SHORT_NAME}"
+
 DE_BIGQUERY_DATA_ARCHIVE_BUCKET_NAME = os.environ.get(
     "DE_BIGQUERY_DATA_ARCHIVE_BUCKET_NAME", f"de-bigquery-data-archive-{ENV_SHORT_NAME}"
 )

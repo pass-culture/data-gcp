@@ -8,12 +8,13 @@ from google.cloud import bigquery
 
 from .config import (
     DEFAULT_CONFIG_PATH,
+    DEFAULT_COPY_PARALLELISM,
     JobLogConfig,
     load_dag_copy_config,
     load_environment_config,
     load_yaml_config,
 )
-from .copy import copy_dag_tables
+from .copy import copy_dag_tables, verify_dag_tables
 from .monitoring import show_recent_copy_jobs
 
 
@@ -51,6 +52,44 @@ def main() -> None:
         action="store_true",
         help="Skip the confirmation prompt and start the copy immediately.",
     )
+    parser.add_argument(
+        "--parallel",
+        type=int,
+        default=DEFAULT_COPY_PARALLELISM,
+        help="Number of tables copied at the same time.",
+    )
+    parser.add_argument(
+        "--deep-check-max-gib",
+        type=float,
+        default=0,
+        help=(
+            "Also compare a content fingerprint (hash of every row) for tables up to this "
+            "size in GiB. Full scan of source and destination, billed as a query. 0 = off."
+        ),
+    )
+    parser.add_argument(
+        "--tables",
+        help=(
+            "Comma-separated tables to copy (table or dataset.table). "
+            "Default: every table of the DAG."
+        ),
+    )
+    parser.add_argument(
+        "--skip-ok",
+        action="store_true",
+        help=(
+            "Resume mode: skip tables already copied and verified (or still being "
+            "copied), copy only the missing or mismatching ones."
+        ),
+    )
+    parser.add_argument(
+        "--verify",
+        action="store_true",
+        help=(
+            "Read-only: check the tables of the DAG already copied (rows, schema, "
+            "partitions) and report OK/RUNNING/MISSING/MISMATCH. Copies nothing."
+        ),
+    )
     args = parser.parse_args()
 
     if args.list_copy_jobs:
@@ -70,12 +109,29 @@ def main() -> None:
     config = load_yaml_config(Path(args.config_path))
     env_config = load_environment_config(config, args.env)
     dag_copy_config = load_dag_copy_config(config, args.dag_name)
+    if args.verify:
+        all_ok = verify_dag_tables(
+            env_config,
+            args.dag_name,
+            dag_copy_config,
+            parallelism=args.parallel,
+            deep_check_max_gib=args.deep_check_max_gib,
+        )
+        raise SystemExit(0 if all_ok else 1)
     copy_dag_tables(
         env_config,
         args.dag_name,
         dag_copy_config,
         JobLogConfig(),
         assume_yes=args.yes,
+        parallelism=args.parallel,
+        deep_check_max_gib=args.deep_check_max_gib,
+        only_tables=(
+            {name.strip() for name in args.tables.split(",") if name.strip()}
+            if args.tables
+            else None
+        ),
+        skip_ok=args.skip_ok,
     )
 
 

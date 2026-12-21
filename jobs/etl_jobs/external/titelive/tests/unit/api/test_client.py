@@ -184,6 +184,35 @@ class TestTiteliveClient:
         assert called_params["base"] == "music"
         assert called_params["dateminm"] == "01/01/2024"
 
+    def test_search_by_date_with_price_range(
+        self, mock_titelive_client, mock_api_response
+    ):
+        """Test search_by_date with price_range parameter."""
+        # Arrange
+        client = mock_titelive_client
+
+        mock_response = Mock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = mock_api_response
+        mock_response.encoding = "utf-8"
+        client.http_client.request.return_value = mock_response
+
+        # Act
+        result = client.search_by_date(
+            base="paper",
+            min_date="01/01/2024",
+            page=1,
+            results_per_page=120,
+            price_range=(5, 10),
+        )
+
+        # Assert
+        assert result == mock_api_response
+        called_params = client.http_client.request.call_args[1]["params"]
+        assert called_params["prixmin"] == "5"
+        assert called_params["prixmax"] == "10"
+        assert called_params["base"] == "paper"
+
     def test_make_request_handles_token_expiration(self, mock_titelive_client):
         """Test that _make_request handles token expiration with retry."""
         # Arrange

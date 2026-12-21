@@ -25,6 +25,7 @@ from common.hooks.gce import (
     DeferrableSSHGCEJobManager,
     GCEHook,
     SSHGCEJobManager,
+    gcs_console_url,
     vm_job_status_uri,
 )
 from common.hooks.image import MACHINE_TYPE
@@ -33,6 +34,7 @@ from common.triggers.gce import (
     DeferrableGCSJobMonitorTrigger,
     DeferrableSSHJobMonitorTrigger,
     GCEInstanceRunningTrigger,
+    service_account_client,
 )
 
 
@@ -305,7 +307,7 @@ class BaseSSHGCEOperator(BaseOperator):
         """deferrable_monitor (deferrable mode only): how the triggerer follows the job.
         "ssh": reads its status over SSH (IAP tunnel) at each poll; "gcs": the VM
         publishes its status to VM_JOBS_BASE_URI and the triggerer reads it from GCS
-        (no SSH from the triggerer). Default: DEFERRABLE_MONITOR ("ssh")."""
+        (no SSH from the triggerer). Default: DEFERRABLE_MONITOR ("gcs", or "ssh" without VM_JOBS_BASE_URI)."""
         self.instance_name = f"{GCE_BASE_PREFIX}-{instance_name}"
         self.command = command
         self.environment = environment
@@ -416,8 +418,11 @@ class BaseSSHGCEOperator(BaseOperator):
         self.log.info(f"Running command: {self.command}")
         return job_manager.run_ssh_client_command(self.command)
 
-    def _status_uri(self, run_id: str) -> t.Optional[str]:
-        """gs:// folder where the VM publishes the job state ("gcs" monitor), else None."""
+    def _status_uri(
+        self, run_id: str, try_number: int = 1, map_index: int = -1
+    ) -> t.Optional[str]:
+        """gs:// folder where the VM publishes the job state ("gcs" monitor), else None.
+        One folder per task-instance attempt, laid out like Airflow task logs."""
         if self.deferrable_monitor != "gcs":
             return None
         if not VM_JOBS_BASE_URI:
@@ -426,19 +431,37 @@ class BaseSSHGCEOperator(BaseOperator):
                 "bucket or VM_JOBS_BASE_URI env var)"
             )
         return vm_job_status_uri(
-            VM_JOBS_BASE_URI, self.dag_id, f"{self.task_id}_{run_id}"
+            VM_JOBS_BASE_URI,
+            dag_id=self.dag_id,
+            run_id=run_id,
+            task_id=self.task_id,
+            try_number=try_number,
+            map_index=map_index,
         )
+
+    def _gcs_job_id(self, run_id: str, try_number: int, map_index: int) -> str:
+        """Per-attempt job folder name on the VM ("gcs" monitor only), so an older
+        attempt still running there cannot overwrite this attempt's files."""
+        job_id = f"{self.task_id}_{run_id}_try{try_number}"
+        return f"{job_id}_map{map_index}" if map_index >= 0 else job_id
 
     def run_deferrable(self, context, ssh_hook: ComputeEngineSSHHook):
         run_id = str(context.get("run_id", datetime.now().strftime("%Y%m%d%H%M%S")))
-        status_uri = self._status_uri(run_id)
+        task_instance = context["task_instance"]
+        try_number = int(getattr(task_instance, "try_number", None) or 1)
+        map_index = getattr(task_instance, "map_index", -1)
+        map_index = -1 if map_index is None else int(map_index)
+        status_uri = self._status_uri(run_id, try_number, map_index)
         job_manager = DeferrableSSHGCEJobManager(
             task_id=self.task_id,
             run_id=run_id,
-            task_instance=context["task_instance"],
+            task_instance=task_instance,
             hook=ssh_hook,
             environment=self.environment,
             status_uri=status_uri,
+            job_id=(
+                self._gcs_job_id(run_id, try_number, map_index) if status_uri else None
+            ),
         )
         self.log.info(f"Running command: {self.command}")
         result = job_manager.run_ssh_client_command(self.command)
@@ -451,6 +474,7 @@ class BaseSSHGCEOperator(BaseOperator):
         self.log.info(f"Job {job_id} submitted, deferring to trigger for monitoring")
         if status_uri:
             self.log.info(f"Job state published to {status_uri}")
+            self._log_live_output_links(status_uri)
             trigger = DeferrableGCSJobMonitorTrigger(
                 task_id=self.task_id,
                 instance_name=self.instance_name,
@@ -477,13 +501,23 @@ class BaseSSHGCEOperator(BaseOperator):
         Relies on trigger to throw an exception, otherwise it assumes execution was
         successful.
         """
-        self.log.info(f"Executing complete for job {event}")
         if event is None:
             raise AirflowException("No event received in trigger callback")
+        self.log.info(
+            "Executing complete for job "
+            f"{ {k: v for k, v in event.items() if k != 'logs'} }"
+        )
 
         status = event.get("status", "error")
-        logs = event.get("logs", "")
         message = event.get("message", "")
+        status_uri = event.get("status_uri")
+        if status_uri:
+            # "gcs" monitor: the full output.log, never the tail
+            self._log_full_job_output(status_uri)
+            logs = ""
+        else:
+            # "ssh" monitor: only the tail is available
+            logs = event.get("logs", "")
 
         if status == "completed":
             self.log.info("Job completed successfully")
@@ -503,6 +537,38 @@ class BaseSSHGCEOperator(BaseOperator):
             if logs:
                 error_msg += f"\nLogs: {logs}"
             raise AirflowException(error_msg)
+
+    def _log_live_output_links(self, status_uri: str) -> None:
+        """Where to read the output of the running job ("gcs" monitor): the VM
+        refreshes output_tail (last 1000 lines) with each heartbeat, and publishes the
+        full output.log when the job ends."""
+        tail_uri = f"{status_uri}/output_tail"
+        self.log.info(
+            "Live job output (last 1000 lines, refreshed every minute):\n"
+            f"  console: {gcs_console_url(tail_uri, GCP_PROJECT_ID)}\n"
+            f"  shell:   gsutil cat '{tail_uri}'\n"
+            f"Full output, once the job ends: {status_uri}/output.log"
+        )
+
+    def _log_full_job_output(self, status_uri: str) -> None:
+        """Print, in one go, the job's full output.log that the VM published under
+        status_uri ("gcs" monitor) before its final status, with its gs:// path. Read
+        as the worker's service account (not ADC, see service_account_client); the GCS
+        client retries transient errors; if it still fails, only the path is printed."""
+        log_uri = f"{status_uri.rstrip('/')}/output.log"
+        bucket, _, object_name = log_uri.removeprefix("gs://").partition("/")
+        try:
+            data = (
+                service_account_client("storage")
+                .bucket(bucket)
+                .blob(object_name)
+                .download_as_bytes(timeout=600)
+            )
+        except Exception as exc:
+            self.log.warning(f"Cannot read full job log {log_uri}: {exc}")
+            return
+        self.log.info(f"Full job log: {log_uri}")
+        self.log.info(f"Job logs:\n{data.decode('utf-8', errors='replace')}")
 
 
 class SSHGCEOperator(BaseSSHGCEOperator):

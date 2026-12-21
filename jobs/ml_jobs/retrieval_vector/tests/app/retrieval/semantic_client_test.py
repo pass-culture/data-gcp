@@ -64,7 +64,7 @@ def _build_items_table(df: pd.DataFrame, emb_size: int, uri: str) -> None:
         pa.field("subcategory_id", pa.string()),
         *(pa.field(col, pa.string()) for col in STRING_METADATA_COLUMNS),
         *(pa.field(col, pa.float64()) for col in NUMERIC_METADATA_COLUMNS),
-        pa.field("is_geolocated", pa.bool_()),
+        pa.field("is_geolocated", pa.float32()),
         pa.field("offer_creation_date", pa.date32()),
         pa.field("stock_beginning_date", pa.date32()),
         pa.field("semantic_emb_mean", pa.float64()),
@@ -86,6 +86,8 @@ def _build_items_table(df: pd.DataFrame, emb_size: int, uri: str) -> None:
     table.create_scalar_index("category", index_type="BITMAP")
     table.create_scalar_index("subcategory_id", index_type="BITMAP")
     table.create_scalar_index("search_group_name", index_type="BITMAP")
+    # BITMAP is not supported on float columns.
+    table.create_scalar_index("is_geolocated", index_type="BTREE")
 
 
 @pytest.fixture(scope="module")
@@ -104,7 +106,7 @@ def semantic_db_uri(tmp_path_factory) -> str:
             "category": CATEGORIES[i % 2],
             "subcategory_id": SUBCATEGORIES[i % 2],
             "search_group_name": SEARCH_GROUP_NAMES[i % 2],
-            "is_geolocated": bool(i % 2),
+            "is_geolocated": float(i % 2),
             "offer_creation_date": date(2024, 1, 1),
             "stock_beginning_date": date(2024, 1, 1),
             "semantic_emb_mean": float(i),
@@ -179,6 +181,39 @@ def test_search_by_text_with_search_group_name_filter(client: SemanticClient):
     )
     assert len(results) > 0
     assert all(r["search_group_name"] == "MUSIQUE" for r in results)
+
+
+@pytest.mark.parametrize("is_geolocated", [1.0, 0.0])
+def test_search_by_vector_with_is_geolocated_filter(
+    client: SemanticClient, is_geolocated: float
+):
+    """The API excludes digital offers via `{"is_geolocated": {"$eq": 1.0}}`
+    (or keeps only them with 0.0), like on the two_tower / graph retrievals."""
+    query = client.item_vector("item-10")
+    results = client.search_by_vector(
+        vector=query,
+        n=20,
+        query_filter={
+            "$and": [
+                {"is_geolocated": {"$eq": is_geolocated}},
+                {"search_group_name": {"$in": SEARCH_GROUP_NAMES}},
+            ]
+        },
+        details=True,
+    )
+    assert len(results) > 0
+    assert all(r["is_geolocated"] == is_geolocated for r in results)
+
+
+def test_search_by_text_with_is_geolocated_filter(client: SemanticClient):
+    results = client.search_by_text(
+        text="concert jazz",
+        n=10,
+        query_filter={"is_geolocated": {"$eq": 1.0}},
+        details=True,
+    )
+    assert len(results) > 0
+    assert all(r["is_geolocated"] == 1.0 for r in results)
 
 
 def test_search_by_text_details_include_metadata_and_score(client: SemanticClient):

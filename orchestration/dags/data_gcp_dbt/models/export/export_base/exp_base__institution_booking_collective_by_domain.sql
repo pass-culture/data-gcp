@@ -3,7 +3,7 @@ select
     scholar_year,
     educational_domain_name,
     institution_region_name,
-    institution_region_code,
+    {{ insee_region_code("institution_region_code") }} as institution_region_code,
     institution_department_name,
     institution_department_code,
     max(institution_academy_name) as institution_academy_name,

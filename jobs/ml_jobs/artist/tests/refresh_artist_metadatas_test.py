@@ -122,8 +122,7 @@ def test_refresh_artist_metadatas_matching(tmp_path):
             artist_music_platform_file_path=str(artist_music_platform_file),
             product_artist_link_filepath=str(product_artist_link_file),
             product_filepath=str(product_file),
-            wiki_base_path=str(tmp_path),  # dummy path
-            wiki_file_name="wiki.parquet",
+            wiki_file_path=str(tmp_path / "wiki.parquet"),  # dummy path
             output_delta_artist_file_path=str(output_delta_artist),
             output_delta_product_artist_link_file_path=str(output_delta_product_link),
         )
@@ -256,8 +255,7 @@ def test_refresh_artist_metadatas_duplicate_wikidata_id_resolution(tmp_path):
             artist_music_platform_file_path=str(artist_music_platform_file),
             product_artist_link_filepath=str(product_artist_link_file),
             product_filepath=str(product_file),
-            wiki_base_path=str(tmp_path),
-            wiki_file_name="wiki.parquet",
+            wiki_file_path=str(tmp_path / "wiki.parquet"),  # dummy path
             output_delta_artist_file_path=str(output_delta_artist),
             output_delta_product_artist_link_file_path=str(output_delta_product_link),
         )

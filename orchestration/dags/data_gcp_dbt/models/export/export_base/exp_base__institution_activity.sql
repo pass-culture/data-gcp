@@ -11,7 +11,7 @@ with
             sum(total_ever_credited_institutions) as total_ever_credited_institutions,
             sum(total_deposit) as total_deposit
         from {{ ref("metrics_institution__activity") }}
-        where partition_month < date_trunc(current_date(), month)
+        where partition_month < date_trunc(date('{{ ds() }}'), month)
         group by
             partition_month, scholar_year, region_name, academy_name, department_name
     ),
@@ -26,7 +26,7 @@ with
                 cumulative_total_reimbursed_collective_amount
             ) as cumulative_reimbursed_amount
         from {{ ref("metrics_institution__booking_collective") }}
-        where partition_month < date_trunc(current_date(), month)
+        where partition_month < date_trunc(date('{{ ds() }}'), month)
         group by partition_month, scholar_year, department_name
     ),
 
@@ -76,7 +76,9 @@ select
     joined.cumulative_amount_spent,
     joined.cumulative_reimbursed_amount,
     if(
-        joined.department_name is null, null, coalesce(rd.region_code, -1)
+        joined.department_name is null,
+        null,
+        {{ insee_region_code("coalesce(rd.region_code, -1)") }}
     ) as region_code
 from joined
 left join

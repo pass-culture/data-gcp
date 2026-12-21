@@ -5,11 +5,10 @@ import pandas as pd
 import pandas_gbq
 import requests
 from google.auth.exceptions import DefaultCredentialsError
-from google.cloud import bigquery, secretmanager
+from google.cloud import secretmanager
 
 from scripts.utils import (
     ADAGE_INVOLVED_STUDENTS_DTYPE,
-    BIGQUERY_ANALYTICS_DATASET,
     BIGQUERY_RAW_DATASET,
     BQ_ADAGE_DTYPE,
     GCP_PROJECT,
@@ -70,9 +69,6 @@ def get_request(ENDPOINT, API_KEY, route, params={}):
 
 
 def import_adage(since_date):
-    client = bigquery.Client()
-    client.query(create_adage_historical_table()).result()
-
     params = {"dateModificationMin": since_date.strftime("%Y-%m-%d %H:%M:%S")}
 
     data = get_request(ENDPOINT, API_KEY, route="partenaire-culturel", params=params)
@@ -96,84 +92,6 @@ def import_adage(since_date):
             project_id=GCP_PROJECT,
             if_exists="append",
         )
-        client.query(adding_value()).result()
-
-
-def create_adage_historical_table():
-    str_dtype = ",".join([f"{k} {v}" for k, v in BQ_ADAGE_DTYPE.items()])
-    return f"""CREATE TABLE IF NOT EXISTS `{GCP_PROJECT}.{BIGQUERY_ANALYTICS_DATASET}.adage_historical`({str_dtype});"""
-
-
-def adding_value():
-    return f"""MERGE `{GCP_PROJECT}.{BIGQUERY_ANALYTICS_DATASET}.adage_historical` A
-        USING (SELECT * FROM `{GCP_PROJECT}.{BIGQUERY_RAW_DATASET}.adage` qualify row_number() over (partition by id order by update_date desc) = 1) B
-        ON B.id = A.id
-        WHEN MATCHED THEN
-            UPDATE SET
-            siret = B.siret,
-            venueId = B.venueId,
-            regionId = B.regionId,
-            academieId = B.academieId,
-            statutId = B.statutId ,
-            labelId = B.labelId,
-            typeId = B.typeId,
-            communeId = B.communeId,
-            libelle = B.libelle,
-            adresse = B.adresse,
-            siteWeb = B.siteWeb,
-            latitude = B.latitude,
-            longitude = B.longitude,
-            actif = B.actif,
-            dateModification = B.dateModification,
-            statutLibelle = B.statutLibelle,
-            labelLibelle = B.labelLibelle,
-            typeIcone = B.typeIcone,
-            typeLibelle = B.typeLibelle,
-            communeLibelle = B.communeLibelle,
-            communeDepartement = B.communeDepartement,
-            academieLibelle = B.academieLibelle,
-            regionLibelle = B.regionLibelle,
-            domaines = B.domaines
-        WHEN NOT MATCHED THEN
-        INSERT (id,siret,venueId,regionId,academieId,
-                statutId,
-                labelId,
-                typeId,
-                communeId,
-                libelle,
-                adresse,
-                siteWeb,
-                latitude,
-                longitude,
-                actif,
-                dateModification,
-                statutLibelle,
-                labelLibelle,
-                typeIcone,
-                typeLibelle,
-                communeLibelle,
-                communeDepartement,
-                academieLibelle,
-                regionLibelle,
-                domaines) VALUES(id,siret,venueId,regionId,academieId, statutId,labelId,
-                                 typeId,
-                                 communeId,
-                                 libelle,
-                                 adresse,
-                                 siteWeb,
-                                 latitude,
-                                 longitude,
-                                 actif,
-                                 dateModification,
-                                 statutLibelle,
-                                 labelLibelle,
-                                 typeIcone,
-                                 typeLibelle,
-                                 communeLibelle,
-                                 communeDepartement,
-                                 academieLibelle,
-                                 regionLibelle,
-                                 domaines)"""
 
 
 def get_current_adage_ids(now):

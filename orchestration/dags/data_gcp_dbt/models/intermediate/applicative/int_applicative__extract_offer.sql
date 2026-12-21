@@ -118,9 +118,11 @@ select
     lower(
         trim(trim(json_extract(offer.extra_data, "$.editeur"), " "), '"')
     ) as book_editor,
-    lower(
-        trim(trim(json_extract(offer.extra_data, "$.gtl_id"), " "), '"')
-    ) as titelive_gtl_id,
+    {{
+        normalize_gtl_id(
+            "lower(trim(trim(json_extract(offer.extra_data, '$.gtl_id'), ' '), '\"'))"
+        )
+    }} as titelive_gtl_id,
     lower(
         trim(trim(json_extract(offer.extra_data, "$.bookFormat"), " "), '"')
     ) as book_format,

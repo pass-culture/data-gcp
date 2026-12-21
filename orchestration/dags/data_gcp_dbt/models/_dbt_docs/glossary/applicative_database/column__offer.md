@@ -43,7 +43,8 @@ An offer is considered bookable if it meets the following criteria:
 {% docs column__offer_is_active %} Indicates if the offer is active. FALSE when the offer has been deactivated (by its partner or by pass Culture): it is no longer visible nor bookable in the app. TRUE does not mean bookable: a bookable offer also needs available stock (`offer_is_bookable`). {% enddocs %}
 {% docs column__offer_validation %} Current status of the offer in the pass Culture validation workflow: a draft not yet published by the partner, published and pending review by the fraud team, approved (can be made available to users), or rejected (never made available). {% enddocs %}
 {% docs column__global_offer_validation %} Current status of the offer in the pass Culture validation workflow. The table keeps only approved offers, so the column is constant. {% enddocs %}
-{% docs column__author %} The offer's author (a book's author, a music's singer, a movie's director).{% enddocs %}
+{% docs column__author %} The offer's author (a book's author, a music's singer, a movie's director). Single free-text value: use `artists` for every artist of the offer and their roles.{% enddocs %}
+{% docs column__offer_artists %} Artists of the offer's product, with their role, one element per (artist, role): `artist_id` (see `mrt_global__artist`), `artist_name` and `artist_type` (author, co_author, illustrator, scriptwriter, translator, performer...). Comes from `mrt_global__product_artist_link`, so books carry every Titelive contributor. Empty when the offer has no product or no linked artist; artists entered directly on the offer are in `mrt_global__offer_artist_link`. Use `UNNEST(artists)` to get one row per offer, artist and role.{% enddocs %}
 {% docs column__performer %} Performers involved in this offer.{% enddocs %}
 {% docs column__stage_director %} Stage director, if applicable. {% enddocs %}
 {% docs column__theater_movie_id %} Allociné identifier for the movie, if applicable. {% enddocs %}
@@ -70,7 +71,7 @@ An offer is considered bookable if it meets the following criteria:
 {% docs column__item_id %} Identifier of the work (item) the offer belongs to, used internally by the data science team; several offers of the same book or film share an item_id, and so do all the offers of the same event series (e.g. the dates of a tour in different cities). {% enddocs %}
 {% docs column__search_group_name %} Legacy: Category displayed in the application {% enddocs %}
 {% docs column__image_url %} Image displayed in the passculture.app if present. {% enddocs %}
-{% docs column__titelive_gtl_id %} Unique identifier of the Genre Tite Live (GTL) associated to this offer.{% enddocs %}
+{% docs column__titelive_gtl_id %} Unique identifier of the Genre Tite Live (GTL) associated to this offer. 8 digits (2 per level); 7-digit ids from the backend are left-padded with a 0.{% enddocs %}
 {% docs column__gtl_type %} Type of GTL associated to this offer. Can either be "BOOK" or "MUSIC". Can be NULL. {% enddocs %}
 {% docs column__gtl_label_level_1 %} Name of the level 1 GTL associated to this offer (for example, "Littératurefor a
 book or "Pop" for music.) {% enddocs %}

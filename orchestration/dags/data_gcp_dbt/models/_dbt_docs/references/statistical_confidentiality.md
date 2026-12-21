@@ -90,6 +90,7 @@ Beneficiary counts are perturbed **once**, at their finest published grain, in t
 |---|---|
 | vidoc (`exp_vidoc__*`) | the base cells (`select *`) |
 | data.gouv.fr (`exp_data_gouv__*`) | the base cells, lot 1 columns and closed months |
+| observatory (`exp_observatory__*`) | sums of the base cells over the departments of each page, see [Observatory exports](../observatory/index.md) |
 | external reporting (`external_reporting__beneficiary`, `__coverage`, `__diversity`) | NAT, REG and DEP figures = sums of the base cells |
 
 A territory and month therefore show **exactly** the same counts in every tool, and a consumer summing the published cells gets the external reporting figures. This is also why national figures are perturbed (they are sums of perturbed cells): the error stays within a few tens on several millions.

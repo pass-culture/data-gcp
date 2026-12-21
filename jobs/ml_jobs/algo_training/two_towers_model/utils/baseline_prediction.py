@@ -8,6 +8,9 @@ from scipy.sparse.linalg import svds
 from tqdm import tqdm
 
 N_LATENT_VECTORS = 100
+# Candidates retrieved beyond k, so that k remain after filter_predictions removes
+# the items seen in training
+SEEN_ITEMS_MARGIN = 100
 
 
 def build_interaction_matrix(df: pd.DataFrame) -> Dict:

@@ -9,11 +9,11 @@ from
     (
         select
             *,
-            split(tag_name, ':')[safe_ordinal(1)] as tag_key,
-            split(tag_name, ':')[safe_ordinal(2)] as tag_value,
+            split(tag_name, ":")[safe_ordinal(1)] as tag_key,
+            split(tag_name, ":")[safe_ordinal(2)] as tag_value,
             row_number() over (
                 partition by tag_id, entry_id order by execution_date desc
             ) as row_number
-        from {{ source("raw", "contentful_tag") }}
-    ) inn
+        from {{ source("raw_eu9", "contentful_tag") }}
+    ) as inn
 where row_number = 1

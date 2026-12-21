@@ -10,3 +10,7 @@ department), D<department> (metropolitan departments) and COM (the
 overseas collectivities). Page names and slugs live in the export job
 (static/territories.json).
 {% enddocs %}
+
+## Table description
+
+{% docs table__exp_observatory__territory_department %}{% enddocs %}

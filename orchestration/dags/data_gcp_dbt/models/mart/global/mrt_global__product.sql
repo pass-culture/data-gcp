@@ -59,7 +59,7 @@ with
                     json_value(extra_data.prix_musique)
                 ) as numeric
             ) as product_price,
-            json_value(extra_data.gtl_id) as product_gtl_id,
+            {{ normalize_gtl_id("json_value(extra_data.gtl_id)") }} as product_gtl_id,
             case
                 when product_subcategory_id = "LIVRE_PAPIER"
                 then "BOOK"

@@ -79,10 +79,15 @@ def _first_ancestor(names):
 
 
 def load_activity_dataframe(dataset=None, table="activity"):
-    """Load the full activity table as a DataFrame.
+    """Load the full activity table as a DataFrame from europe-west1.
 
     Defaults to `{INT_METABASE_DATASET}.activity`. Overrides allow pointing
     at a sandbox table for dry-run / pre-deploy testing.
+
+    Reads from the old europe-west1 datacenter (passculture-data-* projects)
+    regardless of where the job runs (europe-west9 or europe-west1).
+
+    TO remove once dbt_run_dag is in europe-west9
     """
     dataset = dataset or INT_METABASE_DATASET
     query = f"SELECT * FROM `{dataset}.{table}`"
@@ -415,7 +420,7 @@ def append_archiving_logs(log_entries):
     if not log_entries:
         logger.info("No archiving log entries to write")
         return
-    table_id = f"{PROJECT_NAME}.{INT_METABASE_DATASET}.archiving_log"
+    table_id = f"{INT_METABASE_DATASET}.archiving_log"
     # Reindex to the canonical column set: drops stray keys and fills any field a
     # given batch omits, so the DataFrame always matches the schema by name.
     df = pd.DataFrame(log_entries).reindex(

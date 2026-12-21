@@ -37,6 +37,15 @@ sources:
       - name: gsheet_instagram_campaign_tag
       - name: gsheet_ml_recommendation_sensitive_item
       - name: gsheet_tiktok_campaign_tag
+      - name: metabase_collection
+      - name: metabase_core_user
+      - name: metabase_document
+      - name: metabase_query_execution
+      - name: metabase_report_card
+      - name: metabase_report_dashboard
+      - name: metabase_report_dashboard_card
+      - name: metabase_revision
+      - name: metabase_view_log
 
 
   - name: raw
@@ -193,15 +202,6 @@ sources:
       - name: gsheet_company_contact
       - name: instagram_post_detail
       - name: metabase_collection_taxonomy
-      - name: metabase_collection
-      - name: metabase_core_user
-      - name: metabase_document
-      - name: metabase_query_execution
-      - name: metabase_report_card
-      - name: metabase_report_dashboard
-      - name: metabase_report_dashboard_card
-      - name: metabase_revision
-      - name: metabase_view_log
       - name: qualtrics_answers
       - name: qualtrics_opt_out_users
       - name: qpi_answers_historical

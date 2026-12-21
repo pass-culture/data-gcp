@@ -4,7 +4,13 @@ GCP_PROJECT_ID = os.environ.get("GCP_PROJECT_ID")
 ENV_SHORT_NAME = os.environ.get("ENV_SHORT_NAME")
 
 BIGQUERY_RAW_DATASET = f"raw_{ENV_SHORT_NAME}"
-BIGQUERY_INT_METABASE_DATASET = f"int_metabase_{ENV_SHORT_NAME}"
+INT_METABASE_DATASET = {
+    "prod": "passculture-data-prod.int_metabase_prod",
+    "prd": "passculture-data-prod.int_metabase_prod",
+    "stg": "passculture-data-ehp.int_metabase_stg",
+    "tst": "passculture-data-ehp.int_metabase_dev",
+    "dev": "passculture-data-ehp.int_metabase_dev",
+}[ENV_SHORT_NAME]
 
 NOTION_DOCS_TABLE = "notion_dashboard_docs"
 ASSET_CATALOG_TABLE = "asset_catalog"

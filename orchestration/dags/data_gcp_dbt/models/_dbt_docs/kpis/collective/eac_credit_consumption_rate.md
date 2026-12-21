@@ -15,6 +15,8 @@ Share of the credit allocated to the institutions (schools) for a school year th
 
 [exp_vidoc_institution_activity](../../models/export/vidoc/description__exp_vidoc_institution__activity.md)
 
+**[data.gouv.fr](../../data_gouv/index.md)** (open data): [`institution_activity`](../../models/export/data_gouv/description__exp_data_gouv__institution_activity.md) (closed school years)
+
 **[Observatory](../../observatory/index.md)** (public website): [`institution_activity`](../../models/export/observatory/description__exp_observatory__institution_activity.md)
 
 ### Calculation

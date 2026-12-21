@@ -253,6 +253,10 @@ The sum, over beneficiaries whose credit expired during the month, of the number
 Number of beneficiaries whose GRANT_18 or GRANT_17_18 deposit expired during the month (closed months only). This column serves as the denominator (baseline) for calculating percentages related to user behavior at the end of their eligibility period (e.g., the proportion of users who diversified their bookings).
 {% enddocs %}
 
+{% docs column__metrics__total_beneficiaries_with_amount %}
+Beneficiaries whose deposit expired during the given month, counted only in the cells where the amounts are known (at least 5 beneficiaries). Denominator of the average amounts granted and spent.
+{% enddocs %}
+
 {% docs column__metrics__total_deposit_amount_at_expiration %}
 The total amount of all credits received by beneficiaries whose deposit reached its expiration date during the given month. Divide `total_actual_amount_spent_at_expiration` by it to get the share of credits spent.
 {% enddocs %}

@@ -35,14 +35,16 @@ API = {
     "demo": "https://demo.data.gouv.fr/api/1",
     "www": "https://www.data.gouv.fr/api/1",
 }
-SCHEMA_VERSION = "1.0.0"
 SCHEMA_URL = "https://raw.githubusercontent.com/pass-culture/data-gcp/master/data_gouv/schemas/{resource}/{version}/schema.json"
-RESOURCES = [
-    "beneficiary",
-    "beneficiary_coverage",
-    "diversity",
-    "diversity_by_category",
-]
+# resource -> latest version of its schema
+RESOURCES = {
+    folder.name: max(
+        (path.name for path in folder.iterdir()),
+        key=lambda version: [int(part) for part in version.split(".")],
+    )
+    for folder in sorted((HERE / "schemas").iterdir())
+    if folder.is_dir()
+}
 TAGS = [
     "culture",
     "ministeredelaculture",
@@ -148,13 +150,14 @@ def sha1(file):
 
 
 def schema(resource):
+    version = RESOURCES[resource]
     content = json.loads(
-        (HERE / "schemas" / resource / SCHEMA_VERSION / "schema.json").read_text()
+        (HERE / "schemas" / resource / version / "schema.json").read_text()
     )
     return content, {
         "name": content["name"],
-        "version": SCHEMA_VERSION,
-        "url": SCHEMA_URL.format(resource=resource, version=SCHEMA_VERSION),
+        "version": version,
+        "url": SCHEMA_URL.format(resource=resource, version=version),
     }
 
 

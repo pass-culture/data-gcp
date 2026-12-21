@@ -29,6 +29,8 @@ Two geographies are available; **the school geography is the vidoc default**.
 
 National totals are the same on both sides (except the venue departments masked by the secret).
 
+**[data.gouv.fr](../../data_gouv/index.md)** (open data): [`institution_booking_collective`](../../models/export/data_gouv/description__exp_data_gouv__institution_booking_collective.md), [`cultural_partner_booking_collective`](../../models/export/data_gouv/description__exp_data_gouv__cultural_partner_booking_collective.md) (by school department for closed school years, then by venue territory)
+
 **[Observatory](../../observatory/index.md)** (public website): [`institution_activity`](../../models/export/observatory/description__exp_observatory__institution_activity.md), [`cultural_partner_booking`](../../models/export/observatory/description__exp_observatory__cultural_partner_booking.md) (by school territory, then by venue territory)
 
 ### Calculation

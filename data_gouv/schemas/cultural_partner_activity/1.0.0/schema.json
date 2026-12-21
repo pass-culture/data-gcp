@@ -1,0 +1,162 @@
+{
+  "$schema": "https://frictionlessdata.io/schemas/table-schema.json",
+  "name": "pass-culture-cultural-partner-activity",
+  "title": "Partenaires culturels actifs et activés",
+  "description": "Nombre de partenaires culturels (lieux) actifs sur 365 jours glissants et nombre cumulé de partenaires activés, par type d'offre (individuelle, collective) et département du lieu, depuis juin 2023 (premier mois disposant de 365 jours d'historique). Un département sans partenaire activé n'a pas de ligne.",
+  "version": "1.0.0",
+  "path": "https://raw.githubusercontent.com/pass-culture/data-gcp/master/data_gouv/schemas/cultural_partner_activity/1.0.0/schema.json",
+  "homepage": "https://github.com/pass-culture/data-gcp/tree/master/data_gouv",
+  "countryCode": "FR",
+  "licenses": [
+    {
+      "name": "etalab-2.0",
+      "title": "Licence Ouverte / Open Licence version 2.0",
+      "path": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
+    }
+  ],
+  "contributors": [
+    {
+      "title": "passe Culture - Pôle données",
+      "email": "donnees@passculture.app",
+      "role": "author"
+    }
+  ],
+  "sources": [
+    {
+      "title": "Modèle dbt exp_data_gouv__cultural_partner_activity",
+      "path": "https://github.com/pass-culture/data-gcp/blob/master/orchestration/dags/data_gcp_dbt/models/export/data_gouv/exp_data_gouv__cultural_partner_activity.sql"
+    },
+    {
+      "title": "Définition de l'indicateur (documentation, en anglais)",
+      "path": "https://pass-culture.github.io/data-gcp/dbt/kpis/partners/active_cultural_partners/"
+    },
+    {
+      "title": "Méthode de protection statistique (en anglais)",
+      "path": "https://pass-culture.github.io/data-gcp/dbt/references/statistical_confidentiality/"
+    }
+  ],
+  "missingValues": [
+    ""
+  ],
+  "fields": [
+    {
+      "name": "partition_month",
+      "title": "Mois",
+      "description": "Mois d'observation : la situation est mesurée à la fin du mois. Ne pas additionner les mois. Date au format AAAA-MM-JJ, toujours le premier jour du mois. Seuls les mois terminés sont publiés.",
+      "type": "date",
+      "format": "%Y-%m-%d",
+      "example": "2026-01-01",
+      "constraints": {
+        "required": true
+      }
+    },
+    {
+      "name": "region_code",
+      "title": "Code région",
+      "description": "Code INSEE (Code officiel géographique) de la région du partenaire culturel (adresse actuelle du lieu, appliquée à tout l'historique). Vide pour les collectivités d'outre-mer (975, 977, 978, 986, 987, 988) et pour les lieux non localisés.",
+      "type": "string",
+      "example": "11",
+      "constraints": {
+        "required": false,
+        "pattern": "^[0-9]{2}$"
+      }
+    },
+    {
+      "name": "region_name",
+      "title": "Région",
+      "description": "Nom de la région du partenaire culturel (adresse actuelle du lieu, appliquée à tout l'historique). « Collectivités d'outre-mer » pour les collectivités d'outre-mer ; « non localisé » si le lieu n'a pas pu être localisé.",
+      "type": "string",
+      "example": "Île-de-France",
+      "constraints": {
+        "required": true
+      }
+    },
+    {
+      "name": "department_code",
+      "title": "Code département",
+      "description": "Code INSEE (Code officiel géographique) du département du partenaire culturel (adresse actuelle du lieu, appliquée à tout l'historique) (2A, 2B pour la Corse, 971 à 988 pour l'outre-mer). Vide pour les lieux non localisés.",
+      "type": "string",
+      "example": "75",
+      "constraints": {
+        "required": false,
+        "pattern": "^([0-9]{2}|2A|2B|9[78][0-9])$"
+      }
+    },
+    {
+      "name": "department_name",
+      "title": "Département",
+      "description": "Nom du département du partenaire culturel (adresse actuelle du lieu, appliquée à tout l'historique) ; « non localisé » si le lieu n'a pas pu être localisé.",
+      "type": "string",
+      "example": "Paris",
+      "constraints": {
+        "required": true
+      }
+    },
+    {
+      "name": "total_active_partners_global",
+      "title": "Nombre de partenaires culturels actifs",
+      "description": "Nombre de partenaires culturels (lieux) ayant eu au moins une offre individuelle ou collective, réservable au moins un jour au cours des 365 jours se terminant à la fin du mois. Le total « global » est la somme de individual_only, collective_only et dual_part.",
+      "type": "integer",
+      "example": "100",
+      "constraints": {
+        "required": true,
+        "minimum": 0
+      }
+    },
+    {
+      "name": "total_active_partners_collective",
+      "title": "Nombre de partenaires culturels actifs (offre collective)",
+      "description": "Nombre de partenaires culturels (lieux) ayant eu au moins une offre collective, avec ou sans offre individuelle, réservable au moins un jour au cours des 365 jours se terminant à la fin du mois. Le total « global » est la somme de individual_only, collective_only et dual_part.",
+      "type": "integer",
+      "example": "100",
+      "constraints": {
+        "required": true,
+        "minimum": 0
+      }
+    },
+    {
+      "name": "total_active_partners_dual_part",
+      "title": "Nombre de partenaires culturels actifs (offres individuelle et collective)",
+      "description": "Nombre de partenaires culturels (lieux) ayant eu au moins une offre individuelle et d'au moins une offre collective, réservable au moins un jour au cours des 365 jours se terminant à la fin du mois. Le total « global » est la somme de individual_only, collective_only et dual_part.",
+      "type": "integer",
+      "example": "100",
+      "constraints": {
+        "required": true,
+        "minimum": 0
+      }
+    },
+    {
+      "name": "total_active_partners_individual_only",
+      "title": "Nombre de partenaires culturels actifs (offre individuelle seulement)",
+      "description": "Nombre de partenaires culturels (lieux) ayant eu au moins une offre individuelle, sans offre collective, réservable au moins un jour au cours des 365 jours se terminant à la fin du mois. Le total « global » est la somme de individual_only, collective_only et dual_part.",
+      "type": "integer",
+      "example": "100",
+      "constraints": {
+        "required": true,
+        "minimum": 0
+      }
+    },
+    {
+      "name": "total_active_partners_collective_only",
+      "title": "Nombre de partenaires culturels actifs (offre collective seulement)",
+      "description": "Nombre de partenaires culturels (lieux) ayant eu au moins une offre collective, sans offre individuelle, réservable au moins un jour au cours des 365 jours se terminant à la fin du mois. Le total « global » est la somme de individual_only, collective_only et dual_part.",
+      "type": "integer",
+      "example": "100",
+      "constraints": {
+        "required": true,
+        "minimum": 0
+      }
+    },
+    {
+      "name": "total_cumulative_activated_partners_global",
+      "title": "Nombre cumulé de partenaires culturels activés",
+      "description": "Nombre de partenaires culturels (lieux) ayant eu au moins une offre individuelle ou collective réservable au moins un jour depuis le 10 juin 2022 (début de l'historique des offres réservables). Cumul : ne pas additionner les mois.",
+      "type": "integer",
+      "example": "150",
+      "constraints": {
+        "required": true,
+        "minimum": 0
+      }
+    }
+  ]
+}

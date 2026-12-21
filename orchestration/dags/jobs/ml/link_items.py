@@ -533,6 +533,7 @@ with DAG(
                 "writeDisposition": "WRITE_TRUNCATE",
             }
         },
+        params={"ml_linkage_dataset": BIGQUERY_ML_LINKAGE_DATASET},
     )
 
     gce_instance_stop = DeleteGCEOperator(

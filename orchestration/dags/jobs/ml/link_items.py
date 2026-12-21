@@ -75,7 +75,10 @@ DAG_CONFIG = {
     },
     "PARAMS": {
         "BATCH_SIZE": 100000,
-        "RELINK_METHODS": ["product_linkage", "offer_clustering"],
+        # link_method values a run may preserve. offer_clustering is deliberately
+        # absent: the offer workflow only compares candidates with each other, so
+        # preserved clusters could not take in new copies of the same work.
+        "PRESERVABLE_LINK_METHODS": ["product_linkage"],
     },
 }
 
@@ -144,12 +147,18 @@ with DAG(
             default=DAG_CONFIG["PARAMS"]["BATCH_SIZE"],
             type="integer",
         ),
-        # link_method values recomputed by this run: offers linked by one of them
-        # go back to the candidates pool. Offers linked by any other method keep
-        # their link.
-        "relink_methods": Param(
-            default=DAG_CONFIG["PARAMS"]["RELINK_METHODS"],
+        # link_method values NOT recomputed by this run: their offers keep their
+        # link and stay out of the candidates pool. Every other method is relinked.
+        # Only PRESERVABLE_LINK_METHODS are accepted (validated at trigger time).
+        # Default: product links are kept; pass [] to recompute them as well.
+        "preserved_link_methods": Param(
+            default=DAG_CONFIG["PARAMS"]["PRESERVABLE_LINK_METHODS"],
             type="array",
+            items={
+                "type": "string",
+                "enum": DAG_CONFIG["PARAMS"]["PRESERVABLE_LINK_METHODS"],
+            },
+            uniqueItems=True,
         ),
     },
 ) as dag:

@@ -1,8 +1,9 @@
 -- Candidates pool: offers without a backend product, events excluded.
--- Offers already linked by a method listed in params.relink_methods stay in the
--- pool and are linked again (idempotent if nothing changed); offers linked by
--- another method keep their link and are left out. Every candidate is sent as
--- offer-<offer_id>, whatever its current item_id (product-*, item_cluster_*...).
+-- Offers already linked stay in the pool and are linked again (idempotent if
+-- nothing changed), unless their link_method is listed in
+-- params.preserved_link_methods: those keep their link and are left out.
+-- Every candidate is sent as offer-<offer_id>, whatever its current item_id
+-- (product-*, item_cluster_*...).
 with
     offers as (
         select
@@ -22,8 +23,9 @@ with
             and go.item_id not like 'event-%'
             and (
                 prev.link_method is null
-                or prev.link_method
-                in unnest(array<string> {{ params.relink_methods | tojson }})
+                or prev.link_method not in unnest(
+                    array<string> {{ params.preserved_link_methods | tojson }}
+                )
             )
         qualify
             row_number() over (partition by go.offer_id order by go.performer desc) = 1

@@ -112,8 +112,9 @@ The prefix gives the **target** of the link. The heuristic that made it is in `l
 An offer from `global_offer` is a candidate when all of these hold:
 - it has **no backend product**: `offer_product_id is null`;
 - it is **not in an event series**: `item_id not like 'event-%'`;
-- its link in the previous mapping is **open for recomputation**: it has no `link_method` (never linked), or its
-  `link_method` is in the DAG param `relink_methods`.
+- its link in the previous mapping is **not preserved**: it has no `link_method` (never linked), or its `link_method`
+  is not in the DAG param `preserved_link_methods`. With the default (`["product_linkage"]`), offers linked to a product
+  keep their link and are not candidates; clustered offers are candidates again.
 
 Every candidate is sent as `offer-<offer_id>`, whatever its current `item_id`. The embedding is joined on the
 offer's current `item_id`, and candidates without an embedding are dropped. The `booking_count` column (from
@@ -200,7 +201,7 @@ are broken on the highest `item_id`.
 
 | Branch | `link_method` | `link_priority` | `linked_at` |
 |---|---|---|---|
-| previous mapping rows whose `link_method` is **not** in `relink_methods` | unchanged | 0 | unchanged |
+| previous mapping rows whose `link_method` is in `preserved_link_methods` | unchanged | 0 | unchanged |
 | `sandbox.linked_product` | `product_linkage` | 1 | run date |
 | `sandbox.linked_offer` | `offer_clustering` | 2 | run date |
 
@@ -209,18 +210,25 @@ plus the links that were carried over.
 
 ### Recomputed links and carried-over links
 
-The DAG param `relink_methods` lists the heuristics that each run recomputes. The default is
-`["product_linkage", "offer_clustering"]`.
+The DAG param `preserved_link_methods` lists the heuristics whose links a run keeps instead of recomputing. The default is
+`["product_linkage"]`: a product link, once made, is kept from run to run, and clusters are recomputed at every run.
+Pass `[]` to recompute the product links as well.
 
-- **Methods in the list:** their offers go back into the candidates pool as `offer-<offer_id>` and are matched again.
-  If nothing about the offer or its match has changed, it gets the same `item_id` as before. The result is
-  idempotent, and a link that is no longer valid can be corrected.
-- **Methods not in the list:** their offers are not candidates. Their previous row is copied unchanged, including
-  `linked_at`.
+- **Recomputed** (every method not in `preserved_link_methods`): their offers go back into the candidates pool as
+  `offer-<offer_id>` and are matched again. If nothing about the offer or its match has changed, it gets the same
+  `item_id` as before. The result is idempotent, and a link that is no longer valid can be corrected.
+- **Preserved** (methods in `preserved_link_methods`): their offers are not candidates. Their previous row is copied unchanged,
+  including `linked_at`. A preserved link is not re-checked, so a wrong link, or one whose offer was renamed, stays until
+  a run with `preserved_link_methods=[]`. Run one after any change to the product matching, and from time to time.
+- **Only `product_linkage` can be preserved.** The param accepts only the values in `PRESERVABLE_LINK_METHODS`
+  (`link_items.py`), and Airflow rejects any other value when the run is triggered. `offer_clustering` is
+  deliberately not in that list: the offer workflow only compares candidates with each other, so offers left out of
+  the pool could not take in new copies of the same work, and duplicate clusters would build up. Preserving
+  `product_linkage` is safe, because new copies are still matched against the backend products.
 
 ```mermaid
 flowchart TD
-    A["Offer: no backend product, not an event"] --> K{"Previous link_method set<br/>and NOT in relink_methods?"}
+    A["Offer: no backend product, not an event"] --> K{"Previous link_method<br/>in preserved_link_methods?"}
     K -- yes --> R0["previous row kept<br/>same item_id, link_method, linked_at"]
     K -- "no / never linked" --> C["candidate as offer-&lt;offer_id&gt;"]
     C --> D{"Synchro subcategory and<br/>matched to a product?"}
@@ -229,9 +237,6 @@ flowchart TD
     E -- yes --> R2["item_cluster_o&lt;offer_id&gt;<br/>offer_clustering"]
     E -- no --> R3["no mapping row"]
 ```
-
-**Keep `offer_clustering` in `relink_methods`.** The offer workflow only compares candidates with each other, so
-offers left out of the pool cannot attract new copies of the same work into their cluster.
 
 ---
 
@@ -287,11 +292,13 @@ flowchart LR
 | `instance_type` | `n1-standard-2` dev · `n1-standard-8` stg · `n1-standard-32` prod | VM size |
 | `instance_name` | `linkage-item-<env>` | VM name |
 | `batch_size` | `100000` | rows per batch in the Python steps |
-| `relink_methods` | `["product_linkage", "offer_clustering"]` | heuristics recomputed by the run (see [Mapping](#mapping)) |
+| `preserved_link_methods` | `["product_linkage"]` | heuristics whose links the run keeps instead of recomputing; accepted values: `product_linkage` (see [Mapping](#mapping)) |
 
 **Examples**
-- `relink_methods=["offer_clustering"]` keeps the existing product links and recomputes only the clusters.
-- `relink_methods=[]` keeps every existing link and only matches offers that were never linked.
+- `preserved_link_methods=["product_linkage"]` (default) keeps the existing product links and recomputes the clusters.
+- `preserved_link_methods=[]` recomputes every link. Use it to re-run the product linkage on every offer, for example after
+  a change to the product matching or to correct existing links.
+- `preserved_link_methods=["offer_clustering"]` is rejected when the run is triggered.
 
 ---
 

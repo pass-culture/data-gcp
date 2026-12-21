@@ -75,6 +75,7 @@ DAG_CONFIG = {
     },
     "PARAMS": {
         "BATCH_SIZE": 100000,
+        "RELINK_METHODS": ["product_linkage", "offer_clustering"],
     },
 }
 
@@ -143,6 +144,13 @@ with DAG(
             default=DAG_CONFIG["PARAMS"]["BATCH_SIZE"],
             type="integer",
         ),
+        # link_method values recomputed by this run: offers linked by one of them
+        # go back to the candidates pool. Offers linked by any other method keep
+        # their link.
+        "relink_methods": Param(
+            default=DAG_CONFIG["PARAMS"]["RELINK_METHODS"],
+            type="array",
+        ),
     },
 ) as dag:
     # ---------------------------------------------------------------------
@@ -210,6 +218,7 @@ with DAG(
                     "writeDisposition": "WRITE_TRUNCATE",
                 }
             },
+            params={"ml_linkage_dataset": BIGQUERY_ML_LINKAGE_DATASET},
         )
 
     # ---------------------------------------------------------------------

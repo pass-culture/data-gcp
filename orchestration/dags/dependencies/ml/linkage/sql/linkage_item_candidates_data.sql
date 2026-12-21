@@ -1,33 +1,32 @@
+-- Candidates pool: offers without a backend product, events excluded.
+-- Offers already linked by a method listed in params.relink_methods stay in the
+-- pool and are linked again (idempotent if nothing changed); offers linked by
+-- another method keep their link and are left out. Every candidate is sent as
+-- offer-<offer_id>, whatever its current item_id (product-*, item_cluster_*...).
 with
     offers as (
         select
             go.item_id as raw_item_id,
-            case
-                when go.item_id like 'item_cluster%'
-                then concat('offer-', go.offer_id)
-                else go.item_id
-            end as item_id,
+            concat('offer-', go.offer_id) as item_id,
             go.offer_id,
             go.offer_name,
             go.offer_description,
             go.performer,
             go.offer_subcategory_id
         from `{{ bigquery_analytics_dataset }}.global_offer` go
+        left join
+            `{{ params.ml_linkage_dataset }}.item_offer_mapping` prev
+            on prev.offer_id = go.offer_id
         where
             go.offer_product_id is null
-            and go.item_id not like 'product-%'
             and go.item_id not like 'event-%'
-        qualify
-            row_number() over (
-                partition by
-                    case
-                        when go.item_id like 'item_cluster%'
-                        then concat('offer-', go.offer_id)
-                        else go.item_id
-                    end
-                order by go.performer desc
+            and (
+                prev.link_method is null
+                or prev.link_method
+                in unnest(array<string> {{ params.relink_methods | tojson }})
             )
-            = 1
+        qualify
+            row_number() over (partition by go.offer_id order by go.performer desc) = 1
     ),
     bookings as (
         select bo.offer_id, sum(bo.booking_quantity) as booking_count

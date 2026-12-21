@@ -628,6 +628,22 @@ with DAG(
         params={"ml_linkage_dataset": BIGQUERY_ML_LINKAGE_DATASET},
     )
 
+    # Append the metrics of the new mapping (offers per link_method, changes
+    # since the previous run) to ml_linkage.linkage_run_metrics.
+    record_linkage_metrics = BigQueryInsertJobOperator(
+        project_id=GCP_PROJECT_ID,
+        task_id="record_linkage_metrics",
+        configuration={
+            "query": {
+                "query": (
+                    IMPORT_LINKAGE_SQL_PATH / "linkage_run_metrics.sql"
+                ).as_posix(),
+                "useLegacySql": False,
+            }
+        },
+        params={"ml_linkage_dataset": BIGQUERY_ML_LINKAGE_DATASET},
+    )
+
     gce_instance_stop = DeleteGCEOperator(
         task_id="gce_stop_task", instance_name="{{ params.instance_name }}"
     )
@@ -660,3 +676,4 @@ with DAG(
         >> gce_instance_stop
         >> end
     )
+    export_item_mapping >> record_linkage_metrics >> end

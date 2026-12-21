@@ -11,3 +11,23 @@ alter table `{{ params.ml_linkage_dataset }}.item_offer_mapping`
 add column if not exists link_method string,
 add column if not exists linked_at date
 ;
+
+-- Snapshot of the mapping before this run rewrites it: compared with the new
+-- mapping by linkage_run_metrics.sql, and a one-step rollback if needed.
+create or replace table `{{ params.ml_linkage_dataset }}.item_offer_mapping_previous`
+as
+select *
+from `{{ params.ml_linkage_dataset }}.item_offer_mapping`
+;
+
+-- One row per (run, metric, link_method), appended by linkage_run_metrics.sql.
+create table if not exists `{{ params.ml_linkage_dataset }}.linkage_run_metrics` (
+    run_date date,
+    dag_run_id string,
+    identifier_linkage string,
+    metric string,
+    link_method string,
+    value float64
+)
+partition by run_date
+;

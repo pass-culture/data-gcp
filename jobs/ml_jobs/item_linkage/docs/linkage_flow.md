@@ -227,7 +227,8 @@ The product workflow links candidates to backend products.
 5. **Outputs:**
    - the matches go to `sandbox.linked_product`;
    - candidates with no match are passed to the offer workflow as "unmatched elements";
-   - `evaluate.py` logs counts and evaluation plots to MLflow (`item_linkage_v2.0_<env>`).
+   - `link_items.py` and `evaluate.py` log counts, coverage rates and evaluation plots to MLflow (see
+     [Evaluation and monitoring](#evaluation-and-monitoring)).
 
 ## Offer workflow
 
@@ -340,26 +341,35 @@ flowchart LR
     LID --> IC["import_candidates"]
     IS --> ES["export_sources_bq"]
     IC --> EC["export_candidates_bq"]
+    IS --> EI["export_identifier_bq"]
+    IC --> EI
     ES --> VM["gce_start_task → fetch_install_code"]
     EC --> VM
-    VM --> PD["process_sources · process_candidates"]
+    EI --> VM
+    VM --> RC["log_run_context"]
+    RC --> PD["process_sources · process_candidates"]
     PD --> PW["product_workflow<br/>prepare → index → candidates → link → load → evaluate"]
     PW --> OW["offer_workflow<br/>prepare → index → candidates → link → assign ids → load → evaluate"]
-    OW --> EM["export_item_mapping"]
+    OW --> EV["evaluate_identifier_reference"]
+    EV --> EM["export_item_mapping"]
     EM --> STOP["gce_stop_task"] --> E["end"]
+    EM --> RM["record_linkage_metrics"] --> E
 ```
 
 **Tasks that run in BigQuery**
 - `prepare_linkage_tables` runs `prepare_linkage_tables.sql`. It creates `item_offer_mapping` if it is missing and
   adds the `link_method` / `linked_at` columns if they are missing, so the candidates query can read them on the
-  first run.
+  first run. It also snapshots the mapping into `item_offer_mapping_previous` and creates `linkage_run_metrics` if it
+  is missing.
 - `link_identifier` runs `link_identifier.sql` and writes `sandbox_<env>.linked_identifier` (`WRITE_TRUNCATE`).
 - `import_*` write to `tmp_<env>`.
 - `load_linked_*` write to `sandbox_<env>` (`WRITE_TRUNCATE`).
+- `export_*_bq` copy the sources, the candidates and `linked_identifier` to GCS as parquet.
 - `export_item_mapping` writes to `ml_linkage_<env>` (`WRITE_TRUNCATE`).
+- `record_linkage_metrics` runs `linkage_run_metrics.sql` and appends to `ml_linkage_<env>.linkage_run_metrics`.
 
-**Everything else** runs on the VM `linkage-item-<env>`, reading and writing parquet under
-`gs://<ml temp bucket>/linkage_item_<env>/linkage_<ts>/`.
+**Everything else** runs on the VM `linkage-item-<env>`, with `uv run python <script>` in the job's environment,
+reading and writing parquet under `gs://<ml temp bucket>/linkage_item_<env>/linkage_<ts>/`.
 
 ### Params
 
@@ -418,6 +428,145 @@ How to read it:
   product.
 - **`ean_group`:** offers that would move to an `ean-*` item.
 
+## Evaluation and monitoring
+
+Each run records what it did in two places:
+- **MLflow** (`item_linkage_v2.0_<env>`, one run per DAG run, named `run_<date>`) for the ML steps on the VM;
+- **BigQuery** (`ml_linkage_<env>.linkage_run_metrics`, one row per run, metric and `link_method`) for the final
+  mapping.
+
+### MLflow
+
+Every VM step logs into the same MLflow run. `log_run_context.py` creates it at the start of the run and writes its id
+to a file on the VM, and the later steps resume it.
+
+**Params** (set once per run by `log_run_context.py`):
+
+| Param | Content |
+|---|---|
+| `dag_<param>` | every DAG param: `dag_identifier_linkage`, `dag_preserved_link_methods`, `dag_branch`, `dag_batch_size`... (lists as JSON) |
+| `dag_run_id`, `env` | the Airflow run id and the environment |
+| `<type>_oeuvre_method`, `<type>_oeuvre_threshold` | the Jaro-Winkler matching of each workflow (`product`, `offer`) |
+| `retrieval_*`, `index_*`, `matches_required` | vector-search and index settings |
+
+**Metrics of each ML workflow** (`<type>` = `product` or `offer`):
+
+| Metric | Step | Meaning |
+|---|---|---|
+| `<type>_sources_count`, `<type>_candidates_count` | `link_items.py` | inputs of the workflow |
+| `<type>_linked_offers_count` | `link_items.py` | distinct candidates with at least one link |
+| `<type>_linked_pairs_count` | `link_items.py` | links; higher than linked offers when there are ties |
+| `<type>_tied_offers_count` | `link_items.py` | candidates linked to several items with the same best score |
+| `<type>_coverage_pct` | `evaluate.py` | linked candidates / candidates |
+| `<type>_tied_offers_pct` | `evaluate.py` | tied candidates / linked candidates |
+| `<type>_booking_coverage_pct` | `evaluate.py` | bookings of linked candidates / bookings of all candidates |
+
+`evaluate.py` also logs, under `plots/<type>/`, the evaluation PDFs and `subcategory_metrics_<type>.csv` with the
+same rates per subcategory.
+
+Since preserved offers are not candidates, `product_candidates_count` and `product_coverage_pct` only cover offers
+that are matched again in this run.
+
+### Evaluation against the identifier links
+
+`evaluate_identifier.py` (logic in `src/evaluation/identifier_reference.py`) uses the identifier links of the same
+run as an independent reference: an offer whose EAN is the EAN of a backend product should be linked to that product.
+It runs on the VM after both ML workflows, reading the export of `sandbox.linked_identifier`.
+
+**Product workflow.** Each reference pair (offer, product), for offers that were product-workflow candidates, gets one
+outcome, checked in this order:
+
+| Outcome | Meaning |
+|---|---|
+| `hit` | ML linked the same product |
+| `not_in_sources` | the product is not among the ML sources (it has no offer attached by the backend), so ML cannot find it |
+| `not_retrieved` | the vector search did not return the product |
+| `edition_conflict` | both editions are known and differ |
+| `below_threshold` | Jaro-Winkler on `oeuvre` is below the product threshold |
+| `other_product` | ML linked another product |
+| `unexplained` | retrieved and above the threshold, but not linked; expected to stay near 0 |
+
+The metrics are logged twice, for field identifiers (`ref_field_product_*`) and description identifiers
+(`ref_description_product_*`):
+
+| Metric | Meaning |
+|---|---|
+| `…_recall` | hits / reference pairs in scope |
+| `…_precision` | hits / reference offers that ML linked to a product |
+| `…_<outcome>_pct` | share of reference pairs per outcome |
+| `…_pairs_count` | reference pairs in scope |
+| `…_out_of_scope_count` | reference offers that were not product-workflow candidates |
+
+**Offer clustering.** Two offer-workflow candidates with the same identifier should be in the same ML cluster:
+
+| Metric | Meaning |
+|---|---|
+| `ref_cluster_pair_recall` | same-identifier pairs that ML put in the same cluster / same-identifier pairs |
+| `ref_cluster_mixed_ean_pct` | ML clusters whose offers with an identifier carry several identifiers |
+| `ref_cluster_pairs_count`, `ref_cluster_evaluated_clusters_count` | the counts behind them |
+
+A mixed cluster is not always an error: different formats of the same work have different EANs.
+
+**Artifacts** (`identifier_reference/`): `product_<source>_by_subcategory.csv` (outcomes, recall and precision per
+subcategory) and `product_<source>_disagreements_sample.csv` (up to 200 `other_product` and `below_threshold` pairs,
+always the same ones for the same data, with both names), where `<source>` is `field` or `description`.
+
+`ref_evaluated` is 1 when the evaluation ran, and 0 when the run has no identifier link (`identifier_linkage=off`).
+
+**Scope by mode.** In `shadow`, identifier offers are also ML candidates, so every reference pair can be evaluated. In
+`live`, they skip ML, so the reference pairs are out of scope.
+
+**Caveat.** The reference is not perfect: an offer can carry the EAN of another edition or of another product. Read a
+low precision together with the disagreement sample before concluding that ML is wrong.
+
+### Mapping history (BigQuery)
+
+`prepare_linkage_tables` snapshots the mapping into `ml_linkage_<env>.item_offer_mapping_previous` before the run
+rewrites it. After `export_item_mapping`, `record_linkage_metrics` compares the two and appends to
+`ml_linkage_<env>.linkage_run_metrics` (`run_date`, `dag_run_id`, `identifier_linkage`, `metric`, `link_method`,
+`value`):
+
+| `metric` | Offers per `link_method` |
+|---|---|
+| `mapped_offers` | in the new mapping |
+| `preserved_offers` | whose row was carried over from an earlier run |
+| `changed_offers` | in both mappings, with a different `item_id` |
+| `gained_offers` | in the new mapping only |
+| `lost_offers` | in the previous mapping only (with their previous `link_method`) |
+| `ean_items` | distinct `ean-*` items (`link_method = 'ean_group'`) |
+
+`run_date` is the date of the run that wrote the mapping. The snapshot also allows restoring the previous mapping.
+The first run that writes these metrics compares against a mapping without `link_method`, so its `changed`, `gained`
+and `lost` values are not meaningful.
+
+Example, mapped offers and changes per run over the last weeks:
+
+```sql
+select
+    run_date,
+    link_method,
+    sum(if(metric = 'mapped_offers', value, 0)) as mapped_offers,
+    sum(if(metric = 'changed_offers', value, 0)) as changed_offers,
+    sum(if(metric = 'gained_offers', value, 0)) as gained_offers,
+    sum(if(metric = 'lost_offers', value, 0)) as lost_offers
+from `<project>.ml_linkage_<env>.linkage_run_metrics`
+where run_date >= date_sub(current_date(), interval 12 week)
+group by run_date, link_method
+order by run_date desc, link_method
+```
+
+### Before switching `identifier_linkage` to `live`
+
+1. **Agreement:** in the shadow comparison and in `ref_field_product_precision`, ML and the identifier agree on most
+   offers that both link.
+2. **Disagreements:** a review of `product_field_disagreements_sample.csv` shows that the identifier is right in most
+   `other_product` cases.
+3. **Gain:** the shadow comparison rows with `mapping_method = 'none'` give the product links that only the
+   identifier finds.
+4. **After the switch:** in `linkage_run_metrics`, the `identifier_*` and `ean_group` methods appear, and the
+   `product_linkage` and `offer_clustering` counts drop by about as much. `changed_offers` goes back to its usual level
+   from the next run.
+
 ---
 
 ## Outputs
@@ -425,9 +574,11 @@ How to read it:
 | Output | Content | Consumer |
 |---|---|---|
 | `ml_linkage.offer_identifier`, `ml_linkage.product_identifier` (dbt) | offer and product identifiers | `link_identifier.sql` |
-| `sandbox.linked_identifier` | offer → `product-*` / `ean-*` identifier links | `build_mapping.sql` and `linkage_item_candidates_data.sql` (`live`), shadow comparison |
+| `sandbox.linked_identifier` | offer → `product-*` / `ean-*` identifier links | `build_mapping.sql` and `linkage_item_candidates_data.sql` (`live`), `evaluate_identifier.py`, shadow comparison |
 | `sandbox.linked_product` | offer → product pairs from the product workflow | `build_mapping.sql` |
 | `sandbox.linked_offer` | offer → cluster rows from the offer workflow | `build_mapping.sql` |
 | `ml_linkage.item_offer_mapping` | one row per linked offer: `offer_id`, `item_id`, `link_method`, `linked_at` | dbt `int_applicative__offer_item_id`, then the next linkage run |
 | `global_offer.item_id` | final item of every offer | recommendation, analytics, exports |
-| MLflow `item_linkage_v2.0_<env>` | counts and evaluation of both ML workflows | data science |
+| `ml_linkage.item_offer_mapping_previous` | the mapping before this run | `linkage_run_metrics.sql`, rollback |
+| `ml_linkage.linkage_run_metrics` | per run: offers per `link_method`, preserved, changed, gained and lost offers, `ean-*` items | monitoring |
+| MLflow `item_linkage_v2.0_<env>` | run settings, ML workflow metrics, evaluation against the identifier links, PDFs and CSVs | data science |

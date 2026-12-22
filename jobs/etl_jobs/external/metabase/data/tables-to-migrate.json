@@ -1,8 +1,9 @@
 {
-  "analytics_{env}.native_daily_user_deposit": {
-    "target_table": "int_global_{env}.daily_deposit"
-  },
-  "analytics_{env}.aggregated_daily_offer_consultation_data": {
-    "target_table": "analytics_{env}.native_daily_offer_consultation"
+  "raw_prod.*": {
+    "target_table": "raw_prd.{table}",
+    "columns_to_migrate": {
+      "legacy_col": "new_col"
+    },
+    "target_project": "pc-data-prd"
   }
 }

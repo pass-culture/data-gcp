@@ -32,6 +32,7 @@ class TestTableMigrationEntry:
         expected = {
             "target_table": "new_schema.new_table",
             "columns_to_migrate": {"old_col": "new_col"},
+            "target_project": None,
         }
         assert result.model_dump() == expected, "Entry should accept both fields"
 
@@ -47,6 +48,7 @@ class TestTableMigrationEntry:
         expected = {
             "target_table": "new_schema.new_table",
             "columns_to_migrate": None,
+            "target_project": None,
         }
         assert result.model_dump() == expected, "Entry should accept target_table only"
 
@@ -62,6 +64,7 @@ class TestTableMigrationEntry:
         expected = {
             "target_table": None,
             "columns_to_migrate": {"old_col": "new_col"},
+            "target_project": None,
         }
         assert result.model_dump() == expected, "Entry should accept columns_to_migrate only"
 
@@ -77,6 +80,7 @@ class TestTableMigrationEntry:
         expected = {
             "target_table": None,
             "columns_to_migrate": {},
+            "target_project": None,
         }
         assert result.model_dump() == expected, "Entry should accept empty columns dict"
 
@@ -123,14 +127,17 @@ class TestTablesToMigrate:
             "analytics.users": {
                 "target_table": "new_analytics.users",
                 "columns_to_migrate": {"old_col": "new_col"},
+                "target_project": None,
             },
             "analytics.orders": {
                 "target_table": None,
                 "columns_to_migrate": {"order_id": "id", "user_id": "customer_id"},
+                "target_project": None,
             },
             "analytics.products": {
                 "target_table": "new_analytics.products",
                 "columns_to_migrate": None,
+                "target_project": None,
             },
         }
         assert result.model_dump() == expected, "Should accept valid multi-table config"
@@ -152,6 +159,7 @@ class TestTablesToMigrate:
             "analytics.users": {
                 "target_table": None,
                 "columns_to_migrate": {"old_col": "new_col"},
+                "target_project": None,
             },
         }
         assert result.model_dump() == expected, "Should accept columns-only migration"
@@ -173,6 +181,7 @@ class TestTablesToMigrate:
             "analytics.old_users": {
                 "target_table": "analytics.new_users",
                 "columns_to_migrate": None,
+                "target_project": None,
             },
         }
         assert result.model_dump() == expected, "Should accept table rename only"
@@ -184,6 +193,7 @@ class TestTablesToMigrate:
             "analytics.users": {
                 "target_table": None,
                 "columns_to_migrate": None,
+                "target_project": None,
             },
         }
 
@@ -287,6 +297,7 @@ class TestTablesToMigrate:
             "analytics.users": {
                 "target_table": "analytics.new_users",
                 "columns_to_migrate": {},
+                "target_project": None,
             },
         }
 
@@ -298,6 +309,7 @@ class TestTablesToMigrate:
             "analytics.users": {
                 "target_table": "analytics.new_users",
                 "columns_to_migrate": {},
+                "target_project": None,
             },
         }
         assert result.model_dump() == expected, "Should accept empty columns with target_table"
@@ -331,6 +343,7 @@ class TestTablesToMigrate:
                     "user_creation_date": "user_creation_date",
                     "user_department_code": "user_department_code",
                 },
+                "target_project": None,
             },
         }
         assert result.model_dump() == expected, "Should handle complex column mappings"
@@ -353,6 +366,7 @@ class TestTablesToMigrate:
             "analytics_stg.firebase_pro_visits": {
                 "target_table": "analytics_prod.firebase_professional_visits",
                 "columns_to_migrate": {"nb_consult_help": "total_consulted_help"},
+                "target_project": None,
             },
         }
         assert result.model_dump() == expected, "Should accept underscores in names"
@@ -386,6 +400,7 @@ class TestTablesToMigrate:
             "analytics.users": {
                 "target_table": None,
                 "columns_to_migrate": {"old_col": "new_col"},
+                "target_project": None,
             },
         }
         assert result.model_dump() == expected, "Should accept single table config"
@@ -411,8 +426,13 @@ class TestResolveEnvironment:
             "analytics_prod.native_daily_user_deposit": {
                 "target_table": "int_global_prod.daily_deposit",
                 "columns_to_migrate": None,
+                "target_project": None,
             },
-            "analytics_prod.some_table": {"target_table": None, "columns_to_migrate": {"old_col": "new_col"}},
+            "analytics_prod.some_table": {
+                "target_table": None,
+                "target_project": None,
+                "columns_to_migrate": {"old_col": "new_col"},
+            },
         }
         assert result.model_dump() == expected
 
@@ -424,5 +444,92 @@ class TestResolveEnvironment:
         result = tables.resolve_environment("prod")
 
         # Then
-        expected = {"analytics_stg.t": {"target_table": "analytics_stg.u", "columns_to_migrate": None}}
+        expected = {
+            "analytics_stg.t": {"target_table": "analytics_stg.u", "target_project": None, "columns_to_migrate": None}
+        }
         assert result.model_dump() == expected
+
+
+class TestPatternValidation:
+    """Test wildcard pattern validation and detection."""
+
+    def test_accepts_valid_pattern_with_wildcard(self) -> None:
+        """Pattern 'schema.*' is accepted."""
+        # Given
+        data = {
+            "raw_prod.*": {
+                "target_table": "raw_prd.{table}",
+                "columns_to_migrate": None,
+            }
+        }
+
+        # When
+        result = TablesToMigrate.model_validate(data)
+
+        # Then
+        assert "raw_prod.*" in result.root
+
+    def test_pattern_is_pattern_method(self) -> None:
+        """is_pattern() correctly identifies wildcard patterns."""
+        # Given
+        tables = TablesToMigrate.model_validate(
+            {
+                "schema.*": {"target_table": "new_schema.{table}"},
+                "schema.table": {"target_table": "new_schema.table"},
+            }
+        )
+
+        # When/Then
+        assert tables.is_pattern("schema.*") is True
+        assert tables.is_pattern("schema.table") is False
+
+    def test_pattern_matches_pattern_method(self) -> None:
+        """matches_pattern() checks if a key matches a pattern."""
+        # Given
+        pattern = "raw_prod.*"
+        tables = TablesToMigrate.model_validate(
+            {
+                pattern: {"target_table": "raw_prd.{table}"},
+            }
+        )
+
+        # When/Then
+        assert tables.matches_pattern("raw_prod.users", pattern) is True
+        assert tables.matches_pattern("raw_prod.offers", pattern) is True
+        assert tables.matches_pattern("other_schema.users", pattern) is False
+
+    def test_pattern_with_placeholder_replacement(self) -> None:
+        """Pattern can include {table} placeholder."""
+        # Given
+        data = {
+            "schema.*": {
+                "target_table": "new_schema.{table}_v2",
+                "columns_to_migrate": {"old": "new"},
+            }
+        }
+
+        # When
+        result = TablesToMigrate.model_validate(data)
+
+        # Then
+        entry = result.root["schema.*"]
+        assert entry.target_table == "new_schema.{table}_v2"
+
+    def test_pattern_with_project_migration(self) -> None:
+        """Pattern can include target_project for multi-project migration."""
+        # Given
+        data = {
+            "raw_prod.*": {
+                "target_table": "raw_prd.{table}",
+                "columns_to_migrate": None,
+                "target_project": "pc-data-prd",
+            }
+        }
+
+        # When
+        result = TablesToMigrate.model_validate(data)
+
+        # Then
+        entry = result.root["raw_prod.*"]
+        assert entry.target_project == "pc-data-prd"
+        assert entry.target_table == "raw_prd.{table}"

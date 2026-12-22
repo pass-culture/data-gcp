@@ -137,6 +137,8 @@ def migrate_card(
     new_schema: str,
     old_table: str,
     new_table: str,
+    old_project: str | None = None,
+    new_project: str | None = None,
 ) -> Card:
     """Migrate a card to use new table/field references.
 
@@ -152,6 +154,8 @@ def migrate_card(
         new_schema: New schema name.
         old_table: Legacy table name.
         new_table: New table name.
+        old_project: Legacy project name (optional, for multi-project migrations).
+        new_project: New project name (optional, for multi-project migrations).
 
     Returns:
         A new Card with updated references.
@@ -175,6 +179,8 @@ def migrate_card(
             new_schema=new_schema,
             old_table=old_table,
             new_table=new_table,
+            old_project=old_project,
+            new_project=new_project,
         )
         new_card_data["dataset_query"] = new_dq
 
@@ -220,11 +226,13 @@ def migrate_native_query(
     new_schema: str,
     old_table: str,
     new_table: str,
+    old_project: str | None = None,
+    new_project: str | None = None,
 ) -> dict[str, Any]:
     """Migrate a native SQL dataset_query in pMBQL format.
 
     Updates:
-    1. SQL string: schema, table, and column names (from ``stages[0]["native"]``)
+    1. SQL string: project, schema, table, and column names (from ``stages[0]["native"]``)
     2. Template tags: dimension field IDs (from ``stages[0]["template-tags"]``)
 
     Args:
@@ -235,6 +243,8 @@ def migrate_native_query(
         new_schema: New schema name.
         old_table: Legacy table name.
         new_table: New table name.
+        old_project: Legacy project name (optional, for multi-project migrations).
+        new_project: New project name (optional, for multi-project migrations).
 
     Returns:
         A new dataset_query dict with updated SQL and template tags.
@@ -250,7 +260,9 @@ def migrate_native_query(
     # Update SQL query (pMBQL: stages[0]["native"] is the SQL string)
     query = stage.get("native", "")
     if query:
-        query = _replace_sql_references(query, column_mapping, old_schema, new_schema, old_table, new_table)
+        query = _replace_sql_references(
+            query, column_mapping, old_schema, new_schema, old_table, new_table, old_project, new_project
+        )
         stage["native"] = query
 
     # Update template tags (dimension field IDs)
@@ -286,9 +298,16 @@ def migrate_query_builder(
 
 
 def _replace_sql_references(
-    query: str, column_mapping: dict[str, str], old_schema: str, new_schema: str, old_table: str, new_table: str
+    query: str,
+    column_mapping: dict[str, str],
+    old_schema: str,
+    new_schema: str,
+    old_table: str,
+    new_table: str,
+    old_project: str | None = None,
+    new_project: str | None = None,
 ) -> str:
-    """Replace schema, table, and column names in SQL (schema-aware).
+    """Replace project, schema, table, and column names in SQL (schema-aware).
 
     Column replacements skip lines containing Metabase optional filter
     syntax ([[ ... ]]) to avoid breaking parameterized queries.
@@ -300,18 +319,28 @@ def _replace_sql_references(
         new_schema: New schema name.
         old_table: Legacy table name.
         new_table: New table name.
+        old_project: Legacy project name (optional, for BigQuery multi-project migrations).
+        new_project: New project name (optional, for BigQuery multi-project migrations).
 
     Returns:
         The updated SQL string.
     """
-    # Strategy 1: Replace schema-qualified references (SAFE)
-    pattern = _create_qualified_table_pattern(old_schema, old_table)
-    query = _replace_qualified_table(query, pattern, new_schema, new_table)
+    # Strategy 1: If project migration is specified, replace project.schema.table or project:dataset.table
+    if old_project and new_project:
+        # BigQuery uses both "project.schema.table" and "project:dataset.table" formats
+        query = _replace_qualified_project_table(
+            query, old_project, old_schema, old_table, new_project, new_schema, new_table
+        )
 
-    # Strategy 2: Replace unqualified references with WARNING
+    # Strategy 2: Replace schema-qualified references (SAFE) if project didn't change
+    if not old_project or old_project == new_project or not new_project:
+        pattern = _create_qualified_table_pattern(old_schema, old_table)
+        query = _replace_qualified_table(query, pattern, new_schema, new_table)
+
+    # Strategy 3: Replace unqualified references with WARNING
     query = _replace_unqualified_table_with_warning(query, old_table, new_table, old_schema)
 
-    # Strategy 3: Column replacement (unchanged - already works)
+    # Strategy 4: Column replacement (unchanged - already works)
     if column_mapping:
         lines = query.split("\n")
         new_lines = []
@@ -326,6 +355,101 @@ def _replace_sql_references(
         query = "\n".join(new_lines)
 
     return query
+
+
+def _replace_qualified_project_table(
+    sql: str,
+    old_project: str,
+    old_schema: str,
+    old_table: str,
+    new_project: str,
+    new_schema: str,
+    new_table: str,
+) -> str:
+    """Replace project.schema.table references in SQL, supporting BigQuery formats.
+
+    Handles both "project.schema.table" and "project:dataset.table" formats,
+    with and without backticks.
+
+    Args:
+        sql: The SQL query string.
+        old_project: Legacy project name.
+        old_schema: Legacy schema/dataset name.
+        old_table: Legacy table name.
+        new_project: New project name.
+        new_schema: New schema/dataset name.
+        new_table: New table name.
+
+    Returns:
+        Updated SQL with project-qualified table references replaced.
+    """
+    escaped_project = re.escape(old_project)
+    escaped_schema = re.escape(old_schema)
+    escaped_table = re.escape(old_table)
+
+    # Pattern to match both "project.schema.table" and "project:dataset.table" formats
+    # Handles: `project`.`schema`.`table`, project.schema.table, `project:schema`.`table`, etc.
+    pattern = re.compile(
+        r"([\s(`\"\[,]|^)"  # Group 1: Left boundary
+        r"(?:"  # Non-capturing group for alternation
+        # Option A: Full qualified backticks `project.schema.table`
+        r"`(" + escaped_project + r"(?:[:.])" + escaped_schema + r"\." + escaped_table + r")`"
+        r"|"  # OR
+        # Option B: Component-level backticks or no backticks for project.schema.table
+        r"(`?)" + escaped_project + r"(`?)\."
+        r"(`?)" + escaped_schema + r"(`?)\."
+        r"(`?)" + escaped_table + r"(`?)"
+        r"|"  # OR
+        # Option C: Component-level backticks or no backticks for project:schema.table
+        r"(`?)" + escaped_project + r"(`?):"
+        r"(`?)" + escaped_schema + r"(`?)\."
+        r"(`?)" + escaped_table + r"(`?)"
+        r")"
+        r"(?=[.\s,)\"\]]|$)",  # Right lookahead WITHOUT backtick
+        re.IGNORECASE,
+    )
+
+    def replacer(match: re.Match) -> str:
+        """Replacement function that preserves backtick style and separators."""
+        left_boundary = match.group(1)
+
+        # Option A: Full qualified backticks
+        if match.group(2) is not None:
+            full_match = match.group(2)
+            if ":" in full_match:
+                return f"{left_boundary}`{new_project}:{new_schema}.{new_table}`"
+            else:
+                return f"{left_boundary}`{new_project}.{new_schema}.{new_table}`"
+
+        # Option B or C: Component backticks - need to determine separator
+        # Groups pattern: boundary, full_backtick_match (option A)
+        # Option B: groups 3-8 (project.schema.table)
+        # Option C: groups 9-14 (project:schema.table)
+
+        # Option B check (project.schema.table): group 3 is first project backtick
+        if match.group(3) is not None:
+            project_open = match.group(3) or ""
+            project_close = match.group(4) or ""
+            schema_open = match.group(5) or ""
+            schema_close = match.group(6) or ""
+            table_open = match.group(7) or ""
+            table_close = match.group(8) or ""
+            return f"{left_boundary}{project_open}{new_project}{project_close}.{schema_open}{new_schema}{schema_close}.{table_open}{new_table}{table_close}"
+
+        # Option C check (project:schema.table): group 9 is first project backtick
+        if match.group(9) is not None:
+            project_open = match.group(9) or ""
+            project_close = match.group(10) or ""
+            schema_open = match.group(11) or ""
+            schema_close = match.group(12) or ""
+            table_open = match.group(13) or ""
+            table_close = match.group(14) or ""
+            return f"{left_boundary}{project_open}{new_project}{project_close}:{schema_open}{new_schema}{schema_close}.{table_open}{new_table}{table_close}"
+
+        # Fallback (should not happen)
+        return match.group(0)
+
+    return str(pattern.sub(replacer, sql))
 
 
 def _create_qualified_table_pattern(schema_name: str, table_name: str) -> re.Pattern:

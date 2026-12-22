@@ -768,3 +768,126 @@ class TestSchemaAwareDiscovery:
         assert _sql_references_table(sql, "venue_provider", "analytics_stg")
         assert _sql_references_table(sql, "venue_provider", "raw_data")
         assert not _sql_references_table(sql, "venue_provider", "production")
+
+
+class TestProjectMigration:
+    """Tests for multi-project migrations in BigQuery SQL."""
+
+    def test_replaces_project_schema_table_with_dots(self) -> None:
+        """Replace project.schema.table format in SQL."""
+        # Given
+        sql = "SELECT * FROM project_old.dataset.table_old WHERE 1=1"
+
+        # When
+        result = _replace_sql_references(
+            query=sql,
+            column_mapping={},
+            old_schema="dataset",
+            new_schema="dataset_new",
+            old_table="table_old",
+            new_table="table_new",
+            old_project="project_old",
+            new_project="project_new",
+        )
+
+        # Then
+        assert "project_new.dataset_new.table_new" in result
+        assert "project_old" not in result
+        assert "table_old" not in result
+
+    def test_replaces_project_colon_schema_table(self) -> None:
+        """Replace project:dataset.table format in SQL."""
+        # Given
+        sql = "SELECT * FROM project_old:dataset.table_old WHERE 1=1"
+
+        # When
+        result = _replace_sql_references(
+            query=sql,
+            column_mapping={},
+            old_schema="dataset",
+            new_schema="dataset_new",
+            old_table="table_old",
+            new_table="table_new",
+            old_project="project_old",
+            new_project="project_new",
+        )
+
+        # Then
+        assert "project_new:dataset_new.table_new" in result
+        assert "project_old" not in result
+
+    def test_replaces_fully_qualified_project_backticks(self) -> None:
+        """Replace fully backticked project.schema.table."""
+        # Given
+        sql = "SELECT * FROM `project_old.dataset.table_old` WHERE 1=1"
+
+        # When
+        result = _replace_sql_references(
+            query=sql,
+            column_mapping={},
+            old_schema="dataset",
+            new_schema="dataset_new",
+            old_table="table_old",
+            new_table="table_new",
+            old_project="project_old",
+            new_project="project_new",
+        )
+
+        # Then
+        assert "`project_new.dataset_new.table_new`" in result
+        assert "project_old" not in result
+
+    def test_does_not_replace_when_no_project_specified(self) -> None:
+        """When old_project is None, only replace schema.table."""
+        # Given
+        sql = "SELECT * FROM dataset.table_old WHERE 1=1"
+
+        # When
+        result = _replace_sql_references(
+            query=sql,
+            column_mapping={},
+            old_schema="dataset",
+            new_schema="dataset_new",
+            old_table="table_old",
+            new_table="table_new",
+            old_project=None,
+            new_project=None,
+        )
+
+        # Then
+        assert "dataset_new.table_new" in result
+        assert "table_old" not in result
+
+    def test_migrates_card_with_project(self) -> None:
+        """Full card migration with project change."""
+        # Given
+        dataset_query = {
+            "lib/type": "mbql/query",
+            "database": 2,
+            "stages": [
+                {
+                    "lib/type": "mbql.stage/native",
+                    "native": "SELECT user_id FROM project_old.dataset.users WHERE country = 'FR'",
+                    "template-tags": {},
+                }
+            ],
+        }
+
+        # When
+        result = migrate_native_query(
+            dataset_query=dataset_query,
+            column_mapping={},
+            field_mapping={},
+            old_schema="dataset",
+            new_schema="dataset_new",
+            old_table="users",
+            new_table="users_v2",
+            old_project="project_old",
+            new_project="project_new",
+        )
+
+        # Then
+        migrated_sql = result["stages"][0]["native"]
+        assert "project_new.dataset_new.users_v2" in migrated_sql
+        assert "project_old" not in migrated_sql
+        assert "users" not in migrated_sql or "users_v2" in migrated_sql

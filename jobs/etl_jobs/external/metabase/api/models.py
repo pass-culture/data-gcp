@@ -115,34 +115,43 @@ class TableDependency(BaseModel):
 class TableMigrationEntry(BaseModel):
     """A single table migration entry in tables-to-migrate.json.
 
-    Both fields are optional individually, but at least one must be present
-    (validated at model level).
+    target_table and columns_to_migrate are optional individually, but at least
+    one must be present (validated at model level). target_project is optional
+    and defaults to the same project as the legacy table.
     """
 
     model_config = ConfigDict(extra="forbid")
 
     target_table: str | None = None
     columns_to_migrate: dict[str, str] | None = None
+    target_project: str | None = None
 
 
 class TablesToMigrate(RootModel[dict[str, TableMigrationEntry]]):
     """Root model for data/tables-to-migrate.json.
 
-    Keys are "legacy_schema.legacy_table", values describe the migration.
+    Keys are "schema.table" or "schema.*" (wildcard pattern), values describe the migration.
     Validates:
-    - Each key contains exactly one dot (schema.table format)
+    - Each key contains exactly one dot (schema.table or schema.* format)
     - Each entry has at least one of target_table or columns_to_migrate
-    - target_table (if present) contains exactly one dot (schema.table format)
+    - target_table (if present) contains exactly one dot (schema.table or schema.* format)
+    - Wildcard patterns must end with .*
     """
 
     @model_validator(mode="after")
     def validate_entries(self) -> TablesToMigrate:
         """Validate all entries in the migration configuration."""
         for key, entry in self.root.items():
-            # Validate key format: schema.table
+            # Validate key format: schema.table or schema.*
             if key.count(".") != 1:
-                msg = f"Key '{key}' must have format 'schema.table' (exactly one dot)"
+                msg = f"Key '{key}' must have format 'schema.table' or 'schema.*' (exactly one dot)"
                 raise ValueError(msg)
+
+            # Validate wildcard pattern (must end with .*)
+            if "*" in key:
+                if not key.endswith(".*"):
+                    msg = f"Key '{key}' has wildcard but doesn't end with '.*' (must be 'schema.*')"
+                    raise ValueError(msg)
 
             # At least one field must be present
             if entry.target_table is None and entry.columns_to_migrate is None:
@@ -152,6 +161,11 @@ class TablesToMigrate(RootModel[dict[str, TableMigrationEntry]]):
             # Validate target_table format if present
             if entry.target_table is not None and entry.target_table.count(".") != 1:
                 msg = f"Entry '{key}': target_table '{entry.target_table}' must have format 'schema.table' (exactly one dot)"
+                raise ValueError(msg)
+
+            # If using wildcard pattern, target_table should not have wildcard
+            if "*" in key and entry.target_table and "*" in entry.target_table:
+                msg = f"Entry '{key}': target_table cannot contain wildcard when source is a pattern"
                 raise ValueError(msg)
 
         return self
@@ -170,7 +184,20 @@ class TablesToMigrate(RootModel[dict[str, TableMigrationEntry]]):
                 resolve(key): {
                     "target_table": resolve(entry.target_table) if entry.target_table else None,
                     "columns_to_migrate": entry.columns_to_migrate,
+                    "target_project": resolve(entry.target_project) if entry.target_project else None,
                 }
                 for key, entry in self.root.items()
             }
         )
+
+    def is_pattern(self, key: str) -> bool:
+        """Check if a key is a wildcard pattern (ends with .*)."""
+        return key.endswith(".*")
+
+    def matches_pattern(self, table_key: str, pattern: str) -> bool:
+        """Check if a table_key (schema.table) matches a pattern (schema.*)."""
+        if not self.is_pattern(pattern):
+            return False
+
+        schema_prefix = pattern[:-2]  # Remove .*
+        return table_key.startswith(schema_prefix + ".")

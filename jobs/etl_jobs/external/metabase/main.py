@@ -121,13 +121,17 @@ def migrate(
     client = _connect()
     table_catalog = _build_table_catalog(client, database_name)
 
+    # Expand wildcard patterns to concrete table entries
+    expanded_entries = _expand_patterns_to_tables(tables_to_migrate, table_catalog)
+    logger.info("After pattern expansion: %d concrete table migration entries", len(expanded_entries))
+
     global_impacted_card_ids = set()
 
     # --- Pre-build card dependency cache (once for all tables) ---
     if not card_ids_str:
         logger.info("Building card dependency cache for all tables...")
         _card_dep_cache = build_card_dependency_cache(client, table_catalog)
-        for legacy_key in tables_to_migrate.root.keys():
+        for legacy_key in expanded_entries.keys():
             for impacted_card_id in get_impacted_cards_from_cache(legacy_key, _card_dep_cache):
                 global_impacted_card_ids.add(str(impacted_card_id))
     else:
@@ -143,26 +147,45 @@ def migrate(
     global_success = 0
     global_failure = 0
 
-    for legacy_key, entry in tables_to_migrate.root.items():
+    for legacy_key, entry_dict in expanded_entries.items():
         # Parse legacy schema and table from key
         legacy_schema, legacy_table = legacy_key.split(".")
 
+        # Create a simple object to hold entry data
+        entry_target_table = entry_dict.get("target_table")
+        entry_columns = entry_dict.get("columns_to_migrate")
+        entry_project = entry_dict.get("target_project")
+
         # Determine new schema and table
-        if entry.target_table is not None:
-            new_schema, new_table = entry.target_table.split(".")
+        if entry_target_table is not None:
+            new_schema, new_table = entry_target_table.split(".")
         else:
             # columns-only migration — same table
             new_schema, new_table = legacy_schema, legacy_table
 
-        column_mapping = entry.columns_to_migrate or {}
+        column_mapping = entry_columns or {}
+
+        # Get project info (optional)
+        # target_project defaults to None, meaning project doesn't change
+        new_project = entry_project
+
+        # For the legacy project, we don't have it explicitly, so we pass None
+        # The SQL replacement will only happen if both old_project and new_project are provided
+        old_project: str | None = None
 
         # Log migration type
-        if entry.target_table is None:
+        if entry_target_table is None:
             logger.info("Table '%s': columns-only migration (%d columns)", legacy_key, len(column_mapping))
-        elif entry.columns_to_migrate is None:
-            logger.info("Table '%s': table rename only → %s", legacy_key, entry.target_table)
+        elif entry_columns is None:
+            migration_msg = f"table rename only → {entry_target_table}"
+            if new_project:
+                migration_msg += f" (project: {new_project})"
+            logger.info("Table '%s': %s", legacy_key, migration_msg)
         else:
-            logger.info("Table '%s' → '%s' (%d columns)", legacy_key, entry.target_table, len(column_mapping))
+            migration_msg = f"→ {entry_target_table}"
+            if new_project:
+                migration_msg += f" (project: {new_project})"
+            logger.info("Table '%s' %s (%d columns)", legacy_key, migration_msg, len(column_mapping))
 
         # --- Discover impacted cards ---
         if card_ids_str:
@@ -234,7 +257,7 @@ def migrate(
             new_table_id=new_table_id,
             column_mapping=column_mapping,
         )
-        is_table_rename = entry.target_table is not None and entry.target_table != legacy_key
+        is_table_rename = entry_target_table is not None and entry_target_table != legacy_key
         table_mapping = build_table_mapping(legacy_table_id, new_table_id) if is_table_rename else {}
 
         logger.info("Mappings for '%s': %d fields, %d tables", legacy_key, len(field_mapping), len(table_mapping))
@@ -267,6 +290,8 @@ def migrate(
                     new_schema=new_schema,
                     old_table=legacy_table,
                     new_table=new_table,
+                    old_project=old_project,
+                    new_project=new_project,
                 )
 
                 if dry_run:
@@ -339,13 +364,80 @@ def migrate(
     logger.info(
         "%s COMPLETE: %d tables processed, %d cards succeeded, %d cards failed",
         mode,
-        len(tables_to_migrate.root),
+        len(expanded_entries),
         global_success,
         global_failure,
     )
 
     if any_table_failed:
         raise typer.Exit(code=1)
+
+
+def _expand_patterns_to_tables(
+    tables_to_migrate: TablesToMigrate, table_catalog: dict[str, list[dict[str, Any]]]
+) -> dict[str, Any]:
+    """Expand wildcard patterns to concrete table entries.
+
+    For patterns like "schema.*", find all tables in that schema from the catalog
+    and create individual migration entries for each.
+
+    Args:
+        tables_to_migrate: The loaded migration configuration
+        table_catalog: The table catalog from Metabase (schema -> list of tables)
+
+    Returns:
+        Expanded dictionary with concrete schema.table entries
+    """
+    expanded = {}
+
+    for legacy_key, entry in tables_to_migrate.root.items():
+        if tables_to_migrate.is_pattern(legacy_key):
+            # This is a wildcard pattern like "schema.*"
+            schema_prefix = legacy_key[:-2]  # Remove .*
+            logger.info("Expanding pattern '%s'...", legacy_key)
+
+            # Find all tables in this schema
+            if schema_prefix not in table_catalog:
+                logger.warning("Schema '%s' not found in Metabase catalog", schema_prefix)
+                continue
+
+            matched_tables = table_catalog[schema_prefix]
+            logger.info("Found %d table(s) in schema '%s'", len(matched_tables), schema_prefix)
+
+            # Create an entry for each table
+            for table_info in matched_tables:
+                table_name = table_info["name"]
+                concrete_key = f"{schema_prefix}.{table_name}"
+
+                # For wildcard patterns with target_table, replace {table} placeholder
+                # Otherwise keep the same table name
+                if entry.target_table:
+                    if "{table}" in entry.target_table:
+                        # Replace {table} placeholder with actual table name
+                        new_table_full = entry.target_table.replace("{table}", table_name)
+                    else:
+                        # Keep the specified target table (column-only or simple rename)
+                        new_table_full = entry.target_table
+                else:
+                    # Keep the same table name
+                    new_table_full = None
+
+                expanded[concrete_key] = {
+                    "target_table": new_table_full,
+                    "columns_to_migrate": entry.columns_to_migrate,
+                    "target_project": entry.target_project,
+                }
+
+                logger.info("  - Created entry for '%s'", concrete_key)
+        else:
+            # Concrete table entry, keep as-is
+            expanded[legacy_key] = {
+                "target_table": entry.target_table,
+                "columns_to_migrate": entry.columns_to_migrate,
+                "target_project": entry.target_project,
+            }
+
+    return expanded
 
 
 def _load_tables_to_migrate(tables_file: str) -> TablesToMigrate:
@@ -364,7 +456,7 @@ def _load_tables_to_migrate(tables_file: str) -> TablesToMigrate:
         logger.error("Invalid tables-to-migrate file: %s", e)
         raise typer.Exit(code=1)
 
-    logger.info("Loaded %d table migration entries", len(tables_to_migrate.root))
+    logger.info("Loaded %d table migration entries (may include patterns)", len(tables_to_migrate.root))
     return tables_to_migrate
 
 

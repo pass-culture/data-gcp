@@ -8,7 +8,7 @@ miss, and a pair recall for the offer clustering.
 
 import pandas as pd
 
-from link_items import setup_matching
+from src.matching.record_linkage import setup_matching
 
 CANDIDATE_COL = "item_id_candidate"
 REFERENCE_COL = "item_id_reference"
@@ -126,17 +126,24 @@ def classify_product_reference(
     pairs["in_sources"] = pairs.pop("_merge") == "both"
 
     retrieved = set(
-        zip(retrieved_pairs[CANDIDATE_COL], retrieved_pairs["item_id_synchro"])
+        zip(
+            retrieved_pairs[CANDIDATE_COL],
+            retrieved_pairs["item_id_synchro"],
+            strict=False,
+        )
     )
     pairs["retrieved"] = [
-        (c, r) in retrieved for c, r in zip(pairs[CANDIDATE_COL], pairs[REFERENCE_COL])
+        (c, r) in retrieved
+        for c, r in zip(pairs[CANDIDATE_COL], pairs[REFERENCE_COL], strict=False)
     ]
 
     ml_products = ml_links.groupby(CANDIDATE_COL)["item_id_synchro"].agg(set)
     pairs["ml_products"] = pairs[CANDIDATE_COL].map(ml_products)
     pairs["is_hit"] = [
         isinstance(products, set) and reference_id in products
-        for products, reference_id in zip(pairs["ml_products"], pairs[REFERENCE_COL])
+        for products, reference_id in zip(
+            pairs["ml_products"], pairs[REFERENCE_COL], strict=False
+        )
     ]
     pairs["has_ml_link"] = pairs["ml_products"].apply(lambda p: isinstance(p, set))
     pairs["item_id_ml"] = pairs["ml_products"].apply(
@@ -165,7 +172,7 @@ def classify_product_reference(
         pairs["has_ml_link"],
     ]
     pairs["outcome"] = "unexplained"
-    for outcome, condition in reversed(list(zip(OUTCOMES, conditions))):
+    for outcome, condition in reversed(list(zip(OUTCOMES, conditions, strict=False))):
         pairs.loc[condition, "outcome"] = outcome
     return pairs.drop(columns=["ml_products", "in_sources", "retrieved", "is_hit"])
 
@@ -299,3 +306,61 @@ def cluster_reference_metrics(
         "ref_cluster_evaluated_clusters_count": len(evaluated_clusters),
         "ref_cluster_mixed_ean_pct": _pct(mixed, len(evaluated_clusters)),
     }
+
+
+def evaluate_against_identifiers(
+    identifier_links: pd.DataFrame,
+    product_candidates: pd.DataFrame,
+    product_sources: pd.DataFrame,
+    product_retrieved: pd.DataFrame,
+    product_links: pd.DataFrame,
+    offer_candidates: pd.DataFrame,
+    offer_clusters: pd.DataFrame,
+    threshold: float,
+) -> tuple[dict[str, float], dict[str, pd.DataFrame]]:
+    """
+    Every metric and table of the evaluation against the identifier links.
+
+    Args:
+        identifier_links (pd.DataFrame): `linked_identifier` rows.
+        product_candidates (pd.DataFrame): Product-workflow candidates.
+        product_sources (pd.DataFrame): Product-workflow sources.
+        product_retrieved (pd.DataFrame): Product vector-search pairs.
+        product_links (pd.DataFrame): Product-workflow links.
+        offer_candidates (pd.DataFrame): Offer-workflow candidates.
+        offer_clusters (pd.DataFrame): Offer-workflow links with cluster ids.
+        threshold (float): Jaro-Winkler threshold of the product matching.
+
+    Returns:
+        tuple: The metrics (`ref_evaluated` = 0 and nothing else when there is no
+        identifier link), and the tables to save, by file name.
+    """
+    if identifier_links.empty:
+        return {"ref_evaluated": 0}, {}
+
+    metrics: dict[str, float] = {"ref_evaluated": 1}
+    tables: dict[str, pd.DataFrame] = {}
+    for source in ("field", "description"):
+        reference = build_product_reference(identifier_links, f"identifier_{source}")
+        classified = classify_product_reference(
+            reference,
+            product_candidates,
+            product_sources,
+            product_retrieved,
+            product_links,
+            threshold,
+        )
+        metrics.update(
+            product_reference_metrics(classified, reference, f"ref_{source}_product")
+        )
+        tables[f"product_{source}_by_subcategory.csv"] = (
+            product_reference_by_subcategory(classified)
+        )
+        tables[f"product_{source}_disagreements_sample.csv"] = disagreement_sample(
+            classified
+        )
+
+    metrics.update(
+        cluster_reference_metrics(identifier_links, offer_candidates, offer_clusters)
+    )
+    return metrics, tables

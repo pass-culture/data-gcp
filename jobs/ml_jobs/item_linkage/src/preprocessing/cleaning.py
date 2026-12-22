@@ -1,0 +1,148 @@
+"""Clean offer texts, extract edition / oeuvre and normalize the embeddings."""
+
+import re
+import string
+import unicodedata
+
+import numpy as np
+import pandas as pd
+import polars as pl
+from loguru import logger
+from sklearn.preprocessing import normalize
+
+from src.common.constants import MODEL_TYPE
+from src.preprocessing.constants import UNKNOWN_PERFORMER
+
+EXTRACT_EDITION_PATTERN = (
+    r"\b(?:tome|t|vol|episode|n)\s*(\d+)\b|\b(?:tome|t|vol|episode|n)(\d+)\b|(\d+)$"
+)
+
+
+REMOVE_EDITION_PATTERN = (
+    r"\b(?:tome|t|vol|episode|n)\s*\d+\b|\b(?:tome|t|vol|episode|n)\d+\b|\d+$"
+)
+
+
+def remove_accents(input_str):
+    """
+    Removes accents from a given string.
+    """
+    nfkd_form = unicodedata.normalize("NFKD", input_str)
+    return "".join([c for c in nfkd_form if not unicodedata.combining(c)])
+
+
+def preprocess_string(s):
+    """
+    Preprocesses a string by lowercasing, trimming, removing punctuation, and accents.
+
+    Args:
+        s (str): Input string.
+
+    Returns:
+        str: Processed string.
+    """
+    if s is None or s == "":
+        return None
+    s = s.lower()
+    s = s.strip()
+    s = re.sub(r"[^\w\s]", "", s)
+    s = re.sub(f"[{string.punctuation}]", "", s)
+    s = remove_accents(s)
+    return s
+
+
+INT64_MIN, INT64_MAX = -(2**63), 2**63 - 1
+
+
+def _digits_to_nullable_int(digits: pd.Series) -> pd.Series:
+    """
+    Convert a Series of extracted edition digit-strings (or NaN) to a nullable
+    Int64 column. We parse each string with Python's arbitrary-precision int
+    instead of pd.to_numeric, which would route through float64 and fail to cast
+    values above 2**53 (e.g. long ISBN-like numbers that leak through the regex).
+    Anything outside the Int64 range is nulled -- such values are never real
+    editions.
+    """
+
+    def cast(value):
+        if pd.isna(value):
+            return pd.NA
+        parsed = int(value)
+        return parsed if INT64_MIN <= parsed <= INT64_MAX else pd.NA
+
+    return digits.map(cast).astype("Int64")
+
+
+def preprocess_catalog(catalog: pd.DataFrame) -> pd.DataFrame:
+    """
+    Preprocess the entire catalog DataFrame.
+
+    Args:
+        catalog (pd.DataFrame): Catalog DataFrame.
+
+    Returns:
+        pd.DataFrame: Processed catalog DataFrame.
+    """
+    clean_offer_name = catalog["offer_name"].apply(preprocess_string)
+    return catalog.assign(
+        performer=lambda df: df["performer"]
+        .fillna(value=UNKNOWN_PERFORMER)
+        .apply(preprocess_string),
+        offer_name=clean_offer_name,
+        edition=_digits_to_nullable_int(
+            clean_offer_name.str.extract(EXTRACT_EDITION_PATTERN, expand=False)[0]
+        ),
+        oeuvre=clean_offer_name.str.replace(REMOVE_EDITION_PATTERN, "", regex=True),
+        offer_description=lambda df: df["offer_description"].apply(preprocess_string),
+    )
+
+
+def preprocess_embeddings_by_chunk(
+    chunk: pd.DataFrame,
+):
+    """
+    Preprocess embeddings from a given bucket path by normalizing them.
+
+    Parameters:
+    bucket_path (str): Path to the bucket containing the embeddings.
+
+    Returns:
+    DataFrame: DataFrame containing item IDs and normalized embeddings.
+    """
+    logger.info("Loading embeddings...")
+    data_pl = pl.from_pandas(chunk)
+    embedding = np.asarray(data_pl["embedding"].to_list(), dtype=np.float32)
+    return embedding
+
+
+def preprocess_embeddings(chunk: pd.DataFrame) -> pd.DataFrame:
+    """
+    Drop zero-vector rows, stack the (already truncated) embeddings and L2-normalize
+    them into the `vector` column consumed by LanceDB.
+
+    Args:
+        chunk (pd.DataFrame): The dataframe to prepare, with an `embedding` column.
+
+    Returns:
+        pd.DataFrame: The prepared dataframe with a normalized `vector` column.
+    """
+    item_df = chunk[
+        chunk["embedding"].apply(lambda vec: not np.all(np.array(vec) == 0))
+    ]
+
+    item_df = item_df.assign(vector=list(preprocess_embeddings_by_chunk(item_df))).drop(
+        columns=["embedding"]
+    )
+
+    embeddings_array = np.array(item_df["vector"].tolist())
+    if embeddings_array.ndim != 2 or embeddings_array.shape[1] != MODEL_TYPE["n_dim"]:
+        raise ValueError(
+            f"Expected every embedding to have {MODEL_TYPE['n_dim']} dimensions, "
+            f"got an array of shape {embeddings_array.shape}. Check the upstream "
+            "truncation in ml_semantic_embedding__all_items_offer_names_128."
+        )
+
+    normalized_embeddings = normalize(embeddings_array, norm="l2")
+    item_df["vector"] = list(normalized_embeddings)
+
+    return item_df

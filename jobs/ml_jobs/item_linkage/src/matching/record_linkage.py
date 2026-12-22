@@ -1,0 +1,351 @@
+"""Record linkage: score retrieved pairs on the oeuvre and keep the best matches."""
+
+import multiprocessing as mp
+
+import pandas as pd
+import recordlinkage
+from loguru import logger
+
+from src.matching.constants import MATCHES_REQUIRED, MATCHING_FEATURES
+
+
+def setup_matching(linkage_type: str) -> recordlinkage.Compare:
+    """
+    Setup the record linkage comparison model.
+
+    Returns:
+        recordlinkage.Compare: Configured comparison model.
+    """
+    comparator = recordlinkage.Compare()
+    for feature_name, comparison_params in MATCHING_FEATURES[linkage_type].items():
+        if comparison_params["method"] == "exact":
+            comparator.exact(
+                feature_name,
+                feature_name,
+                missing_value=comparison_params["missing_value"],
+                label=feature_name,
+            )
+        else:
+            comparator.string(
+                feature_name,
+                feature_name,
+                method=comparison_params["method"],
+                threshold=None,
+                missing_value=comparison_params["missing_value"],
+                label=feature_name,
+            )
+
+    return comparator
+
+
+def get_links(
+    candidate_links: pd.MultiIndex,
+    comparator: recordlinkage.Compare,
+    linkage_type: str,
+    table_left: pd.DataFrame,
+    table_right: pd.DataFrame,
+) -> pd.DataFrame:
+    """
+    Get links between candidate pairs based on the comparison model.
+    Candidate_links are the pairs of indices to compare, from table_left and table_right.
+    Then we check the matches for each comparison feature.
+    If two entries have the required number of matches then they are linked.
+    Args:
+        candidate_links (pd.MultiIndex): Candidate links.
+        comparator (recordlinkage.Compare): Comparison model.
+        table_left (pd.DataFrame): Left table for comparison.
+        table_right (pd.DataFrame): Right table for comparison.
+
+    Returns:
+        pd.DataFrame: Dataframe containing matched pairs.
+    """
+
+    def threshold(value, thr):
+        if value < thr:
+            return 0
+        else:
+            return 1
+
+    features = comparator.compute(candidate_links, table_left, table_right)
+    features_w_threshold = features.assign(
+        oeuvre=lambda df: df["oeuvre"].apply(
+            threshold, thr=MATCHING_FEATURES[linkage_type]["oeuvre"]["threshold"]
+        )
+    )
+    matches = features[
+        features_w_threshold.sum(axis=1) >= MATCHES_REQUIRED
+    ].reset_index()
+    return matches.rename(
+        columns={
+            "level_0": "index_1",
+            "level_1": "index_2",
+            "oeuvre": "oeuvre_score",
+        }
+    )
+
+
+def _chunkify(lst: list, n: int) -> list[list]:
+    """
+    Split a list into n approximately equal chunks.
+
+    Args:
+        lst (List): List to be split.
+        n (int): Number of chunks.
+
+    Returns:
+        List[List]: List of n chunks.
+    """
+    return [lst[i::n] for i in range(n)]
+
+
+def multiprocess_matching(
+    candidate_links: pd.MultiIndex,
+    cpr_cl: recordlinkage.Compare,
+    linkage_type: str,
+    table_left: pd.DataFrame,
+    table_right: pd.DataFrame,
+) -> pd.DataFrame:
+    """
+    Perform record linkage using multiple processes.
+
+    Args:
+        candidate_links (pd.MultiIndex): Candidate links.
+        cpr_cl (recordlinkage.Compare): Comparison model.
+        linkage_type (str): Type of linkage to perform.
+        table_left (pd.DataFrame): Left table for comparison.
+        table_right (pd.DataFrame): Right table for comparison.
+
+    Returns:
+        pd.DataFrame: Dataframe containing matched pairs.
+    """
+    n_processors = mp.cpu_count()
+    chunks = _chunkify(candidate_links, n_processors)
+    args = [(chunk, cpr_cl, linkage_type, table_left, table_right) for chunk in chunks]
+    with mp.Pool(processes=n_processors) as pool:
+        results = pool.starmap(get_links, args)
+    return pd.concat(results)
+
+
+def prepare_links_and_extract_ids(
+    indexer: recordlinkage.Index,
+    linkage_candidates: pd.DataFrame,
+) -> tuple[pd.MultiIndex, pd.DataFrame, pd.DataFrame]:
+    """
+    Prepare tables for record linkage.
+
+    Args:
+        indexer (recordlinkage.Index): Indexer for candidate generation.
+        linkage_candidates (pd.DataFrame): Dataframe containing linkage candidates.
+        catalog (pd.DataFrame): Catalog dataframe with item details.
+
+    Returns:
+        Tuple[pd.MultiIndex, pd.DataFrame, pd.DataFrame]: Candidate links, cleaned left and right tables.
+    """
+
+    candidates_linked_ids = (
+        linkage_candidates[["item_id_candidate", "candidates_id"]]
+        .drop_duplicates()
+        .reset_index(drop=True)
+        .rename(columns={"item_id_candidate": "item_id"})
+    )
+    sources_retrived_ids = (
+        linkage_candidates[["item_id_synchro", "candidates_id", "_distance"]]
+        .drop_duplicates()
+        .reset_index(drop=True)
+        .rename(columns={"item_id_synchro": "item_id"})
+    )
+    links_candidate_source = indexer.index(candidates_linked_ids, sources_retrived_ids)
+
+    return links_candidate_source, candidates_linked_ids, sources_retrived_ids
+
+
+def postprocess_matching(matches, item_singletons_clean, sources_clean):
+    """
+    Postprocess the matching results.
+
+    Args:
+        matches (pd.DataFrame): Matched pairs dataframe.
+        item_singletons_clean (pd.DataFrame): Cleaned singletons dataframe.
+        sources_clean (pd.DataFrame): Cleaned synchro dataframe.
+
+    Returns:
+        pd.DataFrame: Final linkage dataframe.
+    """
+
+    item_singletons_clean = (
+        item_singletons_clean.reset_index()
+        .rename(columns={"index": "index_1"})
+        .astype({"index_1": str})
+    )
+
+    sources_clean = (
+        sources_clean.reset_index()
+        .rename(columns={"index": "index_2"})
+        .astype({"index_2": str})
+    )
+
+    matches[["index_1", "index_2"]] = matches[["index_1", "index_2"]].astype(str)
+
+    linkage_raw = (
+        matches.merge(sources_clean, on="index_2", how="left")
+        .merge(
+            item_singletons_clean,
+            on="index_1",
+            how="left",
+            suffixes=("_synchro", "_candidate"),
+        )
+        .drop(columns=["index_1", "index_2"])
+    )
+
+    # Second guard for different editions in matches: veto any pair whose editions are both present and different.
+    # This could happend for very few items beacuse of indexing errors.
+    both_editions_present = (
+        linkage_raw["edition_synchro"].notna()
+        & linkage_raw["edition_candidate"].notna()
+    )
+    edition_conflict = both_editions_present & (
+        linkage_raw["edition_synchro"] != linkage_raw["edition_candidate"]
+    )
+    logger.info(
+        f"Dropping {int(edition_conflict.sum())} pairs with conflicting editions"
+    )
+    linkage_raw = linkage_raw[~edition_conflict]
+
+    max_scores = linkage_raw.groupby("item_id_candidate")["oeuvre_score"].transform(
+        "max"
+    )
+    logger.info(f"linkage_raw columns: {linkage_raw.columns}")
+    linkage_clean = linkage_raw[linkage_raw["oeuvre_score"] == max_scores]
+    logger.info(f"linkage_clean columns: {linkage_clean.columns}")
+    num_duplicate_matches = (
+        linkage_clean["item_id_candidate"].value_counts().gt(1).sum()
+    )
+    linkage_final = linkage_clean.drop_duplicates(
+        subset=["item_id_synchro", "item_id_candidate"]
+    )
+    logger.info(f"linkage_final columns: {linkage_final.columns}")
+    return linkage_final, num_duplicate_matches
+
+
+def extract_unmatched_elements(
+    candidates: pd.DataFrame, output: pd.DataFrame
+) -> pd.DataFrame:
+    """
+    Extract unmatched elements from the candidates.
+
+    Args:
+        candidates (pd.DataFrame): Candidates dataframe.
+        output (pd.DataFrame): Output dataframe.
+
+    Returns:
+        pd.DataFrame: Unmatched elements dataframe.
+    """
+    item_id_candidates = output[["item_id_candidate"]].drop_duplicates()
+    merged_df = (
+        candidates[["item_id"]]
+        .merge(
+            item_id_candidates,
+            left_on="item_id",
+            right_on="item_id_candidate",
+            how="left",
+            indicator=True,
+        )
+        .drop(columns=["item_id_candidate"])
+    )
+    unmatched_elements = merged_df[merged_df["_merge"] == "left_only"].drop(
+        columns=["_merge"]
+    )
+    return unmatched_elements
+
+
+def build_linkage_metrics(
+    linkage_type: str,
+    sources_count: int,
+    candidates_count: int,
+    linkage_final: pd.DataFrame,
+    tied_offers_count: int,
+) -> dict[str, float]:
+    """
+    Counts of one linkage step, named for MLflow metrics.
+
+    Args:
+        linkage_type (str): Type of linkage (product/offer), used as name prefix.
+        sources_count (int): Number of source items.
+        candidates_count (int): Number of candidate items.
+        linkage_final (pd.DataFrame): Final linkage, one row per (source, candidate).
+        tied_offers_count (int): Candidates kept with several best-score matches.
+
+    Returns:
+        dict[str, float]: Metric name -> value.
+    """
+    return {
+        f"{linkage_type}_sources_count": sources_count,
+        f"{linkage_type}_candidates_count": candidates_count,
+        f"{linkage_type}_linked_offers_count": linkage_final[
+            "item_id_candidate"
+        ].nunique(),
+        f"{linkage_type}_linked_pairs_count": len(linkage_final),
+        f"{linkage_type}_tied_offers_count": tied_offers_count,
+    }
+
+
+def link_records(
+    sources: pd.DataFrame,
+    candidates: pd.DataFrame,
+    linkage_candidates: pd.DataFrame,
+    linkage_type: str,
+) -> tuple[pd.DataFrame, pd.DataFrame, int]:
+    """
+    Match every candidate with the items its vector search retrieved.
+
+    Args:
+        sources (pd.DataFrame): Items to match against (`METADATA_FEATURES`).
+        candidates (pd.DataFrame): Candidates (`METADATA_FEATURES`).
+        linkage_candidates (pd.DataFrame): Vector-search output.
+        linkage_type (str): `product` or `offer`.
+
+    Returns:
+        tuple: The final linkage (one row per (source, candidate)), the unmatched
+        candidates, and the number of candidates tied between several best matches.
+    """
+    indexer_per_candidates = recordlinkage.index.Block(on="candidates_id")
+    catalog = pd.concat([sources, candidates]).drop_duplicates(subset="item_id")
+    logger.info(f"catalog: {len(catalog)} items")
+    logger.info(f"catalog columns: {catalog.columns}")
+    links_candidate_source, candidates_linked_ids, sources_retrived_ids = (
+        prepare_links_and_extract_ids(indexer_per_candidates, linkage_candidates)
+    )
+
+    candidates_linked_clean = candidates_linked_ids.merge(
+        catalog, on="item_id", how="left"
+    )
+    sources_retrived_clean = sources_retrived_ids.merge(
+        catalog, on="item_id", how="left"
+    )
+    logger.info(
+        f"Prepared tables for linkage: {len(links_candidate_source)} candidate links"
+    )
+    logger.info(f"candidates_linked_clean.columns: {candidates_linked_clean.columns}")
+    logger.info(
+        f"Prepared tables for linkage: {candidates_linked_clean.item_id.nunique()} distinct candidates"
+    )
+    logger.info(
+        f"Prepared tables for linkage: {sources_retrived_clean.item_id.nunique()} distinct item synchro retrived"
+    )
+    logger.info("Starting record linkage...")
+    comparator = setup_matching(linkage_type)
+    matches = multiprocess_matching(
+        links_candidate_source,
+        comparator,
+        linkage_type,
+        candidates_linked_clean,
+        sources_retrived_clean,
+    )
+    logger.info(f"Found {len(matches)} matches")
+    linkage_final, num_duplicate_matches = postprocess_matching(
+        matches, candidates_linked_clean, sources_retrived_clean
+    )
+    logger.info(f"Final linkage: {len(linkage_final)} linked items ")
+    unmatched_elements = extract_unmatched_elements(candidates, linkage_final)
+    logger.info(f"Unmatched elements: {len(unmatched_elements)}")
+    return linkage_final, unmatched_elements, num_duplicate_matches

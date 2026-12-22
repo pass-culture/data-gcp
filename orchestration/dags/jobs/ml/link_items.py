@@ -108,15 +108,19 @@ def build_path(base_path, sub_path):
     return os.path.join(base_path, sub_path)
 
 
-def create_ssh_task(task_id, command, instance_name, base_dir):
-    """Helper to create an SSHGCEOperator with minimal boilerplate."""
-    return SSHGCEOperator(
-        task_id=task_id,
-        instance_name=instance_name,
-        base_dir=base_dir,
-        environment=DAG_CONFIG["ENVIROMENT"],
-        command=command,
-    )
+def create_ssh_task(task_id: str, command: str, **kwargs) -> SSHGCEOperator:
+    """SSH task running `command` in the item linkage job folder on the DAG's VM.
+
+    Defaults to the DAG's VM (`params.instance_name`), the job folder and the job
+    environment. Any other `SSHGCEOperator` argument can be passed as a keyword, and
+    overrides a default, e.g. `deferrable=True` for long steps.
+    """
+    defaults = {
+        "instance_name": "{{ params.instance_name }}",
+        "base_dir": DAG_CONFIG["DIRS"]["BASE"],
+        "environment": DAG_CONFIG["ENVIROMENT"],
+    }
+    return SSHGCEOperator(task_id=task_id, command=command, **{**defaults, **kwargs})
 
 
 # -------------------------------------------------------------------------
@@ -341,7 +345,7 @@ with DAG(
         instance_name="{{ params.instance_name }}",
         instance_type="{{ params.instance_type }}",
         retries=2,
-        labels={"job_type": "long_ml", "dag_name": DAG_CONFIG["ID"]},
+        labels={"job_type": "extra_long_ml", "dag_name": DAG_CONFIG["ID"]},
     )
 
     fetch_install_code = InstallDependenciesOperator(
@@ -357,11 +361,9 @@ with DAG(
     # steps log into the same run.
     log_run_context = create_ssh_task(
         task_id="log_run_context",
-        command="uv run python log_run_context.py "
+        command="uv run python main.py tracking start-run "
         "--params '{{ params | tojson }}' "
         "--dag-run-id '{{ run_id }}' ",
-        instance_name="{{ params.instance_name }}",
-        base_dir=DAG_CONFIG["DIRS"]["BASE"],
     )
 
     # ---------------------------------------------------------------------
@@ -372,22 +374,18 @@ with DAG(
     ) as process_data_group:
         process_sources = create_ssh_task(
             task_id="process_sources",
-            command="uv run python preprocess.py "
+            command="uv run python main.py preprocessing clean "
             f"--input-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['INPUT_SOURCES'])}/data-*.parquet "
             f"--output-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['SOURCES_CLEAN'])} "
             f"--batch-size {DAG_CONFIG['PARAMS']['BATCH_SIZE']} ",
-            instance_name="{{ params.instance_name }}",
-            base_dir=DAG_CONFIG["DIRS"]["BASE"],
         )
 
         process_candidates = create_ssh_task(
             task_id="process_candidates",
-            command="uv run python preprocess.py "
+            command="uv run python main.py preprocessing clean "
             f"--input-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['INPUT_CANDIDATES'])}/data-*.parquet "
             f"--output-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['CANDIDATES_CLEAN'])} "
             f"--batch-size {DAG_CONFIG['PARAMS']['BATCH_SIZE']} ",
-            instance_name="{{ params.instance_name }}",
-            base_dir=DAG_CONFIG["DIRS"]["BASE"],
         )
 
     # ---------------------------------------------------------------------
@@ -398,52 +396,45 @@ with DAG(
     ) as product_workflow:
         prepare_offer_to_product_candidates = create_ssh_task(
             task_id="prepare_offer_to_product_candidates",
-            command="uv run python prepare_tables.py "
+            command="uv run python main.py preprocessing split "
             "--linkage-type product "
             f"--input-candidates-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['CANDIDATES_CLEAN'])}/data-*.parquet "
             f"--output-candidates-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['PRODUCT_CANDIDATES_READY'])} "
             f"--input-sources-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['SOURCES_CLEAN'])}/data-*.parquet "
             f"--output-sources-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['PRODUCT_SOURCES_READY'])} "
             f"--batch-size {DAG_CONFIG['PARAMS']['BATCH_SIZE']} ",
-            instance_name="{{ params.instance_name }}",
-            base_dir=DAG_CONFIG["DIRS"]["BASE"],
         )
 
         # 5.1) Build product semantic space
         build_product_linkage_vector = create_ssh_task(
             task_id="build_product_linkage_vector",
-            command="uv run python build_semantic_space.py "
+            command="uv run python main.py matching build-index "
             f"--input-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['PRODUCT_SOURCES_READY'])}/data-*.parquet "
             f"--linkage-type product "
             f"--batch-size {DAG_CONFIG['PARAMS']['BATCH_SIZE']} ",
-            instance_name="{{ params.instance_name }}",
-            base_dir=DAG_CONFIG["DIRS"]["BASE"],
         )
 
         # 5.2) Get product linkage candidates
         get_product_linkage_candidates = create_ssh_task(
             task_id="get_product_linkage_candidates",
-            command="uv run python linkage_candidates.py "
+            command="uv run python main.py matching retrieve "
             f"--batch-size {DAG_CONFIG['PARAMS']['BATCH_SIZE']} "
             f"--linkage-type product "
             f"--input-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['PRODUCT_CANDIDATES_READY'])}/data-*.parquet "
             f"--output-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('product')['LINKAGE_CANDIDATES'])} ",
-            instance_name="{{ params.instance_name }}",
-            base_dir=DAG_CONFIG["DIRS"]["BASE"],
         )
 
         # 5.3) Link products
         link_products = create_ssh_task(
             task_id="link_products",
-            command="uv run python link_items.py "
+            command="uv run python main.py matching link "
             "--linkage-type product "
             f"--input-sources-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['PRODUCT_SOURCES_READY'])} "
             f"--input-candidates-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['PRODUCT_CANDIDATES_READY'])} "
             f"--linkage-candidates-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('product')['LINKAGE_CANDIDATES'])} "
             f"--output-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('product')['LINKED'])} "
             f"--unmatched-elements-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('product')['UNMATCHED'])} ",
-            instance_name="{{ params.instance_name }}",
-            base_dir=DAG_CONFIG["DIRS"]["BASE"],
+            deferrable=True,
         )
 
         # 5.4) Load linked product into BigQuery
@@ -468,12 +459,11 @@ with DAG(
         # 5.5) Evaluate product linkage (optional, if you want it in the same group)
         evaluate_product = create_ssh_task(
             task_id="evaluate_product_linkage",
-            command="uv run python evaluate.py "
+            command="uv run python main.py evaluation coverage "
             f"--input-candidates-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['PRODUCT_CANDIDATES_READY'])} "
             f"--linkage-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('product')['LINKED'])} "
             "--linkage-type product ",
-            instance_name="{{ params.instance_name }}",
-            base_dir=DAG_CONFIG["DIRS"]["BASE"],
+            deferrable=True,
         )
 
         # Set product-workflow sequence
@@ -494,60 +484,51 @@ with DAG(
     ) as offer_workflow:
         prepare_offer_to_offer_candidates = create_ssh_task(
             task_id="prepare_offer_to_offer_candidates",
-            command="uv run python prepare_tables.py "
+            command="uv run python main.py preprocessing split "
             "--linkage-type offer "
             f"--input-candidates-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['CANDIDATES_CLEAN'])}/data-*.parquet "
             f"--output-candidates-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['OFFER_CANDIDATES_READY'])} "
             f"--batch-size {DAG_CONFIG['PARAMS']['BATCH_SIZE']} "
             f"--unmatched-elements-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('product')['UNMATCHED'])} ",
-            instance_name="{{ params.instance_name }}",
-            base_dir=DAG_CONFIG["DIRS"]["BASE"],
         )
         # 6.1) Build offer semantic space
         build_offer_linkage_vector = create_ssh_task(
             task_id="build_offer_linkage_vector",
-            command="uv run python build_semantic_space.py "
+            command="uv run python main.py matching build-index "
             f"--input-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['OFFER_CANDIDATES_READY'])}/data-*.parquet "
             f"--linkage-type offer "
             f"--batch-size {DAG_CONFIG['PARAMS']['BATCH_SIZE']} ",
-            instance_name="{{ params.instance_name }}",
-            base_dir=DAG_CONFIG["DIRS"]["BASE"],
         )
 
         # 6.2) Get offer linkage candidates
         get_offer_linkage_candidates = create_ssh_task(
             task_id="get_offer_linkage_candidates",
-            command="uv run python linkage_candidates.py "
+            command="uv run python main.py matching retrieve "
             f"--batch-size {DAG_CONFIG['PARAMS']['BATCH_SIZE']} "
             f"--linkage-type offer "
             f"--input-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['OFFER_CANDIDATES_READY'])}/data-*.parquet "
             f"--output-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('offer')['LINKAGE_CANDIDATES'])} ",
-            instance_name="{{ params.instance_name }}",
-            base_dir=DAG_CONFIG["DIRS"]["BASE"],
         )
 
         # 6.3) Link offers
         link_offers = create_ssh_task(
             task_id="link_offers",
-            command="uv run python link_items.py "
+            command="uv run python main.py matching link "
             "--linkage-type offer "
             f"--input-sources-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['OFFER_CANDIDATES_READY'])} "
             f"--input-candidates-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['OFFER_CANDIDATES_READY'])} "
             f"--linkage-candidates-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('offer')['LINKAGE_CANDIDATES'])} "
             f"--output-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('offer')['LINKED'])} "
             f"--unmatched-elements-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('offer')['UNMATCHED'])} ",
-            instance_name="{{ params.instance_name }}",
-            base_dir=DAG_CONFIG["DIRS"]["BASE"],
+            deferrable=True,
         )
 
         # 6.4) Assign IDs to newly linked offers
         assign_linked_ids = create_ssh_task(
             task_id="assign_linked_ids",
-            command="uv run python assign_linked_ids.py "
+            command="uv run python main.py matching assign-clusters "
             f"--input-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('offer')['LINKED'])} "
             f"--output-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('offer')['LINKED_W_ID'])} ",
-            instance_name="{{ params.instance_name }}",
-            base_dir=DAG_CONFIG["DIRS"]["BASE"],
         )
 
         # 6.5) Load linked offers into BigQuery
@@ -572,12 +553,11 @@ with DAG(
         # 6.6) Evaluate offer linkage (optional, if you want it in the same group)
         evaluate_offer = create_ssh_task(
             task_id="evaluate_offer_linkage",
-            command="uv run python evaluate.py "
+            command="uv run python main.py evaluation coverage "
             f"--input-candidates-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['OFFER_CANDIDATES_READY'])} "
             f"--linkage-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('offer')['LINKED_W_ID'])} "
             "--linkage-type offer ",
-            instance_name="{{ params.instance_name }}",
-            base_dir=DAG_CONFIG["DIRS"]["BASE"],
+            deferrable=True,
         )
 
         # Set offer-workflow sequence
@@ -596,7 +576,7 @@ with DAG(
     storage = DAG_CONFIG["BASE_PATHS"]["STORAGE"]
     evaluate_identifier = create_ssh_task(
         task_id="evaluate_identifier_reference",
-        command="uv run python evaluate_identifier.py "
+        command="uv run python main.py evaluation identifier-reference "
         f"--identifier-links-path {build_path(storage, DAG_CONFIG['DIRS']['IDENTIFIER_LINKS'])} "
         f"--product-candidates-path {build_path(storage, DAG_CONFIG['DIRS']['PRODUCT_CANDIDATES_READY'])} "
         f"--product-sources-path {build_path(storage, DAG_CONFIG['DIRS']['PRODUCT_SOURCES_READY'])} "
@@ -604,8 +584,7 @@ with DAG(
         f"--product-links-path {build_path(storage, DAG_CONFIG['FILES']('product')['LINKED'])} "
         f"--offer-candidates-path {build_path(storage, DAG_CONFIG['DIRS']['OFFER_CANDIDATES_READY'])} "
         f"--offer-clusters-path {build_path(storage, DAG_CONFIG['FILES']('offer')['LINKED_W_ID'])} ",
-        instance_name="{{ params.instance_name }}",
-        base_dir=DAG_CONFIG["DIRS"]["BASE"],
+        deferrable=True,
     )
 
     # ---------------------------------------------------------------------

@@ -67,7 +67,7 @@ class BrevoTransactional:
                 template_status="true", offset=offset
             )
             api_responses = response.templates
-            if ENV_SHORT_NAME == "prod":
+            if ENV_SHORT_NAME in ("prod", "prd"):
                 while response is not None and len(response.templates) == 50:
                     offset = offset + 50
                     response = self.api_instance.get_smtp_templates(

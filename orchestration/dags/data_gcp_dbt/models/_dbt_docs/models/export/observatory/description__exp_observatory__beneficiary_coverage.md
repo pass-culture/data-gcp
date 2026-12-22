@@ -1,5 +1,5 @@
 ---
-title: Observatory block: coverage at 17 and 18
+title: "Observatory block: coverage at 17 and 18"
 description: Description of the `exp_observatory__beneficiary_coverage` table.
 ---
 
@@ -13,3 +13,7 @@ Display layer of the observatory export: values as published on the site (shares
 from 0 to 100 rounded as on screen, amounts in whole euros, public labels). The
 raw values are in export_base.
 {% enddocs %}
+
+## Table description
+
+{% docs table__exp_observatory__beneficiary_coverage %}{% enddocs %}

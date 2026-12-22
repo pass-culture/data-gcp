@@ -3,7 +3,7 @@ with
         select uqpi.user_id, uqpi.submitted_at, subcat.category_id, uqpi.subcategories
         from {{ ref("int_applicative__qpi_answers_v4") }} as uqpi
         inner join
-            {{ source("raw", "subcategories") }} as subcat
+            {{ source("raw_eu9", "subcategories") }} as subcat
             on uqpi.subcategories = subcat.id
     ),
 

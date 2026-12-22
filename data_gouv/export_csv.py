@@ -5,7 +5,11 @@ ISO dates, lowercase booleans and empty cells for missing values, as expected by
 data.gouv.fr (csv-detective) and the Table Schemas in `data_gouv/schemas`.
 
 Data is published each semester: `--last-month` is the last month of the
-publication (June or December), later months are left out.
+publication (June or December), later months are left out. The resources on schools
+(column `scholar_year`) stop at the last school year closed by then.
+
+The resources and their columns are read from the latest version of each schema: a
+table or a column without a schema never reaches a CSV.
 
     uv run python -I data_gouv/export_csv.py --out-dir <dir> --last-month 2026-06
     # before the tables exist, from the dbt compiled SQL:
@@ -16,17 +20,42 @@ publication (June or December), later months are left out.
 import argparse
 import csv
 import datetime
+import json
+import sys
 from pathlib import Path
 
 from google.cloud import bigquery
 
-# resource -> month column (first column of each table)
-RESOURCES = {
-    "beneficiary": "partition_month",
-    "beneficiary_coverage": "partition_month",
-    "diversity": "deposit_expiration_month",
-    "diversity_by_category": "deposit_expiration_month",
-}
+SCHEMAS_DIR = Path(__file__).resolve().parent / "schemas"
+
+
+def resource_columns():
+    """resource -> columns of its latest schema, the month column first."""
+    columns = {}
+    for folder in sorted(path for path in SCHEMAS_DIR.iterdir() if path.is_dir()):
+        latest = max(
+            folder.iterdir(),
+            key=lambda path: [int(part) for part in path.name.split(".")],
+        )
+        schema = json.loads((latest / "schema.json").read_text(encoding="utf-8"))
+        columns[folder.name] = [field["name"] for field in schema["fields"]]
+    return columns
+
+
+def last_published_month(columns, last_month):
+    """Last month of a resource: the August of the last closed school year for schools.
+
+    >>> last_published_month(["partition_month"], datetime.date(2026, 6, 1))
+    datetime.date(2026, 6, 1)
+    >>> last_published_month(["scholar_year"], datetime.date(2026, 6, 1))
+    datetime.date(2025, 8, 1)
+    >>> last_published_month(["scholar_year"], datetime.date(2026, 12, 1))
+    datetime.date(2026, 8, 1)
+    """
+    if "scholar_year" not in columns:
+        return last_month
+    year = last_month.year if last_month.month >= 8 else last_month.year - 1
+    return datetime.date(year, 8, 1)
 
 
 def format_value(value):
@@ -55,17 +84,23 @@ def main():
 
     client = bigquery.Client(project=args.project)
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    for resource, month_col in RESOURCES.items():
+    for resource, columns in resource_columns().items():
+        month_col = columns[0]
         if args.compiled_dir:
             source = f"({(args.compiled_dir / f'exp_data_gouv__{resource}.sql').read_text()})"
         else:
             source = f"`{args.project}.{args.dataset}.{resource}`"
         rows = client.query(
-            f"select * from {source} where {month_col} <= @last_month"
-            " order by 1, 2, 3, 4, 5",
+            f"select {', '.join(columns)} from {source}"
+            f" where {month_col} <= @last_month"
+            f" order by {', '.join(columns)}",
             job_config=bigquery.QueryJobConfig(
                 query_parameters=[
-                    bigquery.ScalarQueryParameter("last_month", "DATE", args.last_month)
+                    bigquery.ScalarQueryParameter(
+                        "last_month",
+                        "DATE",
+                        last_published_month(columns, args.last_month),
+                    )
                 ]
             ),
         ).result()
@@ -78,6 +113,8 @@ def main():
                 writer.writerow([format_value(v) for v in row.values()])
                 months.add(row[month_col])
                 n += 1
+        if not n:
+            sys.exit(f"{resource}: no row, nothing to publish")
         print(
             f"{path}: {n} rows, {path.stat().st_size / 1e6:.1f} MB, "
             f"{min(months)} to {max(months)}"

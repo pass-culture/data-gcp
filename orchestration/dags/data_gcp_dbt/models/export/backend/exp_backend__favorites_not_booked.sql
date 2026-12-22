@@ -43,7 +43,7 @@ with
             {{ ref("mrt_global__user_beneficiary") }} as enruser
             on favorite.userid = enruser.user_id
         inner join
-            {{ source("raw", "subcategories") }} as subcategories
+            {{ source("raw_eu9", "subcategories") }} as subcategories
             on offer.offer_subcategory_id = subcategories.id
 
         where

@@ -17,6 +17,10 @@ Unlike the [venue territory KPIs](../partners/individual_bookings_venue_territor
 
 [exp_vidoc_beneficiary_booking](../../models/export/vidoc/description__exp_vidoc_beneficiary_booking.md)
 
+**[data.gouv.fr](../../data_gouv/index.md)** (open data): [`beneficiary_booking`](../../models/export/data_gouv/description__exp_data_gouv__beneficiary_booking.md) (number of bookings by department and category, no amounts, no QPV nor density split)
+
+**[Observatory](../../observatory/index.md)** (public website): [`beneficiary_booking`](../../models/export/observatory/description__exp_observatory__beneficiary_booking.md) (number of bookings since January 2022, no amounts)
+
 ### Calculation
 
 Each row is a fine cell: department × QPV × density (7 levels) × category. There is no total row: sum the rows for a region, France, all categories or all QPV / density values. The sums equal the totals of external reporting, which reads the same rows. Masked rows are NULL and left out of the sums (about 0.01% of the bookings and 0.015% of the amounts since 2022). Rows with `is_in_qpv` NULL merge the two QPV values of a small cell (about 0.2% of the bookings): leave them out of a QPV / non-QPV comparison.

@@ -34,8 +34,12 @@ jobs:
         - name: Generate backend_imported_tables file
           run: uv run --locked --no-build python .github/workflows/scripts/backend_imported_tables.py
         - name: Commit updated file if changed
+          env:
+            GH_TOKEN: ${{ github.token }}
           run: |
             git config user.name "GitHub Actions"
             git config user.email noreply@github.com
             git add backend_imported_tables.txt
-            git diff --cached --quiet || (git commit -m "Update backend_imported_tables.txt" && git push)
+            # The credential helper expands GH_TOKEN when Git invokes it.
+            # shellcheck disable=SC2016
+            git diff --cached --quiet || (git commit -m "Update backend_imported_tables.txt" && git -c credential.helper= -c 'credential.helper=!f() { echo "username=x-access-token"; echo "password=$GH_TOKEN"; }; f' push)

@@ -212,7 +212,7 @@ left join {{ ref("int_applicative__offer_item_id") }} as ii on o.offer_id = ii.o
 left join stocks_grouped_by_offers on o.offer_id = stocks_grouped_by_offers.offer_id
 left join total_favorites on o.offer_id = total_favorites.offerid
 left join
-    {{ source("raw", "subcategories") }} as subcategories
+    {{ source("raw_eu9", "subcategories") }} as subcategories
     on o.offer_subcategoryid = subcategories.id
 left join
     {{ ref("int_applicative__offer_ean") }} as offer_ean

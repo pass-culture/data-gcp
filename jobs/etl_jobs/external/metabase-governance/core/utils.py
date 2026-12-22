@@ -15,8 +15,21 @@ ENVIRONMENT_LONG_NAME = {
     "prd": "production",
 }[ENVIRONMENT_SHORT_NAME]
 
-INT_METABASE_DATASET = f"int_metabase_{ENVIRONMENT_SHORT_NAME}"
-RAW_METABASE_DATASET = f"raw_{ENVIRONMENT_SHORT_NAME}"
+INT_METABASE_DATASET = {
+    "prod": "passculture-data-prod.int_metabase_prod",
+    "prd": "passculture-data-prod.int_metabase_prod",
+    "stg": "passculture-data-ehp.int_metabase_stg",
+    "tst": "passculture-data-ehp.int_metabase_dev",
+    "dev": "passculture-data-ehp.int_metabase_dev",
+}[ENVIRONMENT_SHORT_NAME]
+
+RAW_METABASE_DATASET = {
+    "prod": "pc-data-prd.raw_prd",
+    "prd": "pc-data-prd.raw_prd",
+    "stg": "pc-data-stg.raw_stg",
+    "tst": "pc-data-tst.raw_tst",
+    "dev": "pc-data-tst.raw_tst",
+}[ENVIRONMENT_SHORT_NAME]
 METABASE_API_USERNAME = "metabase-data-bot@passculture.app"
 
 CONFIG_DIR = Path(__file__).parent.parent / "config"

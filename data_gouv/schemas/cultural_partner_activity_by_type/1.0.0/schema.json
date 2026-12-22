@@ -1,0 +1,137 @@
+{
+  "$schema": "https://frictionlessdata.io/schemas/table-schema.json",
+  "name": "pass-culture-cultural-partner-activity-by-type",
+  "title": "Partenaires culturels actifs par type de partenaire",
+  "description": "Nombre de partenaires culturels (lieux) actifs sur 365 jours glissants, par type de partenaire et département du lieu, depuis juin 2023. Un partenaire peut relever de plusieurs types : ne pas additionner les types. Un type sans partenaire actif dans le département n'a pas de ligne.",
+  "version": "1.0.0",
+  "path": "https://raw.githubusercontent.com/pass-culture/data-gcp/master/data_gouv/schemas/cultural_partner_activity_by_type/1.0.0/schema.json",
+  "homepage": "https://github.com/pass-culture/data-gcp/tree/master/data_gouv",
+  "countryCode": "FR",
+  "licenses": [
+    {
+      "name": "etalab-2.0",
+      "title": "Licence Ouverte / Open Licence version 2.0",
+      "path": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
+    }
+  ],
+  "contributors": [
+    {
+      "title": "passe Culture - Pôle données",
+      "email": "donnees@passculture.app",
+      "role": "author"
+    }
+  ],
+  "sources": [
+    {
+      "title": "Modèle dbt exp_data_gouv__cultural_partner_activity_by_type",
+      "path": "https://github.com/pass-culture/data-gcp/blob/master/orchestration/dags/data_gcp_dbt/models/export/data_gouv/exp_data_gouv__cultural_partner_activity_by_type.sql"
+    },
+    {
+      "title": "Définition de l'indicateur (documentation, en anglais)",
+      "path": "https://pass-culture.github.io/data-gcp/dbt/kpis/partners/active_cultural_partners_by_type/"
+    },
+    {
+      "title": "Méthode de protection statistique (en anglais)",
+      "path": "https://pass-culture.github.io/data-gcp/dbt/references/statistical_confidentiality/"
+    }
+  ],
+  "missingValues": [
+    ""
+  ],
+  "fields": [
+    {
+      "name": "partition_month",
+      "title": "Mois",
+      "description": "Mois d'observation : la situation est mesurée à la fin du mois. Ne pas additionner les mois. Date au format AAAA-MM-JJ, toujours le premier jour du mois. Seuls les mois terminés sont publiés.",
+      "type": "date",
+      "format": "%Y-%m-%d",
+      "example": "2026-01-01",
+      "constraints": {
+        "required": true
+      }
+    },
+    {
+      "name": "partner_type",
+      "title": "Type de partenaire culturel",
+      "description": "Type de partenaire, déduit de l'activité déclarée du lieu : cinemas = Cinéma ; librairies = Librairie ; spectacle_vivant = Spectacle vivant ; musique_live = Musique live ; musee = Musée ; arts_visuels_plastiques_galeries = Arts visuels, galerie ; autre = Autre ; bibliotheques_ou_mediatheques = Bibliothèque, médiathèque ; centre_culturel = Centre culturel ; pratique_art = Pratique artistique ; culture_scientifique = Culture scientifique ; festival = Festival ; jeux_videos = Jeux vidéo ; magasins_arts_creatifs = Arts créatifs ; musique_disquaire = Disquaire ; musique_instrument = Instruments de musique ; offre_numerique = Offre numérique ; patrimoine_tourisme = Patrimoine, tourisme.",
+      "type": "string",
+      "example": "cinemas",
+      "constraints": {
+        "required": true,
+        "enum": [
+          "cinemas",
+          "librairies",
+          "spectacle_vivant",
+          "musique_live",
+          "musee",
+          "arts_visuels_plastiques_galeries",
+          "autre",
+          "bibliotheques_ou_mediatheques",
+          "centre_culturel",
+          "pratique_art",
+          "culture_scientifique",
+          "festival",
+          "jeux_videos",
+          "magasins_arts_creatifs",
+          "musique_disquaire",
+          "musique_instrument",
+          "offre_numerique",
+          "patrimoine_tourisme"
+        ]
+      }
+    },
+    {
+      "name": "region_code",
+      "title": "Code région",
+      "description": "Code INSEE (Code officiel géographique) de la région du partenaire culturel (adresse actuelle du lieu, appliquée à tout l'historique). Vide pour les collectivités d'outre-mer (975, 977, 978, 986, 987, 988) et pour les lieux non localisés.",
+      "type": "string",
+      "example": "11",
+      "constraints": {
+        "required": false,
+        "pattern": "^[0-9]{2}$"
+      }
+    },
+    {
+      "name": "region_name",
+      "title": "Région",
+      "description": "Nom de la région du partenaire culturel (adresse actuelle du lieu, appliquée à tout l'historique). « Collectivités d'outre-mer » pour les collectivités d'outre-mer ; « non localisé » si le lieu n'a pas pu être localisé.",
+      "type": "string",
+      "example": "Île-de-France",
+      "constraints": {
+        "required": true
+      }
+    },
+    {
+      "name": "department_code",
+      "title": "Code département",
+      "description": "Code INSEE (Code officiel géographique) du département du partenaire culturel (adresse actuelle du lieu, appliquée à tout l'historique) (2A, 2B pour la Corse, 971 à 988 pour l'outre-mer). Vide pour les lieux non localisés.",
+      "type": "string",
+      "example": "75",
+      "constraints": {
+        "required": false,
+        "pattern": "^([0-9]{2}|2A|2B|9[78][0-9])$"
+      }
+    },
+    {
+      "name": "department_name",
+      "title": "Département",
+      "description": "Nom du département du partenaire culturel (adresse actuelle du lieu, appliquée à tout l'historique) ; « non localisé » si le lieu n'a pas pu être localisé.",
+      "type": "string",
+      "example": "Paris",
+      "constraints": {
+        "required": true
+      }
+    },
+    {
+      "name": "total_active_partners_global",
+      "title": "Nombre de partenaires culturels actifs",
+      "description": "Nombre de partenaires culturels (lieux) du type ayant eu au moins une offre individuelle ou collective réservable au moins un jour au cours des 365 jours se terminant à la fin du mois.",
+      "type": "integer",
+      "example": "100",
+      "constraints": {
+        "required": true,
+        "minimum": 0
+      }
+    }
+  ]
+}

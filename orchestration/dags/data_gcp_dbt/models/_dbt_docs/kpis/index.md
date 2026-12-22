@@ -1,6 +1,6 @@
 ---
 title: KPIs
-description: Definitions of the pass Culture key performance indicators, and the exports (VIDOC, data.gouv.fr) that publish them.
+description: Definitions of the pass Culture key performance indicators, and the exports (VIDOC, data.gouv.fr, observatory) that publish them.
 ---
 
 ## KPIs
@@ -13,9 +13,10 @@ The same indicator is published with the same figures in every tool: the exports
 |---|---|---|
 | [VIDOC](../vidoc/index.md) | Ministry of Culture dashboard | `exp_vidoc__*` |
 | [data.gouv.fr](../data_gouv/index.md) | Open data | `exp_data_gouv__*` |
+| [Observatory](../observatory/index.md) | Territory pages of the public website | `exp_observatory__*` |
 | [Ministry exports](../ministry_kpis/index.md) | Ministry raw extracts | `exp_ministry__*` |
 
-The data.gouv.fr resources are a subset of the VIDOC tables (beneficiaries, coverage and diversity).
+The data.gouv.fr resources cover the indicators of the observatory pages, by month and department. The other VIDOC indicators, the INSEE population and the number of eligible pupils are not published as open data.
 
 ### Data protection
 

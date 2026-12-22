@@ -192,4 +192,5 @@ vars:
   not_null_anomaly_threshold_alert_percentage: 1
   test_severity:
     dev: warn
+    tst: warn
     stg: warn

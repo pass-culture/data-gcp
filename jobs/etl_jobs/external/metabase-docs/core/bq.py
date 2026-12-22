@@ -9,11 +9,11 @@ from google.cloud import bigquery
 
 from core.utils import (
     ASSET_CATALOG_TABLE,
-    BIGQUERY_INT_METABASE_DATASET,
     BIGQUERY_RAW_DATASET,
     DASHBOARD_CARD_TABLE,
     DASHBOARD_DOCS_TABLE,
     GCP_PROJECT_ID,
+    INT_METABASE_DATASET,
     NOTION_DOCS_TABLE,
     QUERY_EXECUTION_TABLE,
     QUERY_TABLE,
@@ -51,7 +51,7 @@ def _raw(table: str) -> str:
 
 
 def _int(table: str) -> str:
-    return f"`{GCP_PROJECT_ID}.{BIGQUERY_INT_METABASE_DATASET}.{table}`"
+    return f"`{INT_METABASE_DATASET}.{table}`"
 
 
 def read_notion_docs(client: bigquery.Client) -> list:
@@ -180,7 +180,7 @@ def save_docs(client: bigquery.Client, rows: list, execution_date: datetime):
         logger.warning("No rows to save — leaving %s untouched.", DASHBOARD_DOCS_TABLE)
         return
     yyyymmdd = execution_date.strftime("%Y%m%d")
-    table_id = f"{GCP_PROJECT_ID}.{BIGQUERY_INT_METABASE_DATASET}.{DASHBOARD_DOCS_TABLE}${yyyymmdd}"
+    table_id = f"{INT_METABASE_DATASET}.{DASHBOARD_DOCS_TABLE}${yyyymmdd}"
     job_config = bigquery.LoadJobConfig(
         schema=BQ_SCHEMA,
         write_disposition="WRITE_TRUNCATE",

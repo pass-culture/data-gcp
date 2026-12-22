@@ -33,3 +33,7 @@ models:
         description: '{{ doc("column__total_collective_bookings") }}'
       - name: total_collective_amount_spent
         description: '{{ doc("column__total_collective_amount_spent") }}'
+      - name: total_actions
+        description: '{{ doc("column__total_actions") }}'
+      - name: total_action_amount
+        description: '{{ doc("column__total_action_amount") }}'

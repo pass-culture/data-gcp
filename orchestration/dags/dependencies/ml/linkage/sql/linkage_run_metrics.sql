@@ -22,7 +22,7 @@ with
         from `{{ params.ml_linkage_dataset }}.item_offer_mapping_previous`
     ),
 
-    run_date as (select max(linked_at) as run_date from current_mapping),
+    this_run as (select max(linked_at) as run_date from current_mapping),
 
     compared as (
         select
@@ -43,7 +43,7 @@ with
         union all
         select 'preserved_offers' as metric, link_method, count(*) as value
         from current_mapping
-        where linked_at < (select run_date from run_date)
+        where linked_at < (select this_run.run_date from this_run)
         group by link_method
         union all
         select
@@ -73,7 +73,7 @@ with
     )
 
 select
-    (select run_date from run_date) as run_date,
+    (select this_run.run_date from this_run) as run_date,
     '{{ run_id }}' as dag_run_id,
     '{{ params.identifier_linkage }}' as identifier_linkage,
     metric,

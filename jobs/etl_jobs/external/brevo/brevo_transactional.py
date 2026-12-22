@@ -89,7 +89,7 @@ class BrevoTransactional:
     # https://developers.brevo.com/docs/api-limits
     @rate_limiter(calls=280, period=3600)  # Custom rate limiter: 280 calls per hour
     def _get_email_event_report(self, api_instance, **kwargs):
-        max_retries = 3
+        max_retries = 10
         retry_count = 0
 
         while retry_count <= max_retries:

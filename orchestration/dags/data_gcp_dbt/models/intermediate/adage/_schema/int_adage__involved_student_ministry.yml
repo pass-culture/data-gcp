@@ -1,0 +1,61 @@
+version: 2
+
+models:
+  - name: int_adage__involved_student_ministry
+    description: '{{ doc("description__int_adage__involved_student_ministry") }}'
+    columns:
+      - name: snapshot_date
+        description: '{{ doc("column__adage_stats_snapshot_date") }}'
+        data_type: DATE
+        data_tests:
+          - not_null
+      - name: educational_year_adage_id
+        description: '{{ doc("column__educational_year_adage_id") }}'
+        data_type: INT64
+      - name: educational_year_id
+        description: '{{ doc("column__educational_year_id") }}'
+        data_type: STRING
+      - name: scholar_year
+        description: '{{ doc("column__adage_stats_scholar_year") }}'
+        data_type: STRING
+      - name: adage_geo_level
+        description: '{{ doc("column__adage_geo_level") }}'
+        data_type: STRING
+        data_tests:
+          - not_null
+      - name: adage_geo_code
+        description: '{{ doc("column__adage_geo_code") }}'
+        data_type: STRING
+      - name: adage_geo_label
+        description: '{{ doc("column__adage_geo_label") }}'
+        data_type: STRING
+      - name: ministry_code
+        description: '{{ doc("column__adage_ministry_code") }}'
+        data_type: STRING
+      - name: ministry_label
+        description: '{{ doc("column__adage_ministry_label") }}'
+        data_type: STRING
+      - name: sector_code
+        description: '{{ doc("column__adage_sector_code") }}'
+        data_type: STRING
+      - name: is_public_sector
+        description: '{{ doc("column__adage_is_public_sector") }}'
+        data_type: BOOLEAN
+      - name: level_id
+        description: '{{ doc("column__adage_level_id") }}'
+        data_type: STRING
+      - name: level_code
+        description: '{{ doc("column__adage_level_code") }}'
+        data_type: STRING
+      - name: involved_students
+        description: '{{ doc("column__adage_involved_students") }}'
+        data_type: INT64
+      - name: institutions
+        description: '{{ doc("column__adage_institutions") }}'
+        data_type: INT64
+      - name: total_involved_students
+        description: '{{ doc("column__adage_total_involved_students") }}'
+        data_type: INT64
+      - name: total_institutions
+        description: '{{ doc("column__adage_total_institutions") }}'
+        data_type: INT64

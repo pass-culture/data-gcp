@@ -6,7 +6,8 @@ tasks prepare the data and the identifier links, this job matches offers on a GC
 `ml_linkage_<env>.item_offer_mapping`.
 
 [Detailed documentation is available on Notion](https://www.notion.so/passcultureapp/Items-Linkage-913d770e69b64f2880c98f51af447a65).
-The full flow, from the inputs to the final `item_id`, is in [`docs/linkage_flow.md`](docs/linkage_flow.md).
+The full flow, from the inputs to the final `item_id`, is in [`docs/linkage_flow.md`](docs/linkage_flow.md), with one page per
+domain in [`docs/domains/`](docs/domains/).
 
 ## Architecture
 

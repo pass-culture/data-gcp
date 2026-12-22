@@ -19,4 +19,4 @@ Measures each run, and logs the results to the run's MLflow run.
 | `identifier_reference.py` | Evaluation against the identifier links (`evaluate_against_identifiers`). |
 | `constants.py` | `EVALUATION_FEATURES`. |
 
-The metrics are described in [`docs/linkage_flow.md`](../../docs/linkage_flow.md), "Evaluation and monitoring".
+The metrics are described in [`docs/domains/evaluation.md`](../../docs/domains/evaluation.md).

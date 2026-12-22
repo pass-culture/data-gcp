@@ -23,3 +23,5 @@ workflow.
 | `record_linkage.py` | Pair scoring (`setup_matching`, `get_links`), best-match selection, `link_records`, MLflow counts. |
 | `clustering.py` | Graph clustering and deterministic cluster ids. |
 | `constants.py` | Index, retrieval and matching settings (`MATCHING_FEATURES`, `SEMANTIC_RETRIEVAL_UPPER_BOUND`...). |
+
+The behaviour of this domain in the linkage flow is described in [`docs/domains/matching.md`](../../docs/domains/matching.md).

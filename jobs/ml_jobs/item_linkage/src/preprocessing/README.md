@@ -18,3 +18,5 @@ Prepares the sources (offers with a backend product) and the candidates (offers 
 | `cleaning.py` | Text cleaning, edition / oeuvre extraction (`EXTRACT_EDITION_PATTERN`, `REMOVE_EDITION_PATTERN`), embedding normalization. |
 | `tables.py` | `filter_candidates`: which rows go to which workflow. |
 | `constants.py` | `SYNCHRO_SUBCATEGORIES`, `UNKNOWN_PERFORMER`. |
+
+The behaviour of this domain in the linkage flow is described in [`docs/domains/preprocessing.md`](../../docs/domains/preprocessing.md).

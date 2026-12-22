@@ -25,6 +25,10 @@ The count is cumulative: once activated, a partner stays counted in every follow
 
 [exp_vidoc_cultural_partner_activity](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/description__exp_vidoc_cultural_partner_activity/index.md). Same definitions as `external_reporting__cultural_partner` (`nombre_total_cumule_de_partenaires_actives_*`), which does not publish the global column.
 
+**[data.gouv.fr](https://pass-culture.github.io/data-gcp/dbt/data_gouv/index.md)** (open data): [`cultural_partner_activity`](https://pass-culture.github.io/data-gcp/dbt/models/export/data_gouv/description__exp_data_gouv__cultural_partner_activity/index.md) (global count only, by department, from June 2023)
+
+**[Observatory](https://pass-culture.github.io/data-gcp/dbt/observatory/index.md)** (public website): [`cultural_partner_activity`](https://pass-culture.github.io/data-gcp/dbt/models/export/observatory/description__exp_observatory__cultural_partner_activity/index.md) (global count only)
+
 ### Calculation
 
 ```

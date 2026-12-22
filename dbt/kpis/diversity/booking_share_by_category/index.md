@@ -15,6 +15,8 @@ Only beneficiaries who received an age-18 credit are considered.
 
 **[data.gouv.fr](https://pass-culture.github.io/data-gcp/dbt/data_gouv/index.md)** (open data): [`diversity_by_category`](https://pass-culture.github.io/data-gcp/dbt/models/export/data_gouv/description__exp_data_gouv__diversity_by_category/index.md), denominator in [`diversity`](https://pass-culture.github.io/data-gcp/dbt/models/export/data_gouv/description__exp_data_gouv__diversity/index.md)
 
+**[Observatory](https://pass-culture.github.io/data-gcp/dbt/observatory/index.md)** (public website): [`diversity_by_category`](https://pass-culture.github.io/data-gcp/dbt/models/export/observatory/description__exp_observatory__diversity_by_category/index.md) (6 largest categories)
+
 ### Calculation
 
 The share is the ratio of `total_category_booked_beneficiaries` (per category) to `total_expired_deposit_beneficiaries` (total, **independent of the category**).

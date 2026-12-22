@@ -13,6 +13,8 @@ Proportion of eligible young people who have benefited or are benefiting from a 
 
 **[data.gouv.fr](https://pass-culture.github.io/data-gcp/dbt/data_gouv/index.md)** (open data): [`beneficiary_coverage`](https://pass-culture.github.io/data-gcp/dbt/models/export/data_gouv/description__exp_data_gouv__beneficiary_coverage/index.md) (numerator only: the INSEE population is not republished)
 
+**[Observatory](https://pass-culture.github.io/data-gcp/dbt/observatory/index.md)** (public website): [`beneficiary_coverage`](https://pass-culture.github.io/data-gcp/dbt/models/export/observatory/description__exp_observatory__beneficiary_coverage/index.md) (rate only, at 17 and 18: the INSEE population is not published)
+
 ### Calculation
 
 The coverage rate is the ratio of beneficiaries to eligible population, joined on the same month, age, and department.

@@ -19,6 +19,8 @@ Reported as a **stock at the end of each `partition_month`**, broken down by `ag
 
 **[data.gouv.fr](https://pass-culture.github.io/data-gcp/dbt/data_gouv/index.md)** (open data): [`beneficiary`](https://pass-culture.github.io/data-gcp/dbt/models/export/data_gouv/description__exp_data_gouv__beneficiary/index.md)
 
+**[Observatory](https://pass-culture.github.io/data-gcp/dbt/observatory/index.md)** (public website): [`beneficiary`](https://pass-culture.github.io/data-gcp/dbt/models/export/observatory/description__exp_observatory__beneficiary/index.md)
+
 ### Calculation
 
 Sum the `total_beneficiaries` column over the desired dimensions.

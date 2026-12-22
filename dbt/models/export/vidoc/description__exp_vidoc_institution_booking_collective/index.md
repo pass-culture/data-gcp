@@ -9,6 +9,7 @@ Each row represents the confirmed collective bookings (confirmed, used, pending 
 **Grain**: `partition_month`, `scholar_year`, `institution_department_code`.
 
 - All columns are **monthly flows**: sum the months of a scholar year (September to August) for a scholar year total.
+- `total_actions` and `total_action_amount` count the same confirmed bookings in the month of their **action** (event date) instead of their creation. Only complete past months are exported.
 - A booking created before its scholar year starts (e.g. in June for the next September) is counted in the first month of that scholar year (September).
 - Months from January 2022 to the last complete month, as in external reporting.
 - No statistical secret: amounts by school territory are public money spent by schools, not the revenue of cultural partners.

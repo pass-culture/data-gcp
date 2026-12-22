@@ -12,6 +12,10 @@ Only bookings already included in a payment batch are counted: a used booking is
 
 [exp_vidoc_cultural_partner_booking_individual](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/description__exp_vidoc_cultural_partner_booking_individual/index.md)
 
+**[data.gouv.fr](https://pass-culture.github.io/data-gcp/dbt/data_gouv/index.md)** (open data): [`cultural_partner_booking_individual`](https://pass-culture.github.io/data-gcp/dbt/models/export/data_gouv/description__exp_data_gouv__cultural_partner_booking_individual/index.md) (bookings only, no tickets)
+
+**[Observatory](https://pass-culture.github.io/data-gcp/dbt/observatory/index.md)** (public website): [`cultural_partner_booking`](https://pass-culture.github.io/data-gcp/dbt/models/export/observatory/description__exp_observatory__cultural_partner_booking/index.md) (bookings since January 2022, no tickets)
+
 ### Calculation
 
 ```

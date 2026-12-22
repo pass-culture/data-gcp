@@ -12,6 +12,10 @@ Confirmed collective bookings (same definition as [EAC collective bookings](http
 
 [exp_vidoc\_\_institution_booking_collective_by_format](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/description__exp_vidoc_institution_booking_collective_by_format/index.md) (school geography)
 
+**[data.gouv.fr](https://pass-culture.github.io/data-gcp/dbt/data_gouv/index.md)** (open data): [`institution_booking_collective_by_format`](https://pass-culture.github.io/data-gcp/dbt/models/export/data_gouv/description__exp_data_gouv__institution_booking_collective_by_format/index.md) (number of bookings only, closed school years)
+
+**[Observatory](https://pass-culture.github.io/data-gcp/dbt/observatory/index.md)** (public website): [`institution_booking_collective_by_format`](https://pass-culture.github.io/data-gcp/dbt/models/export/observatory/description__exp_observatory__institution_booking_collective_by_format/index.md) (5 largest formats and « Autres »)
+
 ### Calculation
 
 ```

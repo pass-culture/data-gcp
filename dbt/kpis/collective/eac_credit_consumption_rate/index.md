@@ -10,6 +10,10 @@ Share of the credit allocated to the institutions (schools) for a school year th
 
 [exp_vidoc_institution_activity](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/description__exp_vidoc_institution__activity/index.md)
 
+**[data.gouv.fr](https://pass-culture.github.io/data-gcp/dbt/data_gouv/index.md)** (open data): [`institution_activity`](https://pass-culture.github.io/data-gcp/dbt/models/export/data_gouv/description__exp_data_gouv__institution_activity/index.md) (closed school years)
+
+**[Observatory](https://pass-culture.github.io/data-gcp/dbt/observatory/index.md)** (public website): [`institution_activity`](https://pass-culture.github.io/data-gcp/dbt/models/export/observatory/description__exp_observatory__institution_activity/index.md)
+
 ### Calculation
 
 The rate is the ratio of `cumulative_amount_spent` to `total_deposit`, on the latest month of each school year.
@@ -46,6 +50,7 @@ ORDER BY scholar_year
 ### Notes and caveats
 
 - During an ongoing school year the rate is partial: the credit is for the whole year, the consumption only up to the month.
+- `cumulative_deposit` is the credit opened to date (the January to August part counts from January): use it to show the credit available each month, not as the denominator of the rate. Bookings made in autumn on the January to August credit already count as consumed, so the rate would exceed 100% before January (108% in December 2025).
 - `cumulative_reimbursed_amount / total_deposit` gives the stricter rate of credit actually reimbursed (by month of use).
 - Bookings of institutions without a known department are on a row with a null `department_code` and no credit: they count nationally but not in any territory.
 - Amounts are the spending of all the schools of a territory, not the revenue of a partner: no statistical secret applies.

@@ -9,6 +9,7 @@ Each row gives, for a school year, a month and a department, the ADAGE counts of
 - **Source**: ADAGE statistics (Ministry of Education), last daily snapshot of each month (`metrics_student__coverage`). Only complete months are exported.
 - **Cumulative values**: both counts are a stock since the start of the school year (1 September), not a monthly flow. Never sum them over months: take one month, usually the latest `partition_month` of the school year (August for a complete school year).
 - **Geography**: the department of the student's school (as reported by ADAGE), not the student's residence.
+- **No QPV nor density**: ADAGE gives these counts by department only.
 - **Eligible students**: students of the levels eligible to the collective part of the pass Culture as reported by ADAGE: 4e to Terminale (incl. CAP, SEGPA, MLDS) up to 2022-2023, 6e to Terminale from 2023-2024 (opening of 6e and 5e at the rentrée 2023). The denominator jumps from about 4.1 million to 5.8 million students between these two school years.
 - **Known issue, fix pending**: in the first months of a school year the ADAGE headcounts of some académies are missing (e.g. Toulouse in 2026-2027, Limoges and Corse in 2025-2026), so the eligible students of these territories are heavily underestimated. A fix is planned in a separate change; until then, territorial rates of the first months of a school year must not be used.
 - **Overseas collectivities** (975, 977, 978) have `region_code` = -1.

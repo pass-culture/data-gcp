@@ -388,6 +388,8 @@
 
 **metrics\_\_total_expired_deposit_beneficiaries**: Number of beneficiaries whose GRANT_18 or GRANT_17_18 deposit expired during the month (closed months only). This column serves as the denominator (baseline) for calculating percentages related to user behavior at the end of their eligibility period (e.g., the proportion of users who diversified their bookings).
 
+**metrics\_\_total_beneficiaries_with_amount**: Beneficiaries whose deposit expired during the given month, counted only in the cells where the amounts are known (at least 5 beneficiaries). Denominator of the average amounts granted and spent.
+
 **metrics\_\_total_deposit_amount_at_expiration**: The total amount of all credits received by beneficiaries whose deposit reached its expiration date during the given month. Divide `total_actual_amount_spent_at_expiration` by it to get the share of credits spent.
 
 **metrics\_\_total_actual_amount_spent_at_expiration**: The total deposit amount effectively spent by beneficiaries before it expired.
@@ -463,6 +465,8 @@
 **metrics\_\_total_ever_credited_institutions**: Number of institutions of the territory credited at least once since the generalisation of the collective part (first deposits in the 2021-2022 scholar year), counted from the start of their first credited scholar year, whether or not they are credited in the row's scholar year. Rows may exist for territories with no institution credited in the row's scholar year (`total_institutions` = 0).
 
 **metrics\_\_total_deposit**: Credit granted to the institutions of the territory for the row's scholar year (sum of all their educational deposits of that year), repeated on every month of the scholar year.
+
+**metrics\_\_cumulative_deposit**: Credit opened to the institutions of the territory since the start of the row's scholar year. When the scholar year is credited in two parts, the January to August part is only counted from January; equal to total_deposit otherwise, and from January on.
 
 **metrics\_\_total_amount_spent**: Total amount spent (consumed) by the institutions of the territory during the specified month and school year.
 

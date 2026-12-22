@@ -10,6 +10,10 @@ Share of the institutions (schools) credited for a school year that made at leas
 
 [exp_vidoc_institution_activity](https://pass-culture.github.io/data-gcp/dbt/models/export/vidoc/description__exp_vidoc_institution__activity/index.md)
 
+**[data.gouv.fr](https://pass-culture.github.io/data-gcp/dbt/data_gouv/index.md)** (open data): [`institution_activity`](https://pass-culture.github.io/data-gcp/dbt/models/export/data_gouv/description__exp_data_gouv__institution_activity/index.md) (closed school years)
+
+**[Observatory](https://pass-culture.github.io/data-gcp/dbt/observatory/index.md)** (public website): [`institution_activity`](https://pass-culture.github.io/data-gcp/dbt/models/export/observatory/description__exp_observatory__institution_activity/index.md), [`institution_engaged_share_cumulative`](https://pass-culture.github.io/data-gcp/dbt/models/export/observatory/description__exp_observatory__institution_engaged_share_cumulative/index.md) (last month, then monthly series)
+
 ### Calculation
 
 The rate is the ratio of `total_engaged_institutions` to `total_institutions`, on the latest month of each school year.

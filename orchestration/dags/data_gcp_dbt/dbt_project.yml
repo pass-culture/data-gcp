@@ -69,7 +69,8 @@ models:
         # region allowed in a BigQuery global query.
         +materialized: table
       global:
-        +materialized: "{{ var('CI_MATERIALIZATION', 'table') }}"
+        # Always tables (CI included), same reason as applicative above.
+        +materialized: table
       raw:
         +materialized: "{{ var('CI_MATERIALIZATION', 'table') }}"
       dms:
@@ -85,6 +86,9 @@ models:
         owner: "@analytics"
       +materialized: "{{ var('CI_MATERIALIZATION', 'table') }}"
       +schema: analytics_{{ target.name }}
+      global:
+        # Always tables (CI included), same reason as intermediate/applicative.
+        +materialized: table
       monitoring:
         +meta:
           owner: "@data-engineering"

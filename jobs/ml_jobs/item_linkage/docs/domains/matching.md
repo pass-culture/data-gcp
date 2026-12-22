@@ -107,6 +107,10 @@ are no sources: the candidates are compared with each other.
 Candidates **outside** the synchro subcategories (DVDs, art supplies, instruments, shows...), plus the synchro
 candidates the product workflow did not match. A candidate linked to a product never enters the offer workflow.
 
+In `live`, the offers with an identifier link also join, as **anchors**, whatever their subcategory. Their own item
+stays the identifier's, but the clusters they fall in can take it (`identifier_cluster`, see
+[mapping.md](mapping.md#identifier-clusters)).
+
 ### Index and retrieval
 
 The candidates go into their own LanceDB index, with the same settings as the product index, and each candidate is

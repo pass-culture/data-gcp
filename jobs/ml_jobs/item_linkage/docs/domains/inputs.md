@@ -25,8 +25,10 @@ An offer from `global_offer` is a candidate when all of these hold:
   is not in the DAG param `preserved_link_methods`. With the default (`["product_linkage"]`), offers linked to a
   product by ML keep their link and are not candidates; clustered offers are candidates again
   (see [mapping.md](mapping.md#2-recomputed-links-and-carried-over-links));
-- when `identifier_linkage` is `live`: it has **no identifier link** in `sandbox.linked_identifier`. Its item is
-  decided by the identifier, so ML is not run on it (see [identifier.md](identifier.md)).
+- when `identifier_linkage` is `live`, an offer with an identifier link in `sandbox.linked_identifier` stays a
+  candidate, flagged `is_identifier_anchor`. Its item is decided by the identifier, so it skips the product workflow,
+  but it joins the offer workflow as an anchor (see [identifier.md](identifier.md) and
+  [mapping.md](mapping.md#identifier-clusters)). In `shadow` and `off` the flag is always false.
 
 Every candidate is sent as `offer-<offer_id>`, whatever its current `item_id`. The embedding is joined on the
 offer's current `item_id`, and candidates without an embedding are dropped. The `booking_count` column (from

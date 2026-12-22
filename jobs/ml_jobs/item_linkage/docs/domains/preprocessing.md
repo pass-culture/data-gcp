@@ -53,7 +53,8 @@ Code: `src/preprocessing/tables.py`. The synchro subcategories are `LIVRE_PAPIER
 
 | `--linkage-type` | DAG task | Candidates kept | Sources kept |
 |---|---|---|---|
-| `product` | `prepare_offer_to_product_candidates` (product workflow) | candidates in a synchro subcategory | sources in a synchro subcategory |
-| `offer` | `prepare_offer_to_offer_candidates` (offer workflow) | candidates **outside** the synchro subcategories, plus the synchro candidates the product workflow did not match (`--unmatched-elements-path`) | none: candidates are compared with each other |
+| `product` | `prepare_offer_to_product_candidates` (product workflow) | candidates in a synchro subcategory, identifier anchors excluded | sources in a synchro subcategory |
+| `offer` | `prepare_offer_to_offer_candidates` (offer workflow) | candidates **outside** the synchro subcategories, the identifier anchors of every subcategory, and the synchro candidates the product workflow did not match (`--unmatched-elements-path`) | none: candidates are compared with each other |
 
-A candidate linked to a product never enters the offer workflow.
+A candidate linked to a product never enters the offer workflow. Identifier anchors (`is_identifier_anchor`, set by
+the candidates query in `live` only, constant `ANCHOR_COLUMN`) never enter the product workflow.

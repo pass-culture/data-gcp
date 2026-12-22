@@ -100,7 +100,7 @@ The DAG param `identifier_linkage` sets what the rest of the run does with these
 |---|---|---|---|
 | `off` | written empty, without reading the dbt tables | unchanged | unchanged |
 | `shadow` (default) | computed | unchanged | unchanged: the links can be compared with the ML links (below) |
-| `live` | computed | offers with an identifier link are excluded | identifier links win over every other link (see [mapping.md](mapping.md)) |
+| `live` | computed | offers with an identifier link skip the product workflow and join the offer workflow as anchors | identifier links win over every other link; clusters whose anchors agree take their item (`identifier_cluster`, see [mapping.md](mapping.md)) |
 
 Identifier methods are never preserved: switching from `live` back to `shadow` or `off` restores the ML links at the
 next run.

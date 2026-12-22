@@ -86,7 +86,10 @@ A mixed cluster is not always an error: different formats of the same work have 
 - **`ref_evaluated`** is 1 when the evaluation ran, and 0 when the run has no identifier link
   (`identifier_linkage=off`).
 - **Scope by mode.** In `shadow`, identifier offers are also ML candidates, so every reference pair can be evaluated.
-  In `live`, they skip ML, so the reference pairs are out of scope.
+  In `live`, they skip the product workflow, so the product reference pairs are out of scope; they still join the
+  offer workflow as anchors, so the `ref_cluster_*` metrics remain meaningful.
+- **Offer workflow in `live`.** The anchors count as offer-workflow candidates in `offer_candidates_count` and
+  `offer_coverage_pct`.
 - **Caveat.** The reference is not perfect: an offer can carry the EAN of another edition or of another product. Read
   a low precision together with the disagreement sample before concluding that ML is wrong. Another edition of the
   right work also counts as `other_product`.

@@ -23,12 +23,31 @@ same branch, i.e. tied products of the product workflow) are broken on the highe
 | 1 | `sandbox.linked_identifier` (`live` only) | `identifier_field` | run date |
 | 2 | `sandbox.linked_identifier` (`live` only) | `identifier_description` | run date |
 | 3 | `sandbox.linked_identifier` (`live` only) | `ean_group` | run date |
-| 4 | previous mapping rows whose `link_method` is in `preserved_link_methods` | unchanged | unchanged |
-| 5 | `sandbox.linked_product` | `product_linkage` | run date |
-| 6 | `sandbox.linked_offer` | `offer_clustering` | run date |
+| 4 | `sandbox.linked_offer` × `sandbox.linked_identifier` (`live` only) | `identifier_cluster` | run date |
+| 5 | previous mapping rows whose `link_method` is in `preserved_link_methods` | unchanged | unchanged |
+| 6 | `sandbox.linked_product` | `product_linkage` | run date |
+| 7 | `sandbox.linked_offer` | `offer_clustering` | run date |
 
 An identifier link therefore also replaces a preserved product-matching link. The table is fully rewritten at each run
 (`WRITE_TRUNCATE`), and each run writes the complete set of links: new links, plus the links that were carried over.
+
+### Identifier clusters
+
+In `live`, offers with an identifier link join the offer workflow as anchors (see [inputs.md](inputs.md)), so an ML
+cluster can hold both identified offers and offers without identifier. `build_mapping.sql` then:
+1. finds, for each cluster of `sandbox.linked_offer`, the identifier items of its identified offers;
+2. keeps the clusters where they are **all the same** item (`product-*` or `ean-*`);
+3. gives that item to the cluster's offers **without** an identifier link, with `link_method` `identifier_cluster`.
+
+| Cluster | Identified offers | Others |
+|---|---|---|
+| no identified offer | — | `offer_clustering`, cluster id |
+| identified offers, one item | their identifier link | **`identifier_cluster`**, that item |
+| identified offers, several items | their identifier links | `offer_clustering`, cluster id: the cluster is ambiguous, nothing is propagated |
+
+This keeps a work in one item when only some of its copies carry an EAN. The match behind it is the offer workflow's,
+which in practice requires an identical cleaned title (see [matching.md](matching.md#4-offer-workflow)).
+`identifier_cluster` is recomputed at every run and cannot be preserved. On prod data, about 80k offers get it.
 
 `prepare_linkage_tables` creates the table and its `link_method` / `linked_at` columns if they are missing, and
 snapshots it into `item_offer_mapping_previous` before the run rewrites it (used by [tracking](tracking.md) and as a
@@ -69,9 +88,14 @@ flowchart TD
     C --> D{"Synchro subcategory and<br/>matched to a product?"}
     D -- yes --> R1["product-&lt;product_id&gt;<br/>product_linkage"]
     D -- no --> E{"In a cluster of ≥ 2 offers?"}
-    E -- yes --> R2["item_cluster_o&lt;offer_id&gt;<br/>offer_clustering"]
+    E -- yes --> F{"live, and the cluster's identified offers<br/>all have the same item?"}
+    F -- yes --> R4["that item<br/>identifier_cluster"]
+    F -- no --> R2["item_cluster_o&lt;offer_id&gt;<br/>offer_clustering"]
     E -- no --> R3["no mapping row"]
 ```
+
+In `live`, an identified offer (first two outcomes) also joins the offer workflow as an anchor: its own row stays its
+identifier link, but it lets the offers clustered with it reach the `identifier_cluster` outcome.
 
 ## 4. Final `item_id`: dbt `int_applicative__offer_item_id`
 

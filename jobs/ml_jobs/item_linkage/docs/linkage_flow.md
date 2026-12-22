@@ -41,10 +41,11 @@ link, which is not a heuristic of this flow:
 | 1 | `identifier_field` | offers without a product whose `ean` or `isbn` field holds a valid code | EAN-13 | exactly one `COMPATIBLE` product of the same subcategory has that EAN | `product-<product_id>` | `live` (computed in `shadow`) |
 | 2 | `identifier_description` | the same, when the fields give nothing and the description of a physical good holds exactly one valid code | EAN-13 | same as above | `product-<product_id>` | `live` (computed in `shadow`) |
 | 3 | `ean_group` | offers with a valid code, from a field or the description, that no single product matches | EAN-13 | every offer with the same code | `ean-<ean13>` | `live` (computed in `shadow`) |
-| 5 | `product_linkage` | ML candidates of the synchro subcategories | cleaned title (`oeuvre`) | same subcategory and edition, names within cosine 0.1, Jaro-Winkler ≥ 0.90, best score; when several products share the best score, the mapping keeps the one whose `item_id` sorts last as text, an arbitrary pick | `product-<product_id>` | every run; preserved by default |
-| 6 | `offer_clustering` | ML candidates of the other subcategories, and those rejected by product linkage | cleaned title (`oeuvre`) | same subcategory and edition, names within cosine 0.1, identical `oeuvre` in practice; connected components of ≥ 2 offers | `item_cluster_o<offer_id>` | every run |
+| 4 | `identifier_cluster` | offers without an identifier link clustered with identified offers | the cluster's identified offers | every identified offer of the cluster has the same identifier item | that item (`product-*` or `ean-*`) | `live` only |
+| 6 | `product_linkage` | ML candidates of the synchro subcategories, identified offers excluded in `live` | cleaned title (`oeuvre`) | same subcategory and edition, names within cosine 0.1, Jaro-Winkler ≥ 0.90, best score; when several products share the best score, the mapping keeps the one whose `item_id` sorts last as text, an arbitrary pick | `product-<product_id>` | every run; preserved by default |
+| 7 | `offer_clustering` | ML candidates of the other subcategories, those rejected by product linkage, and in `live` the identified offers as anchors | cleaned title (`oeuvre`) | same subcategory and edition, names within cosine 0.1, identical `oeuvre` in practice; connected components of ≥ 2 offers | `item_cluster_o<offer_id>` | every run |
 
-Priority 4 is a carried-over row: a previous `product_linkage` link kept as is when `product_linkage` is in
+Priority 5 is a carried-over row: a previous `product_linkage` link kept as is when `product_linkage` is in
 `preserved_link_methods` (see [mapping.md](domains/mapping.md)).
 
 How each one works:
@@ -57,6 +58,8 @@ How each one works:
 - **`offer_clustering`:** [matching.md](domains/matching.md#4-offer-workflow). Each candidate also matches itself, so
   only identical titles cluster.
 - **Order of comparisons inside the ML heuristics, ties:** [matching.md](domains/matching.md#1-order-of-comparisons).
+- **`identifier_cluster`:** [mapping.md](domains/mapping.md#identifier-clusters). It extends an identifier link
+  to the copies of the same work that carry no identifier, through the offer workflow's exact-title clusters.
 - **Priorities and final `item_id`:** [mapping.md](domains/mapping.md).
 
 ---
@@ -81,9 +84,10 @@ flowchart TD
 
     IN --> ID
     IN --> CAND
-    ID -- "live: identifier offers<br/>leave the candidates" --> CAND
+    ID -- "live: identified offers flagged<br/>as anchors" --> CAND
     CAND --> PRE --> PW
     PW -- "rejected candidates" --> OW
+    OW -- "live: clusters of anchors<br/>take their item" --> MAP
     PRE --> OW
     ID -- "live: links win" --> MAP
     PW --> MAP
@@ -117,7 +121,8 @@ flowchart TD
     O["Offer: no backend product, not an event"] --> ID{"Valid EAN/ISBN<br/>in a field or the description?"}
     ID -- yes --> IL["Identifier linkage<br/>product-&lt;product_id&gt; if exactly one product has the EAN,<br/>else ean-&lt;ean13&gt;"]
     IL --> M{"identifier_linkage"}
-    M -- live --> LI["sandbox.linked_identifier<br/>wins in the mapping, skips ML"]
+    M -- live --> LI["sandbox.linked_identifier<br/>wins in the mapping"]
+    LI -- "anchor: skips the product workflow" --> OW
     M -- "shadow / off" --> C
     ID -- no --> C["ML candidate (cleaned)"]
     C --> S{"Synchro subcategory?<br/>LIVRE_PAPIER, CD, vinyl, SEANCE_CINE"}
@@ -126,12 +131,13 @@ flowchart TD
     PW -- "linked to a product<br/>(ties included)" --> LP["sandbox.linked_product<br/>never enters the offer workflow"]
     PW -- "rejected: no product kept" --> OW
     OW -- "same oeuvre as ≥ 1 other candidate" --> LO["sandbox.linked_offer<br/>cluster item"]
+    LO -- "live: its identified offers<br/>all have the same item" --> IC["identifier_cluster<br/>the cluster takes that item"]
     OW -- "no other candidate" --> N["no ML link<br/>item_id stays offer-&lt;offer_id&gt;"]
 ```
 
 | Offer | Identifier linkage | Product workflow | Offer workflow |
 |---|---|---|---|
-| valid EAN/ISBN, `identifier_linkage = live` | **yes: linked** (`product-*` or `ean-*`) | no | no |
+| valid EAN/ISBN, `identifier_linkage = live` | **yes: linked** (`product-*` or `ean-*`) | no | yes, as an **anchor**: its cluster can take its item |
 | valid EAN/ISBN, `shadow` (default) or `off` | computed in `shadow` (compared, not used), not in `off` | as any candidate below | as any candidate below |
 | no identifier, outside the synchro subcategories (DVD, art supplies, instruments, shows...) | no | not run | yes |
 | no identifier, synchro, linked to at least one product | no | yes: linked | no |
@@ -147,6 +153,9 @@ flowchart TD
   `preprocessing split --linkage-type offer` (`--unmatched-elements-path`). In the offer workflow they can only
   cluster with other candidates of that workflow, never with an offer linked to a product. Details in
   [matching.md](domains/matching.md).
+- **Anchors (`live`).** An identified offer keeps its identifier link, but also joins the offer workflow. If every
+  identified offer of its cluster has the same item, the cluster's other offers take that item (`identifier_cluster`),
+  instead of forming a separate cluster item. Details in [mapping.md](domains/mapping.md#identifier-clusters).
 - **ML ignores the EAN.** The product and offer workflows compare titles only, even for offers that carry an EAN
   (in `shadow` and `off`).
 
@@ -235,7 +244,8 @@ environment, reading and writing parquet under `gs://<ml temp bucket>/linkage_it
 
 **Examples**
 - `identifier_linkage=shadow` (default) computes the identifier links without using them.
-- `identifier_linkage=live` makes the identifier the main product-linkage mechanism: those offers skip ML.
+- `identifier_linkage=live` makes the identifier the main product-linkage mechanism: those offers skip the product
+  workflow, and their item spreads to the clusters they anchor.
 - `preserved_link_methods=["product_linkage"]` (default) keeps the existing product-matching links and recomputes the
   clusters.
 - `preserved_link_methods=[]` recomputes every link. Use it to re-run the product matching on every offer, for example

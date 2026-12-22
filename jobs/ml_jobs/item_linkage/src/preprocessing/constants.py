@@ -9,3 +9,7 @@ SYNCHRO_SUBCATEGORIES = [
     "SEANCE_CINE",
 ]
 UNKNOWN_PERFORMER = "unkn"
+
+# Candidates column set by the candidates query in `live`: offers with an
+# identifier link, which skip the product workflow and anchor offer clusters.
+ANCHOR_COLUMN = "is_identifier_anchor"

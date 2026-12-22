@@ -18,7 +18,7 @@ The job is split into four domains, each with its CLI and its business logic:
 | **preprocessing** | [`src/preprocessing/README.md`](src/preprocessing/README.md) | Cleans offer texts, extracts edition / oeuvre, normalizes the embeddings, splits candidates between the two workflows. |
 | **matching** | [`src/matching/README.md`](src/matching/README.md) | Indexes the items to match against, retrieves neighbors, links them on the oeuvre, clusters offers. |
 | **evaluation** | [`src/evaluation/README.md`](src/evaluation/README.md) | Coverage of each workflow, and evaluation of the ML links against the identifier (EAN/ISBN) links. |
-| **tracking** | — | Starts the MLflow run of a DAG run and logs its settings (`src/tracking/run_context.py`). |
+| **tracking** | — | Starts the MLflow run of a DAG run: name, tags and settings (`src/tracking/run_context.py`). |
 
 ```
 item_linkage/

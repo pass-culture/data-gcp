@@ -23,7 +23,8 @@ from src.matching.constants import MATCHING_FEATURES
 
 app = typer.Typer()
 
-OUTPUT_DIR = os.path.join("plots", "identifier_reference")
+# Local folder of the reference artifacts; logged as `identifier_reference/`.
+OUTPUT_DIR = "identifier_reference"
 IDENTIFIER_COLUMNS = ["offer_id", "item_id", "identifier", "link_method"]
 CANDIDATE_COLUMNS = [
     "item_id",
@@ -88,10 +89,10 @@ def coverage(
             {
                 f"{linkage_type}_{name}": value
                 for name, value in metrics.items()
-                if name.endswith("_pct")
+                if name.endswith("_rate")
             }
         )
-        mlflow.log_artifact("plots", artifact_path="")
+        mlflow.log_artifacts(paths["dir"], artifact_path=paths["dir"])
 
 
 @app.command()
@@ -138,4 +139,4 @@ def identifier_reference(
 
     with start_linkage_run():
         mlflow.log_metrics(metrics)
-        mlflow.log_artifact(OUTPUT_DIR, artifact_path="identifier_reference")
+        mlflow.log_artifacts(OUTPUT_DIR, artifact_path=OUTPUT_DIR)

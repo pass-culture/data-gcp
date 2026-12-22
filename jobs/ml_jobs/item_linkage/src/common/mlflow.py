@@ -13,7 +13,6 @@ from src.common.constants import (
     EXPERIMENT_NAME,
     MLFLOW_RUN_ID_FILENAME,
     MLFLOW_URI,
-    RUN_NAME,
     SA_ACCOUNT,
 )
 
@@ -102,7 +101,12 @@ def get_mlflow_experiment(experiment_name: str):
 
 
 @contextmanager
-def start_linkage_run(*, new_run: bool = False) -> Iterator[mlflow.ActiveRun]:
+def start_linkage_run(
+    *,
+    new_run: bool = False,
+    run_name: str | None = None,
+    tags: dict[str, str] | None = None,
+) -> Iterator[mlflow.ActiveRun]:
     """Open the MLflow run shared by every step of one linkage run.
 
     The first step creates the run and writes its id to `RUN_ID_FILE` in the working
@@ -111,6 +115,8 @@ def start_linkage_run(*, new_run: bool = False) -> Iterator[mlflow.ActiveRun]:
     Args:
         new_run (bool): Start a new run even if `RUN_ID_FILE` exists. Used by the
             first step of a DAG run, so a leftover file never resumes an old run.
+        run_name (str | None): Name of a new run; ignored when resuming.
+        tags (dict[str, str] | None): Tags set on the run.
     """
     if new_run:
         RUN_ID_FILE.unlink(missing_ok=True)
@@ -118,7 +124,10 @@ def start_linkage_run(*, new_run: bool = False) -> Iterator[mlflow.ActiveRun]:
     experiment = get_mlflow_experiment(EXPERIMENT_NAME)
     run_id = RUN_ID_FILE.read_text().strip() if RUN_ID_FILE.exists() else None
     with mlflow.start_run(
-        experiment_id=experiment.experiment_id, run_name=RUN_NAME, run_id=run_id
+        experiment_id=experiment.experiment_id,
+        run_name=None if run_id else run_name,
+        run_id=run_id,
+        tags=tags,
     ) as run:
         RUN_ID_FILE.write_text(run.info.run_id)
         yield run

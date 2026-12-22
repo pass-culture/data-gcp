@@ -158,8 +158,8 @@ class TestProductReferenceMetrics:
         assert metrics["ref_field_product_recall"] == pytest.approx(1 / 7)
         # offer-1 and offer-6 have an ML link, only offer-1 is right
         assert metrics["ref_field_product_precision"] == pytest.approx(0.5)
-        assert sum(metrics[f"ref_field_product_{o}_pct"] for o in OUTCOMES) == (
-            pytest.approx(100.0)
+        assert sum(metrics[f"ref_field_product_{o}_rate"] for o in OUTCOMES) == (
+            pytest.approx(1.0)
         )
 
     def test_empty_reference_gives_zeros(
@@ -222,4 +222,4 @@ class TestClusterReferenceMetrics:
         assert metrics["ref_cluster_pair_recall"] == pytest.approx(0.25)
         # c1 holds X only, c2 mixes X and Y
         assert metrics["ref_cluster_evaluated_clusters_count"] == 2
-        assert metrics["ref_cluster_mixed_ean_pct"] == pytest.approx(50.0)
+        assert metrics["ref_cluster_mixed_ean_rate"] == pytest.approx(0.5)

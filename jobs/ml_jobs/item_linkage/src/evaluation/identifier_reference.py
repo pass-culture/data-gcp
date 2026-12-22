@@ -26,8 +26,9 @@ OUTCOMES = [
 ]
 
 
-def _pct(numerator: float, denominator: float) -> float:
-    return float(numerator) / float(denominator) * 100 if denominator else 0.0
+def _rate(numerator: float, denominator: float) -> float:
+    """Share between 0 and 1; 0 when the denominator is 0."""
+    return float(numerator) / float(denominator) if denominator else 0.0
 
 
 def build_product_reference(
@@ -191,7 +192,7 @@ def product_reference_metrics(
 
     Returns:
         dict[str, float]: `<prefix>_pairs_count`, `<prefix>_out_of_scope_count`,
-        `<prefix>_recall`, `<prefix>_precision` and `<prefix>_<outcome>_pct`.
+        `<prefix>_recall`, `<prefix>_precision` and `<prefix>_<outcome>_rate`.
     """
     in_scope = len(classified)
     hits = int((classified["outcome"] == "hit").sum())
@@ -199,12 +200,12 @@ def product_reference_metrics(
     metrics = {
         f"{prefix}_pairs_count": in_scope,
         f"{prefix}_out_of_scope_count": len(reference) - in_scope,
-        f"{prefix}_recall": _pct(hits, in_scope) / 100,
-        f"{prefix}_precision": _pct(hits, with_ml_link) / 100,
+        f"{prefix}_recall": _rate(hits, in_scope),
+        f"{prefix}_precision": _rate(hits, with_ml_link),
     }
     counts = classified["outcome"].value_counts()
     for outcome in OUTCOMES:
-        metrics[f"{prefix}_{outcome}_pct"] = _pct(counts.get(outcome, 0), in_scope)
+        metrics[f"{prefix}_{outcome}_rate"] = _rate(counts.get(outcome, 0), in_scope)
     return metrics
 
 
@@ -271,7 +272,7 @@ def cluster_reference_metrics(
 
     Returns:
         dict[str, float]: `ref_cluster_pairs_count`, `ref_cluster_pair_recall`,
-        `ref_cluster_evaluated_clusters_count` and `ref_cluster_mixed_ean_pct`
+        `ref_cluster_evaluated_clusters_count` and `ref_cluster_mixed_ean_rate`
         (ML clusters whose offers with an identifier carry several identifiers).
     """
     offers = pd.DataFrame(
@@ -302,9 +303,9 @@ def cluster_reference_metrics(
     mixed = int((identifiers_per_cluster.loc[evaluated_clusters] > 1).sum())
     return {
         "ref_cluster_pairs_count": reference_pairs,
-        "ref_cluster_pair_recall": _pct(recovered_pairs, reference_pairs) / 100,
+        "ref_cluster_pair_recall": _rate(recovered_pairs, reference_pairs),
         "ref_cluster_evaluated_clusters_count": len(evaluated_clusters),
-        "ref_cluster_mixed_ean_pct": _pct(mixed, len(evaluated_clusters)),
+        "ref_cluster_mixed_ean_rate": _rate(mixed, len(evaluated_clusters)),
     }
 
 

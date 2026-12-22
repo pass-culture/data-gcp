@@ -1,6 +1,7 @@
 """MLflow params describing one linkage run: DAG params and matching settings."""
 
 import json
+import subprocess
 
 from src.common.constants import ENV_SHORT_NAME
 from src.matching.constants import (
@@ -47,3 +48,42 @@ def build_run_params(dag_params: dict, dag_run_id: str) -> dict[str, str]:
             params[f"{linkage_type}_{feature}_method"] = settings["method"]
             params[f"{linkage_type}_{feature}_threshold"] = settings["threshold"]
     return {name: str(value) for name, value in params.items()}
+
+
+def build_run_name(dag_params: dict, dag_run_id: str) -> str:
+    """
+    MLflow run name: `<env>_<identifier_linkage>_<dag_run_id>`, unique per DAG run.
+
+    >>> build_run_name({"identifier_linkage": "shadow"}, "manual__1")
+    'dev_shadow_manual__1'
+    """
+    mode = dag_params.get("identifier_linkage", "unknown")
+    return f"{ENV_SHORT_NAME}_{mode}_{dag_run_id}"
+
+
+def get_git_sha() -> str:
+    """Commit of the code running on the VM, or `unknown` outside a git checkout."""
+    try:
+        return subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=10,
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+
+
+def build_run_tags(dag_params: dict, dag_run_id: str, git_sha: str) -> dict[str, str]:
+    """
+    MLflow tags of one linkage run, to filter runs in the UI: mode, env, DAG run,
+    branch and commit. Missing DAG params give `unknown`.
+    """
+    return {
+        "identifier_linkage": str(dag_params.get("identifier_linkage", "unknown")),
+        "env": ENV_SHORT_NAME,
+        "dag_run_id": dag_run_id,
+        "branch": str(dag_params.get("branch", "unknown")),
+        "git_sha": git_sha,
+    }

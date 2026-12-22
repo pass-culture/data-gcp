@@ -16,9 +16,13 @@ SUBCATEGORY_COL = "offer_subcategory_id_candidate"
 
 BOOKING_COL = "booking_count"
 
+# Local folder of the coverage artifacts; logged as `coverage/<type>/` in MLflow.
+COVERAGE_DIR = "coverage"
 
-def _pct(numerator: float, denominator: float) -> float:
-    return float(numerator) / float(denominator) * 100 if denominator else 0.0
+
+def _rate(numerator: float, denominator: float) -> float:
+    """Share between 0 and 1; 0 when the denominator is 0."""
+    return float(numerator) / float(denominator) if denominator else 0.0
 
 
 def flag_matched_candidates(
@@ -54,9 +58,9 @@ def compute_matching_metrics(flagged: pd.DataFrame) -> dict[str, float]:
 
     Returns:
         dict[str, float]: `candidates_count`, `matched_offers_count`,
-        `coverage_pct`, `tied_offers_pct` (matched candidates with several links,
+        `coverage_rate`, `tied_offers_rate` (matched candidates with several links,
         among matched candidates) and, when bookings are known,
-        `booking_coverage_pct`.
+        `booking_coverage_rate`.
     """
     candidates_count = len(flagged)
     matched_count = int(flagged["is_matched"].sum())
@@ -64,12 +68,12 @@ def compute_matching_metrics(flagged: pd.DataFrame) -> dict[str, float]:
     metrics = {
         "candidates_count": candidates_count,
         "matched_offers_count": matched_count,
-        "coverage_pct": _pct(matched_count, candidates_count),
-        "tied_offers_pct": _pct(tied_count, matched_count),
+        "coverage_rate": _rate(matched_count, candidates_count),
+        "tied_offers_rate": _rate(tied_count, matched_count),
     }
     if BOOKING_COL in flagged.columns:
         bookings = flagged[BOOKING_COL].fillna(0)
-        metrics["booking_coverage_pct"] = _pct(
+        metrics["booking_coverage_rate"] = _rate(
             bookings[flagged["is_matched"]].sum(), bookings.sum()
         )
     return metrics
@@ -85,8 +89,8 @@ def compute_subcategory_metrics(flagged: pd.DataFrame) -> pd.DataFrame:
 
     Returns:
         pd.DataFrame: One row per subcategory with `candidates_count`,
-        `matched_offers_count`, `tied_offers_count`, `coverage_pct`,
-        `tied_offers_pct` and, when bookings are known, `booking_coverage_pct`.
+        `matched_offers_count`, `tied_offers_count`, `coverage_rate`,
+        `tied_offers_rate` and, when bookings are known, `booking_coverage_rate`.
     """
     bookings = (
         flagged[BOOKING_COL].fillna(0)
@@ -109,21 +113,21 @@ def compute_subcategory_metrics(flagged: pd.DataFrame) -> pd.DataFrame:
         )
         .reset_index()
     )
-    metrics["coverage_pct"] = [
-        _pct(m, c)
+    metrics["coverage_rate"] = [
+        _rate(m, c)
         for m, c in zip(
             metrics["matched_offers_count"], metrics["candidates_count"], strict=False
         )
     ]
-    metrics["tied_offers_pct"] = [
-        _pct(t, m)
+    metrics["tied_offers_rate"] = [
+        _rate(t, m)
         for t, m in zip(
             metrics["tied_offers_count"], metrics["matched_offers_count"], strict=False
         )
     ]
     if BOOKING_COL in flagged.columns:
-        metrics["booking_coverage_pct"] = [
-            _pct(m, b)
+        metrics["booking_coverage_rate"] = [
+            _rate(m, b)
             for m, b in zip(
                 metrics["matched_bookings"], metrics["bookings"], strict=False
             )
@@ -136,7 +140,7 @@ def plot_graphs(metrics: dict[str, float], flagged: pd.DataFrame, output_file: s
         # Coverage Pie Chart
         plt.figure(figsize=(12, 12))
         plt.pie(
-            [metrics["coverage_pct"], 100 - metrics["coverage_pct"]],
+            [metrics["coverage_rate"], 1 - metrics["coverage_rate"]],
             labels=["Matched Offers", "Unmatched Offers"],
             autopct="%1.1f%%",
             startangle=140,
@@ -183,7 +187,10 @@ def plot_graphs(metrics: dict[str, float], flagged: pd.DataFrame, output_file: s
         plt.figure(figsize=(16, 9))
         plt.bar(
             ["Duplicates", "Unique Matches"],
-            [metrics["tied_offers_pct"], 100 - metrics["tied_offers_pct"]],
+            [
+                100 * metrics["tied_offers_rate"],
+                100 * (1 - metrics["tied_offers_rate"]),
+            ],
             color=["#ff9999", "#99ff99"],
         )
         plt.title("Percentage of Duplicate Matches")
@@ -193,13 +200,13 @@ def plot_graphs(metrics: dict[str, float], flagged: pd.DataFrame, output_file: s
         pdf.savefig()
         plt.close()
 
-        if "booking_coverage_pct" in metrics:
+        if "booking_coverage_rate" in metrics:
             logger.info("Plot Booking Count Coverage...")
             plt.figure(figsize=(12, 12))
             plt.pie(
                 [
-                    metrics["booking_coverage_pct"],
-                    100 - metrics["booking_coverage_pct"],
+                    metrics["booking_coverage_rate"],
+                    1 - metrics["booking_coverage_rate"],
                 ],
                 labels=["Matched offers", "Unmatched offers"],
                 autopct="%1.1f%%",
@@ -214,17 +221,17 @@ def plot_graphs(metrics: dict[str, float], flagged: pd.DataFrame, output_file: s
 
 def plot_subcat_graphs(subcat_metrics: pd.DataFrame, output_file: str):
     charts = [
-        ("coverage_pct", "Coverage by Subcategory", "Coverage (%)", "Blues_d"),
+        ("coverage_rate", "Coverage by Subcategory", "Coverage (share)", "Blues_d"),
         (
-            "tied_offers_pct",
+            "tied_offers_rate",
             "Percentage of Duplicate Matches by Subcategory",
-            "Percentage of Duplicates (%)",
+            "Tied offers (share)",
             "Reds_d",
         ),
         (
-            "booking_coverage_pct",
+            "booking_coverage_rate",
             "Booking Count Coverage by Offer Subcategory ID",
-            "Coverage Percentage",
+            "Booking coverage (share)",
             "viridis",
         ),
     ]
@@ -258,13 +265,13 @@ def build_evaluation_paths(linkage_type: str) -> dict:
         linkage_type (str): Type of linkage (product/offer).
 
     Returns:
-        dict: Paths for the overall plots, the subcategory plots and the
-        subcategory metrics table.
+        dict: The folder (`dir`) and the paths of the overall plots, the
+        subcategory plots and the subcategory metrics table in it.
     """
-    BASE_DIR = "plots"
-    evaluation_dir = os.path.join(BASE_DIR, linkage_type)
+    evaluation_dir = os.path.join(COVERAGE_DIR, linkage_type)
     os.makedirs(evaluation_dir, exist_ok=True)
     return {
+        "dir": evaluation_dir,
         "evaluation_plots": os.path.join(evaluation_dir, "evaluation_plots.pdf"),
         "subcategory_evaluation_plots": os.path.join(
             evaluation_dir, "subcategory_evaluation_plots.pdf"

@@ -57,27 +57,27 @@ class TestComputeMatchingMetrics:
 
         assert metrics["candidates_count"] == 4
         assert metrics["matched_offers_count"] == 2
-        assert metrics["coverage_pct"] == pytest.approx(50.0)
+        assert metrics["coverage_rate"] == pytest.approx(0.5)
         # 1 tied offer among 2 matched offers
-        assert metrics["tied_offers_pct"] == pytest.approx(50.0)
+        assert metrics["tied_offers_rate"] == pytest.approx(0.5)
         # (10 + 30) matched bookings over 40, the tie does not count offer-1 twice
-        assert metrics["booking_coverage_pct"] == pytest.approx(100.0)
+        assert metrics["booking_coverage_rate"] == pytest.approx(1.0)
 
     def test_no_match_gives_zero_rates(self, candidates):
         empty = pd.DataFrame({"item_id_candidate": pd.Series(dtype=str)})
 
         metrics = compute_matching_metrics(flag_matched_candidates(candidates, empty))
 
-        assert metrics["coverage_pct"] == 0.0
-        assert metrics["tied_offers_pct"] == 0.0
-        assert metrics["booking_coverage_pct"] == 0.0
+        assert metrics["coverage_rate"] == 0.0
+        assert metrics["tied_offers_rate"] == 0.0
+        assert metrics["booking_coverage_rate"] == 0.0
 
     def test_without_bookings_column(self, candidates, linked):
         flagged = flag_matched_candidates(
             candidates.drop(columns="booking_count"), linked
         )
 
-        assert "booking_coverage_pct" not in compute_matching_metrics(flagged)
+        assert "booking_coverage_rate" not in compute_matching_metrics(flagged)
 
 
 class TestComputeSubcategoryMetrics:
@@ -89,9 +89,9 @@ class TestComputeSubcategoryMetrics:
         assert table.loc["LIVRE", "candidates_count"] == 2
         assert table.loc["LIVRE", "matched_offers_count"] == 1
         assert table.loc["LIVRE", "tied_offers_count"] == 1
-        assert table.loc["LIVRE", "coverage_pct"] == pytest.approx(50.0)
-        assert table.loc["LIVRE", "tied_offers_pct"] == pytest.approx(100.0)
-        assert table.loc["LIVRE", "booking_coverage_pct"] == pytest.approx(100.0)
-        assert table.loc["CD", "coverage_pct"] == pytest.approx(50.0)
-        assert table.loc["CD", "tied_offers_pct"] == pytest.approx(0.0)
-        assert table.loc["CD", "booking_coverage_pct"] == pytest.approx(100.0)
+        assert table.loc["LIVRE", "coverage_rate"] == pytest.approx(0.5)
+        assert table.loc["LIVRE", "tied_offers_rate"] == pytest.approx(1.0)
+        assert table.loc["LIVRE", "booking_coverage_rate"] == pytest.approx(1.0)
+        assert table.loc["CD", "coverage_rate"] == pytest.approx(0.5)
+        assert table.loc["CD", "tied_offers_rate"] == pytest.approx(0.0)
+        assert table.loc["CD", "booking_coverage_rate"] == pytest.approx(1.0)

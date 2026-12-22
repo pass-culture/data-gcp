@@ -49,7 +49,7 @@ step: it compares `ean13` only, by exact equality.
 
 A candidate is **tied** when, after step 5, several pairs share its highest score: two or more items score exactly
 the same on `oeuvre`. This happens when several items have the same cleaned title, e.g. albums named "Best of" by
-different artists. MLflow counts them in `<type>_tied_offers_count` and `<type>_tied_offers_pct`.
+different artists. MLflow counts them in `<type>_tied_offers_count` and `<type>_tied_offers_rate`.
 
 | Workflow | What is kept | Resolution |
 |---|---|---|
@@ -286,8 +286,8 @@ Logged to MLflow for each workflow:
 | `product_ambiguous_offers_count` | offers left unlinked by the ambiguity cap |
 | `ref_field_product_*` by segment | precision and recall against identifier links, for single, tied and generic-title matches |
 
-A change of thresholds is judged on two numbers: `ref_field_product_other_product_pct` (wrong product) must go down,
-`ref_field_product_hit_pct` (right product) must not drop much.
+A change of thresholds is judged on two numbers: `ref_field_product_other_product_rate` (wrong product) must go down,
+`ref_field_product_hit_rate` (right product) must not drop much.
 
 ## 7. Known limits
 

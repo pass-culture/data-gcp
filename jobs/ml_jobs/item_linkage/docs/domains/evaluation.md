@@ -19,19 +19,26 @@ DAG run (see [tracking.md](tracking.md)).
 | `<type>_linked_offers_count` | `matching link` | distinct candidates with at least one link |
 | `<type>_linked_pairs_count` | `matching link` | links; higher than linked offers when there are ties |
 | `<type>_tied_offers_count` | `matching link` | candidates linked to several items with the same best score |
-| `<type>_coverage_pct` | `evaluation coverage` | linked candidates / candidates |
-| `<type>_tied_offers_pct` | `evaluation coverage` | tied candidates / linked candidates |
-| `<type>_booking_coverage_pct` | `evaluation coverage` | bookings of linked candidates / bookings of all candidates |
+| `<type>_coverage_rate` | `evaluation coverage` | linked candidates / candidates |
+| `<type>_tied_offers_rate` | `evaluation coverage` | tied candidates / linked candidates |
+| `<type>_booking_coverage_rate` | `evaluation coverage` | bookings of linked candidates / bookings of all candidates |
 
-`evaluation coverage` also logs, under `plots/<type>/`, the evaluation PDFs and `subcategory_metrics_<type>.csv` with the
-same rates per subcategory.
+Rates are between 0 and 1. `evaluation coverage` also logs these artifacts under `coverage/<type>/`:
+
+| Artifact | Content |
+|---|---|
+| `subcategory_metrics_<type>.csv` | per subcategory: `candidates_count`, `matched_offers_count`, `tied_offers_count` and the three rates |
+| `evaluation_plots.pdf` | linked vs not linked (pie), number of links per linked candidate (histogram: 1 is a clean link, 2 or more a tie), tied vs single links (bars, labelled "Duplicates"), booking coverage (pie) |
+| `subcategory_evaluation_plots.pdf` | the three rates per subcategory (bars) |
+
+Apart from the histogram, the PDFs draw the same numbers as the metrics and the CSV.
 
 Reading notes:
-- Since preserved offers are not candidates, `product_candidates_count` and `product_coverage_pct` only cover offers
+- Since preserved offers are not candidates, `product_candidates_count` and `product_coverage_rate` only cover offers
   that are matched again in this run.
 - In the offer workflow, each candidate also matches itself (see [matching.md](matching.md#4-offer-workflow)):
   `offer_linked_offers_count` is close to the number of candidates, and `offer_tied_offers_count` is roughly the
-  number of clustered offers. `offer_coverage_pct`, computed after clustering, is the share of clustered candidates.
+  number of clustered offers. `offer_coverage_rate`, computed after clustering, is the share of clustered candidates.
 
 ## 2. Evaluation against the identifier links
 
@@ -62,7 +69,7 @@ The metrics are logged twice, for field identifiers (`ref_field_product_*`) and 
 |---|---|
 | `…_recall` | hits / reference pairs in scope |
 | `…_precision` | hits / reference offers that ML linked to a product |
-| `…_<outcome>_pct` | share of reference pairs per outcome |
+| `…_<outcome>_rate` | share of reference pairs per outcome (0–1, they add up to 1) |
 | `…_pairs_count` | reference pairs in scope |
 | `…_out_of_scope_count` | reference offers that were not product-workflow candidates |
 
@@ -73,7 +80,7 @@ Two offer-workflow candidates with the same identifier should be in the same ML 
 | Metric | Meaning |
 |---|---|
 | `ref_cluster_pair_recall` | same-identifier pairs that ML put in the same cluster / same-identifier pairs |
-| `ref_cluster_mixed_ean_pct` | ML clusters whose offers with an identifier carry several identifiers |
+| `ref_cluster_mixed_ean_rate` | ML clusters whose offers with an identifier carry several identifiers |
 | `ref_cluster_pairs_count`, `ref_cluster_evaluated_clusters_count` | the counts behind them |
 
 A mixed cluster is not always an error: different formats of the same work have different EANs.
@@ -89,7 +96,7 @@ A mixed cluster is not always an error: different formats of the same work have 
   In `live`, they skip the product workflow, so the product reference pairs are out of scope; they still join the
   offer workflow as anchors, so the `ref_cluster_*` metrics remain meaningful.
 - **Offer workflow in `live`.** The anchors count as offer-workflow candidates in `offer_candidates_count` and
-  `offer_coverage_pct`.
+  `offer_coverage_rate`.
 - **Caveat.** The reference is not perfect: an offer can carry the EAN of another edition or of another product. Read
   a low precision together with the disagreement sample before concluding that ML is wrong. Another edition of the
   right work also counts as `other_product`.

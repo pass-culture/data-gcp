@@ -8,8 +8,8 @@ Measures each run, and logs the results to the run's MLflow run.
 
 | Command | What it does |
 |---|---|
-| `coverage` | Share of candidates linked, of candidates tied between several matches, and of bookings covered, overall and per subcategory, with PDF plots. |
-| `identifier-reference` | Compares the ML links with the identifier (EAN/ISBN) links of the same run: recall, precision and cause of each miss for the product workflow, pair recall for the offer clustering. |
+| `coverage` | Share of candidates linked, of candidates tied between several matches, and of bookings covered, overall and per subcategory (MLflow metrics, a CSV and PDF plots under `coverage/<type>/`). |
+| `identifier-reference` | Compares the ML links with the identifier (EAN/ISBN) links of the same run: recall, precision and cause of each miss for the product workflow, pair recall for the offer clustering (CSVs under `identifier_reference/`). |
 
 ## Modules
 

@@ -56,3 +56,33 @@ class TestStartLinkageRun:
 
         assert start_run.call_args.kwargs["run_id"] is None
         assert mlflow_tools.RUN_ID_FILE.read_text() == "run-new"
+
+
+class TestRunNameAndTags:
+    def test_new_run_gets_its_name_and_tags(self, tmp_path, monkeypatch):
+        patches, start_run = _patch_mlflow(tmp_path, monkeypatch, "run-1")
+        with (
+            patches[0],
+            patches[1],
+            patches[2],
+            mlflow_tools.start_linkage_run(
+                new_run=True, run_name="stg_shadow_r", tags={"env": "stg"}
+            ),
+        ):
+            pass
+
+        assert start_run.call_args.kwargs["run_name"] == "stg_shadow_r"
+        assert start_run.call_args.kwargs["tags"] == {"env": "stg"}
+
+    def test_resumed_run_keeps_its_name(self, tmp_path, monkeypatch):
+        patches, start_run = _patch_mlflow(tmp_path, monkeypatch, "run-1")
+        mlflow_tools.RUN_ID_FILE.write_text("run-1")
+        with (
+            patches[0],
+            patches[1],
+            patches[2],
+            mlflow_tools.start_linkage_run(run_name="ignored"),
+        ):
+            pass
+
+        assert start_run.call_args.kwargs["run_name"] is None

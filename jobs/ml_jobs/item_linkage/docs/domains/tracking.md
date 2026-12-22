@@ -1,8 +1,8 @@
 # Tracking
 
 Part of the [item linkage flow](../linkage_flow.md). Each run records what it did in two places:
-- **MLflow** (`item_linkage_v2.0_<env>`, one run per DAG run, named `run_<date>`) for the ML steps on the VM: Python
-  domain `tracking` (`cli/tracking.py`, `src/tracking/`);
+- **MLflow** (`item_linkage_v2.0_<env>`, one run per DAG run) for the ML steps on the VM: Python domain `tracking`
+  (`cli/tracking.py`, `src/tracking/`);
 - **BigQuery** (`ml_linkage_<env>.linkage_run_metrics`, one row per run, metric and `link_method`) for the final
   mapping: SQL run by the DAG.
 
@@ -10,7 +10,8 @@ Part of the [item linkage flow](../linkage_flow.md). Each run records what it di
 
 Every VM step logs into the same MLflow run. `main.py tracking start-run` (DAG task `log_run_context`) creates it at
 the start of the run and writes its id to a file on the VM, and the later steps resume it (`start_linkage_run` in
-`src/common/mlflow.py`). It also prints the id as its last line of output, so the DAG reads it from the task's XCom
+`src/common/mlflow.py`). The run is named `<env>_<identifier_linkage>_<dag_run_id>`, e.g.
+`prod_shadow_scheduled__2026-12-23T20:00:00+00:00`. It also prints the id as its last line of output, so the DAG reads it from the task's XCom
 (key `result`) and stores it in `linkage_run_metrics.mlflow_run_id`.
 
 **Params** (set once per run, logic in `src/tracking/run_context.py`):
@@ -21,6 +22,22 @@ the start of the run and writes its id to a file on the VM, and the later steps 
 | `dag_run_id`, `env` | the Airflow run id and the environment |
 | `<type>_oeuvre_method`, `<type>_oeuvre_threshold` | the Jaro-Winkler matching of each workflow (`product`, `offer`) |
 | `retrieval_*`, `index_*`, `matches_required` | vector-search and index settings |
+
+**Tags** (set when the run is created, to filter runs in the UI, e.g. `tags.identifier_linkage = 'shadow'`):
+`identifier_linkage`, `env`, `dag_run_id`, `branch` and `git_sha` (commit checked out on the VM, `unknown` if git
+fails). A missing DAG param gives `unknown`.
+
+**Conventions.** Counts end in `_count`; shares end in `_rate`, `_recall` or `_precision` and are between 0 and 1.
+Artifacts are under `coverage/<type>/` and `identifier_reference/`.
+
+**Older runs.** Runs made before December 2026 use other names, so their charts do not continue into the new ones:
+
+| Older runs | Current runs |
+|---|---|
+| run name `run_<date>`, no tags | `<env>_<identifier_linkage>_<dag_run_id>`, tags above |
+| `<type>_coverage_pct`, `<type>_tied_offers_pct`, `<type>_booking_coverage_pct` (0–100) | `…_rate` (0–1) |
+| `ref_<source>_product_<outcome>_pct`, `ref_cluster_mixed_ean_pct` (0–100) | `…_rate` (0–1) |
+| artifacts `plots/<type>/`, `identifier_reference/identifier_reference/` | `coverage/<type>/`, `identifier_reference/` |
 
 The metrics and artifacts logged into the run are described in [evaluation.md](evaluation.md).
 

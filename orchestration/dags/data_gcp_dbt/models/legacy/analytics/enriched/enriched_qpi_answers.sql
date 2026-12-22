@@ -13,7 +13,7 @@ with
             qpi_historical.submitted_at,
             qpi_historical.category_id,
             qpi_historical.subcategory_id as subcategories
-        from {{ source("raw", "qpi_answers_historical") }} as qpi_historical
+        from {{ source("raw_eu9", "qpi_answers_historical") }} as qpi_historical
         union all
         select
             qpi_v4.user_id,

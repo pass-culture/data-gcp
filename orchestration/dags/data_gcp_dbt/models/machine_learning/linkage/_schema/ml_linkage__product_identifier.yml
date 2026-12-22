@@ -1,0 +1,44 @@
+version: 2
+
+models:
+  - name: ml_linkage__product_identifier
+    description: "{{ doc('description__ml_linkage__product_identifier') }}"
+    columns:
+      - name: product_id
+        description: "{{ doc('column__product_id') }}"
+        data_tests:
+          - not_null
+          - unique
+      - name: ean13
+        description: >
+          EAN-13 of the product: digits only, with a correct check digit, outside the
+          non-product ranges (02, 04, 2, 977, 98, 99).
+        data_tests:
+          - not_null
+          - unique
+      - name: product_subcategory_id
+        description: Subcategory of the product (backend `product.subcategoryId`).
+        data_tests:
+          - not_null
+
+unit_tests:
+  - name: test_ml_linkage__product_identifier_filters
+    description: >
+      Only COMPATIBLE products with a valid EAN-13 outside the non-product ranges are
+      kept; separators are stripped from the EAN.
+    model: ml_linkage__product_identifier
+    given:
+      - input: source("raw", "applicative_database_product")
+        rows:
+          - {id: 1, ean: "9782070612758", subcategoryid: "LIVRE_PAPIER", gcucompatibilitytype: "COMPATIBLE"}
+          - {id: 2, ean: "978-2-07-061275-8", subcategoryid: "LIVRE_PAPIER", gcucompatibilitytype: "COMPATIBLE"}
+          - {id: 3, ean: "9782070612759", subcategoryid: "LIVRE_PAPIER", gcucompatibilitytype: "COMPATIBLE"}
+          - {id: 4, ean: "9780804429573", subcategoryid: "LIVRE_PAPIER", gcucompatibilitytype: "FRAUD_INCOMPATIBLE"}
+          - {id: 5, ean: "9780804429573", subcategoryid: "LIVRE_PAPIER", gcucompatibilitytype: "PROVIDER_INCOMPATIBLE"}
+          - {id: 6, ean: "9780804429573", subcategoryid: "LIVRE_PAPIER", gcucompatibilitytype: null}
+          - {id: 7, ean: "9771234567003", subcategoryid: "LIVRE_PAPIER", gcucompatibilitytype: "COMPATIBLE"}
+          - {id: 8, ean: null, subcategoryid: "SUPPORT_PHYSIQUE_MUSIQUE_CD", gcucompatibilitytype: "COMPATIBLE"}
+    expect:
+      rows:
+        - {product_id: "1", ean13: "9782070612758", product_subcategory_id: "LIVRE_PAPIER"}
+        - {product_id: "2", ean13: "9782070612758", product_subcategory_id: "LIVRE_PAPIER"}

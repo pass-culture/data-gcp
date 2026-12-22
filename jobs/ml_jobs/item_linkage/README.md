@@ -1,79 +1,79 @@
-# Item Linkage Workflow
+# Item Linkage
 
-This directory contains the code and scripts for linking items (products and offers) using semantic vectors, orchestrated via Airflow and GCE.
+Links offers to backend products and groups the other offers into items, so that offers selling the same work share
+one `item_id`. It runs weekly in the Airflow DAG `link_items` (`orchestration/dags/jobs/ml/link_items.py`): BigQuery
+tasks prepare the data and the identifier links, this job matches offers on a GCE VM, and a last BigQuery task writes
+`ml_linkage_<env>.item_offer_mapping`.
 
 [Detailed documentation is available on Notion](https://www.notion.so/passcultureapp/Items-Linkage-913d770e69b64f2880c98f51af447a65).
+The full flow, from the inputs to the final `item_id`, is in [`docs/linkage_flow.md`](docs/linkage_flow.md), with one page per
+domain in [`docs/domains/`](docs/domains/).
 
-## Overview
+## Architecture
 
-The workflow is managed by the Airflow DAG `link_items.py`, which automates the following steps:
+The job is split into four domains, each with its CLI and its business logic:
 
-1. **Import Data**
-   - SQL queries are run to import sources and candidates data into BigQuery temporary tables. SQL queries are in `data-gcp/orchestration/dags/dependencies/ml/linkage/sql`
-   - Sources are canonical `product-*` item_ids imported from backend database AND that have offer_product_id not null.
-   - Candidates are all offers that are not linked to a canonical "product-*" item_id (thus excludes sources and offers that were previously linked to a canonical `product-*` item_id though this link_items job).
+| Domain | README | What it does |
+|---|---|---|
+| **preprocessing** | [`src/preprocessing/README.md`](src/preprocessing/README.md) | Cleans offer texts, extracts edition / oeuvre, normalizes the embeddings, splits candidates between the two workflows. |
+| **matching** | [`src/matching/README.md`](src/matching/README.md) | Indexes the items to match against, retrieves neighbors, links them on the oeuvre, clusters offers. |
+| **evaluation** | [`src/evaluation/README.md`](src/evaluation/README.md) | Coverage of each workflow, and evaluation of the ML links against the identifier (EAN/ISBN) links. |
+| **tracking** | — | Starts the MLflow run of a DAG run: name, tags and settings (`src/tracking/run_context.py`). |
 
-2. **Export Data to GCS**
-   - Data from BigQuery tables is exported as Parquet files to Google Cloud Storage.
+```
+item_linkage/
+├── main.py              # entry point: main.py <domain> <command> ...
+├── cli/                 # one thin file per domain: arguments and GCS / MLflow I/O only
+│   ├── preprocessing.py
+│   ├── matching.py
+│   ├── evaluation.py
+│   └── tracking.py
+├── src/
+│   ├── common/          # shared infra: constants, GCS I/O, MLflow connection
+│   ├── preprocessing/
+│   ├── matching/
+│   ├── evaluation/
+│   └── tracking/
+├── streamlits/          # local analysis apps (dev dependency)
+├── docs/
+└── tests/               # one folder per domain, mirroring src/
+```
 
-3. **Start GCE Instance & Install Dependencies**
-   - A GCE VM is started.
-   - The codebase is fetched and Python dependencies are installed.
+The DAG calls every step through the entry point, `uv run python main.py <domain> <command>`. Once installed, the
+same commands are available as `item-linkage <domain> <command>`.
 
-4. **Preprocess Data**
-   - Run `preprocess.py` to clean and batch sources and candidates data.
+## Commands
 
-5. **Linkage Workflow** (per `--linkage-type`; see the flow diagram under [Mental Model](#mental-model) for the per-script sequence)
-   - Both `product` and `offer` run `prepare_tables.py` → `build_semantic_space.py` → `linkage_candidates.py` → `link_items.py`.
-   - `offer` additionally runs `assign_linked_ids.py` (graph clustering into `item_cluster_*`).
-   - Each result is loaded into BigQuery and scored with `evaluate.py`.
+In the order the DAG runs them (paths are GCS folders of the run):
 
-6. **Export Item Mapping**
-   - Run SQL to build and export item-offer mapping to BigQuery.
+```bash
+uv run python main.py tracking start-run --params '<DAG params as JSON>' --dag-run-id <run_id>
+uv run python main.py preprocessing clean --input-path <raw>/data-*.parquet --output-path <clean> --batch-size 100000
+uv run python main.py preprocessing split --linkage-type product --input-candidates-path <clean>/data-*.parquet \
+    --output-candidates-path <ready> --input-sources-path <clean>/data-*.parquet --output-sources-path <ready> --batch-size 100000
+uv run python main.py matching build-index --input-path <ready>/data-*.parquet --linkage-type product --batch-size 100000
+uv run python main.py matching retrieve --batch-size 100000 --linkage-type product --input-path <ready>/data-*.parquet --output-path <retrieved>
+uv run python main.py matching link --linkage-type product --input-sources-path <ready> --input-candidates-path <ready> \
+    --linkage-candidates-path <retrieved> --output-path <linked> --unmatched-elements-path <unmatched>
+uv run python main.py matching assign-clusters --input-path <linked> --output-path <linked_w_id>   # offer workflow only
+uv run python main.py evaluation coverage --linkage-type product --input-candidates-path <ready> --linkage-path <linked>
+uv run python main.py evaluation identifier-reference --identifier-links-path <identifier_links> ...
+```
 
-7. **Stop GCE Instance**
+`uv run python main.py <domain> --help` lists the commands of a domain and their options.
 
-## How to Run
+## Dependencies
 
-The recommended way to run the workflow is via Airflow, which will handle all orchestration and dependencies.
-If you want to run individual scripts manually, follow the order above and use the same arguments as in the DAG.
+Every step runs on the same VM, so the job has a single set of dependencies. Tools used only locally (`pytest`,
+`streamlit` for `streamlits/`) are in the `dev` dependency group.
 
-### Example Commands
+## Testing
 
-- Preprocess data:
-  ```bash
-  python preprocess.py --input-path <input_parquet> --output-path <output_dir> --batch-size 100000
-  ```
+```bash
+make test
+```
 
-- Prepare tables:
-  ```bash
-  python prepare_tables.py --linkage-type product --input-candidates-path <candidates_parquet> --output-candidates-path <output_dir> --input-sources-path <sources_parquet> --output-sources-path <output_dir> --batch-size 100000
-  ```
-
-- Build semantic space:
-  ```bash
-  python build_semantic_space.py --input-path <input_parquet> --linkage-type product --batch-size 100000
-  ```
-
-- Generate linkage candidates:
-  ```bash
-  python linkage_candidates.py --batch-size 100000 --linkage-type product --input-path <input_parquet> --output-path <output_dir>
-  ```
-
-- Link items:
-  ```bash
-  python link_items.py --linkage-type product --input-sources-path <sources_dir> --input-candidates-path <candidates_dir> --linkage-candidates-path <candidates_dir> --output-path <output_dir> --unmatched-elements-path <unmatched_dir>
-  ```
-
-- Assign linked IDs (for offers):
-  ```bash
-  python assign_linked_ids.py --input-path <linked_offers_dir> --output-path <linked_w_id_dir>
-  ```
-
-- Evaluate linkage:
-  ```bash
-  python evaluate.py --input-candidates-path <candidates_dir> --linkage-path <linked_dir> --linkage-type product
-  ```
+Runs `PYTHONPATH=. uv run pytest tests`. Tests never call GCP or MLflow: both are mocked.
 
 ## Embedding Specification
 
@@ -83,13 +83,8 @@ If you want to run individual scripts manually, follow the order above and use t
 | Model | embedding-gemma-300m |
 | Original dimension | 768 |
 | Used dimension | **128** (first 128 dims, Matryoshka truncated upstream in the dbt model `ml_semantic_embedding__all_items_offer_names_128` via `ARRAY_SLICE`) |
-| Normalization | L2 (applied in `preprocess.py`) |
+| Normalization | L2 (applied in `src/preprocessing/cleaning.py`) |
 | LanceDB index | IVF_PQ, cosine distance, `Vector(128)` |
-
-## Notes
-
-- All paths and parameters should match those defined in the DAG config.
-- The workflow requires access to GCP resources (BigQuery, GCS, GCE).
 
 ## Mental Model
 
@@ -109,18 +104,18 @@ flowchart TD
 
     subgraph P [Product workflow → product-*]
         direction TB
-        prod0["build_semantic_space.py<br/>index product sources <br/> LanceDB IVF_PQ, cosine"]
-        prod0 --> prod1["linkage_candidates.py<br/>retrieve neighbors <br/> offer → nearest products"]
-        prod1 --> prod2["link_items.py<br/>verify title <br/> Jaro-Winkler ≥ 0.90"]
+        prod0["matching build-index<br/>index product sources <br/> LanceDB IVF_PQ, cosine"]
+        prod0 --> prod1["matching retrieve<br/>retrieve neighbors <br/> offer → nearest products"]
+        prod1 --> prod2["matching link<br/>verify title <br/> Jaro-Winkler ≥ 0.90"]
         prod2 --> prod3["→ linked_product<br/>offer adopts the product's <br/> item_id_synchro"]
     end
 
     subgraph O [Offer workflow → item_cluster_*]
         direction TB
-        off0["build_semantic_space.py<br/>index offers <br/> non-synchro+product leftovers"]
-        off0 --> off1["linkage_candidates.py<br/>retrieve neighbors <br/> offer ↔ offer"]
-        off1 --> off2["link_items.py<br/>verify title <br/> Jaro-Winkler ≥ 0.95"]
-        off2 --> off3["assign_linked_ids.py<br/>graph → connected components <br/> → item_cluster_o{min offer_id}"]
+        off0["matching build-index<br/>index offers <br/> non-synchro+product leftovers"]
+        off0 --> off1["matching retrieve<br/>retrieve neighbors <br/> offer ↔ offer"]
+        off1 --> off2["matching link<br/>verify title <br/> Jaro-Winkler ≥ 0.95"]
+        off2 --> off3["matching assign-clusters<br/>graph → connected components <br/> → item_cluster_o{min offer_id}"]
     end
 
     prod3 --> unify["3 · Unify→item_offer_mapping <br/> (build_mapping.sql)<br/>UNION of both tables <br/> normalized to  <br/>(item_id, offer_id)"]
@@ -145,7 +140,7 @@ Priority chain in `int_applicative__offer_item_id`: we prioritize linking an off
 | `item_cluster_*` | No product, but the ML job matched it to other offers. | Inferred — semantic + fuzzy + graph. | **Mostly** — keyed on the cluster's oldest offer * |
 | `offer-*` | No product and no match — a singleton. | None — one offer, one item. | **Yes** — the offer id |
 
-> \* Clusters are recomputed from scratch at every run, but their id is deterministic: `item_cluster_o<anchor>`, where the anchor is the smallest (oldest) offer_id in the cluster (see `assign_cluster_id` in `assign_linked_ids.py`). As a result:
+> \* Clusters are recomputed from scratch at every run, but their id is deterministic: `item_cluster_o<anchor>`, where the anchor is the smallest (oldest) offer_id in the cluster (see `assign_cluster_id` in `src/matching/clustering.py`). As a result:
 > - when new offers join a cluster, the id is kept (new offers have higher offer_ids);
 > - when two clusters merge, the older anchor's id wins;
 > - when a cluster splits, the part that holds the anchor keeps the id and the other part gets its own;
@@ -155,7 +150,7 @@ Priority chain in `int_applicative__offer_item_id`: we prioritize linking an off
 
 ### Thresholds & parameters
 
-All in `constants.py`. The Jaro-Winkler gate is the one that actually decides a link.
+All in `src/matching/constants.py` (vector size in `src/common/constants.py`). The Jaro-Winkler gate is the one that actually decides a link.
 
 | Parameter | Value | Role |
 |---|---|---|
@@ -174,4 +169,4 @@ Both live in the sandbox dataset, rebuilt every run. They are *not* the same sha
 | `linked_product` | `linked_offer` |
 |---|---|
 | **Pairwise** — one row per matched pair to a real **"product-\*"** from the catalog. | **Flattened** — one row per offer → its cluster **"item_cluster_\*"** created by this job. |
-| Direct output of `link_items.py`. | Post `assign_linked_ids.py` (graph). |
+| Direct output of `matching link`. | Post `matching assign-clusters` (graph). |

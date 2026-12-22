@@ -1,0 +1,67 @@
+version: 2
+
+models:
+  - name: ml_linkage__offer_identifier
+    description: "{{ doc('description__ml_linkage__offer_identifier') }}"
+    columns:
+      - name: offer_id
+        description: "{{ doc('column__offer_id') }}"
+        data_tests:
+          - not_null
+          - unique
+      - name: offer_subcategory_id
+        description: "{{ doc('column__offer_subcategory_id') }}"
+      - name: ean13
+        description: >
+          Product identifier of the offer as an EAN-13: digits only, with a correct check
+          digit, outside the non-product ranges (02, 04, 2, 977, 98, 99). ISBN-10 values
+          are converted to their 978 EAN-13.
+        data_tests:
+          - not_null
+      - name: identifier_source
+        description: >
+          Where `ean13` comes from: `field` (the offer's EAN or ISBN) or `description`
+          (the single valid 13-digit code of the description, physical goods only).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["field", "description"]
+
+unit_tests:
+  - name: test_ml_linkage__offer_identifier_rules
+    description: >
+      The field identifier wins (EAN, else ISBN-13, else ISBN-10 converted). The
+      description is used only when the field gives nothing, for physical goods, and
+      when it holds exactly one valid product code, written as 13 consecutive digits.
+      Offers with a backend product are left out.
+    model: ml_linkage__offer_identifier
+    given:
+      - input: ref("int_applicative__extract_offer")
+        rows:
+          - {offer_id: "1", offer_product_id: null, offer_subcategoryid: "LIVRE_PAPIER", offer_description: "ean 9780804429573 in text"}
+          - {offer_id: "2", offer_product_id: null, offer_subcategoryid: "LIVRE_PAPIER", offer_description: null}
+          - {offer_id: "3", offer_product_id: null, offer_subcategoryid: "LIVRE_PAPIER", offer_description: null}
+          - {offer_id: "4", offer_product_id: null, offer_subcategoryid: "LIVRE_PAPIER", offer_description: "ISBN:9782070612758."}
+          - {offer_id: "5", offer_product_id: null, offer_subcategoryid: "LIVRE_PAPIER", offer_description: "9782070612758 / 9780804429573"}
+          - {offer_id: "6", offer_product_id: null, offer_subcategoryid: "LIVRE_PAPIER", offer_description: "9782070612758 and bad 9782070612759"}
+          - {offer_id: "7", offer_product_id: null, offer_subcategoryid: "LIVRE_NUMERIQUE", offer_description: "9782070612758"}
+          - {offer_id: "8", offer_product_id: "42", offer_subcategoryid: "LIVRE_PAPIER", offer_description: null}
+          - {offer_id: "9", offer_product_id: null, offer_subcategoryid: "LIVRE_PAPIER", offer_description: "9782070612758"}
+          - {offer_id: "10", offer_product_id: null, offer_subcategoryid: "LIVRE_PAPIER", offer_description: "ref 2001234567893"}
+          - {offer_id: "11", offer_product_id: null, offer_subcategoryid: "LIVRE_PAPIER", offer_description: "ISBN 978-2-07-061275-8"}
+      - input: ref("int_applicative__offer_ean")
+        rows:
+          - {offer_id: "1", ean: "9782070612758", isbn: "9782070612758"}
+          - {offer_id: "2", ean: "9782070612759", isbn: "9782070612758"}
+          - {offer_id: "3", ean: null, isbn: "2070612759"}
+          - {offer_id: "8", ean: "9782070612758", isbn: "9782070612758"}
+          - {offer_id: "9", ean: "2001234567893", isbn: null}
+    expect:
+      rows:
+        - {offer_id: "1", offer_subcategory_id: "LIVRE_PAPIER", ean13: "9782070612758", identifier_source: "field"}
+        - {offer_id: "2", offer_subcategory_id: "LIVRE_PAPIER", ean13: "9782070612758", identifier_source: "field"}
+        - {offer_id: "3", offer_subcategory_id: "LIVRE_PAPIER", ean13: "9782070612758", identifier_source: "field"}
+        - {offer_id: "4", offer_subcategory_id: "LIVRE_PAPIER", ean13: "9782070612758", identifier_source: "description"}
+        - {offer_id: "6", offer_subcategory_id: "LIVRE_PAPIER", ean13: "9782070612758", identifier_source: "description"}
+        - {offer_id: "9", offer_subcategory_id: "LIVRE_PAPIER", ean13: "9782070612758", identifier_source: "description"}

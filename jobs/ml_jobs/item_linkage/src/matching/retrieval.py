@@ -1,0 +1,107 @@
+"""Vector search of the nearest items for every candidate."""
+
+import asyncio
+import uuid
+
+import pandas as pd
+from loguru import logger
+from tqdm import tqdm
+
+from src.matching.constants import (
+    BATCH_SIZE_RETRIEVAL,
+    RETRIEVAL_FILTERS,
+    SEMAPHORE_RETRIEVAL,
+)
+from src.matching.semantic_space import SemanticSpace
+
+search_semaphore = asyncio.Semaphore(SEMAPHORE_RETRIEVAL)
+
+
+def load_model(model_path: str, linkage_type: str) -> SemanticSpace:
+    """
+    Load the SemanticSpace model from the given path.
+
+    Args:
+        model_path (str): Path to the model.
+        linkage_type (str): Type of linkage to perform.
+
+    Returns:
+        SemanticSpace: The loaded model.
+    """
+    logger.info("Loading model...")
+    model = SemanticSpace(model_path, linkage_type)
+    logger.info("Model loaded.")
+    return model
+
+
+def build_filter_dict(row: pd.Series, filter: list) -> dict:
+    """
+    Build filters for the given row.
+
+    Args:
+        row (pd.Series): The row to build filters for.
+
+    Returns:
+        dict: The filters.
+    """
+    filters = {}
+    for f in filter:
+        filters[f] = row[f]
+    return filters
+
+
+async def limited_search(model, vector, filters):
+    async with search_semaphore:
+        return await model.search(
+            vector=vector,
+            filters=filters,
+        )
+
+
+async def generate_semantic_candidates(
+    model: SemanticSpace, data: pd.DataFrame
+) -> pd.DataFrame:
+    """
+    Generate semantic candidates for the given data using the SemanticSpace model.
+
+    Args:
+        model (SemanticSpace): The model to use for generating semantic candidates.
+        data (pd.DataFrame): The data to generate semantic candidates for.
+
+    Returns:
+        pd.DataFrame: The semantic candidates.
+    """
+    linkage = []
+    logger.info(f"Generating semantic candidates for {len(data)} items...")
+
+    tasks = []
+    for _, row in tqdm(
+        data.iterrows(), total=data.shape[0], desc="Processing rows", mininterval=60
+    ):
+        tasks.append(
+            limited_search(
+                model=model,
+                vector=row.vector,
+                filters=build_filter_dict(row, RETRIEVAL_FILTERS),
+            )
+        )
+
+    logger.info("Tasks ready!")
+    logger.info(f"Tasks length: {len(tasks)}")
+
+    results = []
+    for i in tqdm(range(0, len(tasks), BATCH_SIZE_RETRIEVAL), desc="Gathering batches"):
+        batch = tasks[i : i + BATCH_SIZE_RETRIEVAL]
+        batch_results = await asyncio.gather(*batch)
+        results.extend(batch_results)
+
+    logger.info("Finished gathering all batches!")
+
+    for result_df, row in zip(results, data.itertuples(), strict=False):
+        result_df = result_df.assign(
+            candidates_id=str(uuid.uuid4()), item_id_candidate=row.item_id
+        )
+        linkage.append(result_df)
+
+    logger.info(f"linkage length: {len(linkage)}")
+    return pd.concat(linkage)

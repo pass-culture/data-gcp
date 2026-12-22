@@ -301,12 +301,6 @@ REF_TABLES = {
             "situations": "STRING",
         },
     },
-    # MaxMind GeoLite2 ASN and Country, converted from .mmdb to CSV (IPv4 and IPv6).
-    # CC BY-SA 4.0, attribution required: "This product includes GeoLite Data created by MaxMind".
-    # MaxMind's terms forbid using it to identify an individual or a household.
-    # Join an IP: same ip_version, then TO_HEX(NET.IP_FROM_STRING(ip)) BETWEEN
-    # network_start_hex AND network_end_hex (fixed width), or network_start_int /
-    # network_end_int with NET.IPV4_TO_INT64 for IPv4 only.
     "geolite2_asn": {
         "file_type": "csv",
         "schema": {

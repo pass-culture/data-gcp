@@ -464,7 +464,8 @@ Each run records what it did in two places:
 
 Every VM step logs into the same MLflow run. `main.py tracking start-run` (`cli/tracking.py`) creates it at the start
 of the run and writes its id
-to a file on the VM, and the later steps resume it.
+to a file on the VM, and the later steps resume it. It also prints the id as its last line of output, so the DAG
+reads it from the task's XCom and stores it in `linkage_run_metrics.mlflow_run_id`.
 
 **Params** (set once per run by `main.py tracking start-run`, logic in `src/tracking/run_context.py`):
 
@@ -550,8 +551,9 @@ low precision together with the disagreement sample before concluding that ML is
 
 `prepare_linkage_tables` snapshots the mapping into `ml_linkage_<env>.item_offer_mapping_previous` before the run
 rewrites it. After `export_item_mapping`, `record_linkage_metrics` compares the two and appends to
-`ml_linkage_<env>.linkage_run_metrics` (`run_date`, `dag_run_id`, `identifier_linkage`, `metric`, `link_method`,
-`value`):
+`ml_linkage_<env>.linkage_run_metrics` (`run_date`, `dag_run_id`, `mlflow_run_id`, `identifier_linkage`, `metric`,
+`link_method`, `value`). `mlflow_run_id` joins a row to the MLflow run of the same DAG run; it is null if
+`log_run_context` did not push it:
 
 | `metric` | Offers per `link_method` |
 |---|---|

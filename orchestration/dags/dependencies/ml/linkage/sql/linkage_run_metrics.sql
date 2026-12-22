@@ -7,9 +7,16 @@
 -- | lost_offers      | in the previous mapping only (link_method of before) |
 -- | ean_items        | distinct ean-* items (link_method ean_group)         |
 -- The run date is the newest linked_at of the new mapping, so a run crossing
--- midnight keeps one date.
+-- midnight keeps one date. mlflow_run_id is the MLflow run of the same DAG run,
+-- printed by the log_run_context task and read from its XCom.
 insert into `{{ params.ml_linkage_dataset }}.linkage_run_metrics` (
-    run_date, dag_run_id, identifier_linkage, metric, link_method, value
+    run_date,
+    dag_run_id,
+    mlflow_run_id,
+    identifier_linkage,
+    metric,
+    link_method,
+    value
 )
 with
     current_mapping as (
@@ -75,6 +82,10 @@ with
 select
     (select this_run.run_date from this_run) as run_date,
     '{{ run_id }}' as dag_run_id,
+    nullif(
+        '{{ task_instance.xcom_pull(task_ids="log_run_context", key="result") or "" }}',
+        ''
+    ) as mlflow_run_id,
     '{{ params.identifier_linkage }}' as identifier_linkage,
     metric,
     link_method,

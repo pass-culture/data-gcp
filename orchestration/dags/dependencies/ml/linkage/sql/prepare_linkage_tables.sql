@@ -24,10 +24,15 @@ from `{{ params.ml_linkage_dataset }}.item_offer_mapping`
 create table if not exists `{{ params.ml_linkage_dataset }}.linkage_run_metrics` (
     run_date date,
     dag_run_id string,
+    mlflow_run_id string,
     identifier_linkage string,
     metric string,
     link_method string,
     value float64
 )
 partition by run_date
+;
+
+alter table `{{ params.ml_linkage_dataset }}.linkage_run_metrics`
+add column if not exists mlflow_run_id string
 ;

@@ -268,4 +268,72 @@ REF_TABLES = {
             "tax_share": "FLOAT64",
         },
     },
+    # Banque de France REGAFI register, legal entities only (no natural persons).
+    # cib_codes: pipe-separated interbank codes, i.e. the bank code in a French IBAN.
+    "regafi_financial_entities": {
+        "file_type": "csv",
+        "schema": {
+            "id_referentiel": "STRING",
+            "cib_codes": "STRING",
+            "cib": "STRING",
+            "lei": "STRING",
+            "indicateur_psi": "BOOLEAN",
+            "type_entite": "STRING",
+            "denomination": "STRING",
+            "nom_commerciaux": "STRING",
+            "sigle": "STRING",
+            "siren": "STRING",
+            "forme_juridique": "STRING",
+            "id_entite_parente": "STRING",
+            "modalite_exercice": "STRING",
+            "adresse": "STRING",
+            "code_postal": "STRING",
+            "ville": "STRING",
+            "pays": "STRING",
+            "pays_autorite_surveillance": "STRING",
+            "libelle_autorite_surveillance": "STRING",
+            "categorie": "STRING",
+            "nature_autorisation": "STRING",
+            "evenements": "STRING",
+            "approval_withdrawal_process": "BOOLEAN",
+            "denomination_entite_parente": "STRING",
+            "pays_entite_parente": "STRING",
+            "situations": "STRING",
+        },
+    },
+    # MaxMind GeoLite2 ASN and Country, converted from .mmdb to CSV (IPv4 and IPv6).
+    # CC BY-SA 4.0, attribution required: "This product includes GeoLite Data created by MaxMind".
+    # MaxMind's terms forbid using it to identify an individual or a household.
+    # Join an IP: same ip_version, then TO_HEX(NET.IP_FROM_STRING(ip)) BETWEEN
+    # network_start_hex AND network_end_hex (fixed width), or network_start_int /
+    # network_end_int with NET.IPV4_TO_INT64 for IPv4 only.
+    "geolite2_asn": {
+        "file_type": "csv",
+        "schema": {
+            "ip_version": "INTEGER",
+            "network": "STRING",
+            "network_start_hex": "STRING",
+            "network_end_hex": "STRING",
+            "network_start_int": "INTEGER",
+            "network_end_int": "INTEGER",
+            "autonomous_system_number": "INTEGER",
+            "autonomous_system_organization": "STRING",
+        },
+    },
+    "geolite2_country": {
+        "file_type": "csv",
+        "schema": {
+            "ip_version": "INTEGER",
+            "network": "STRING",
+            "network_start_hex": "STRING",
+            "network_end_hex": "STRING",
+            "network_start_int": "INTEGER",
+            "network_end_int": "INTEGER",
+            "continent_code": "STRING",
+            "country_iso_code": "STRING",
+            "country_name": "STRING",
+            "registered_country_iso_code": "STRING",
+            "is_anycast": "INTEGER",
+        },
+    },
 }

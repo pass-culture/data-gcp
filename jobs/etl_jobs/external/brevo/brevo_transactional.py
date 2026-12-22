@@ -89,7 +89,7 @@ class BrevoTransactional:
     # https://developers.brevo.com/docs/api-limits
     @rate_limiter(calls=280, period=3600)  # Custom rate limiter: 280 calls per hour
     def _get_email_event_report(self, api_instance, **kwargs):
-        max_retries = 3
+        max_retries = 10
         retry_count = 0
 
         while retry_count <= max_retries:
@@ -152,7 +152,7 @@ class BrevoTransactional:
         )
         template_responses.append(response)
 
-        if ENV_SHORT_NAME != "prod":
+        if ENV_SHORT_NAME not in ("prod", "prd"):
             return template_responses
 
         while response is not None and len(response) == 2500:
@@ -175,7 +175,7 @@ class BrevoTransactional:
 
     def get_events(self, event_type):
         active_templates = self.get_active_templates_id()
-        if ENV_SHORT_NAME != "prod" and len(active_templates) > 0:
+        if ENV_SHORT_NAME not in ("prod", "prd") and len(active_templates) > 0:
             active_templates = active_templates[:1]
 
         logger.info(f"Number of active templates : {len(active_templates)}")

@@ -67,8 +67,6 @@ class MetabaseClient:
         """
         host = host.rstrip("/")
         headers: dict[str, str] = {"Content-Type": "application/json"}
-        if bearer_token:
-            headers["Authorization"] = f"Bearer {bearer_token}"
 
         response = requests.post(
             f"{host}/api/session", headers=headers, data=json.dumps({"username": username, "password": password})
@@ -83,10 +81,6 @@ class MetabaseClient:
 
         session_token = token_data["id"]
         client = cls(host=host, session_token=session_token)
-
-        # Also set bearer token if provided (for GCP IAP)
-        if bearer_token:
-            client.session.headers["Authorization"] = f"Bearer {bearer_token}"
 
         return client
 

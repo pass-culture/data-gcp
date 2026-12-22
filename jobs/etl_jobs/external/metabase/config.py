@@ -9,12 +9,8 @@ import logging
 import os
 from pathlib import Path
 
-import google.auth
-import google.auth.transport.requests
 from google.auth.exceptions import DefaultCredentialsError
 from google.cloud import secretmanager
-from google.oauth2 import id_token
-from google.oauth2 import service_account as sa_module
 
 logger = logging.getLogger(__name__)
 
@@ -90,56 +86,3 @@ def get_metabase_password() -> str:
     if not val:
         raise ValueError("METABASE_PASSWORD not set and secret not available")
     return val
-
-
-def get_iap_bearer_token() -> str | None:
-    """Get an IAP bearer token for the staging/prod Metabase.
-
-    Prefers an explicit service-account JSON key file (``SA_KEY_PATH``) to
-    mint an ID token with the correct IAP audience.  When no key file is
-    present (e.g. on GCE VMs), falls back to Application Default Credentials.
-
-    Returns None when IAP is not needed:
-    - Local dev environments (``ENV_SHORT_NAME == "dev"``)
-    - When ``METABASE_HOST`` is explicitly set (e.g. kubectl port-forward
-      to bypass IAP: ``METABASE_HOST=http://localhost:8080``)
-
-    Returns:
-        A bearer token string, or None if IAP is not needed.
-    """
-    if ENV_SHORT_NAME == "dev":
-        return None
-
-    # When METABASE_HOST is explicitly overridden, assume the caller is
-    # bypassing IAP (e.g. via kubectl port-forward) and skip token minting.
-    if os.environ.get("METABASE_HOST"):
-        logger.info(
-            "METABASE_HOST is set (%s) — skipping IAP token (direct access assumed)", os.environ["METABASE_HOST"]
-        )
-        return None
-
-    client_id = get_metabase_client_id()
-    sa_key_path = Path(SA_KEY_PATH)
-
-    # Prefer explicit SA key file (local developer workflow)
-    if sa_key_path.is_file():
-        id_token_creds = sa_module.IDTokenCredentials.from_service_account_file(
-            str(sa_key_path), target_audience=client_id
-        )
-        request = google.auth.transport.requests.Request()
-        id_token_creds.refresh(request)
-        logger.info("Obtained IAP bearer token from SA key file: %s", sa_key_path.name)
-        return str(id_token_creds.token)
-
-    # Fallback: use Application Default Credentials (GCE VMs, etc.)
-    credentials, _ = google.auth.default()
-    request = google.auth.transport.requests.Request()
-    credentials.refresh(request)
-
-    if hasattr(credentials, "id_token") and credentials.id_token:
-        logger.info("Obtained IAP bearer token from user credentials")
-        return str(credentials.id_token)
-
-    token: str = id_token.fetch_id_token(request, client_id)
-    logger.info("Obtained IAP bearer token for audience %s...", client_id[:20])
-    return token

@@ -30,7 +30,6 @@ from config import (
     INT_METABASE_DATASET,
     METABASE_API_USERNAME,
     PROJECT_NAME,
-    get_iap_bearer_token,
     get_metabase_host,
     get_metabase_password,
 )
@@ -465,9 +464,8 @@ def _connect() -> MetabaseClient:
     logger.info("Connecting to Metabase...")
     metabase_host = get_metabase_host()
     metabase_password = get_metabase_password()
-    bearer_token = get_iap_bearer_token()
     return MetabaseClient.from_credentials(
-        host=metabase_host, username=METABASE_API_USERNAME, password=metabase_password, bearer_token=bearer_token
+        host=metabase_host, username=METABASE_API_USERNAME, password=metabase_password
     )
 
 

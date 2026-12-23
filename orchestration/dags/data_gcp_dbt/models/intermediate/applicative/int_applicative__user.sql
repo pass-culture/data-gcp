@@ -72,7 +72,9 @@ with
             u.user_subscribed_themes is not null as is_theme_subscribed,
             u.user_cultural_survey_id,
             not u.user_needs_to_fill_cultural_survey as user_has_filled_cultural_survey,
-            current_date as reference_date
+            current_date as reference_date,
+            u.is_email_deleted,
+            u.user_identity_hash
         from {{ source("raw", "applicative_database_user") }} as u
         where
             u.user_role in ("UNDERAGE_BENEFICIARY", "BENEFICIARY", "FREE_BENEFICIARY")
@@ -86,6 +88,8 @@ select
     user_creation_date,
     user_humanized_id,
     user_has_enabled_marketing_email,
+    is_email_deleted,
+    user_identity_hash,
     user_activity,
     user_civility,
     user_birth_date,

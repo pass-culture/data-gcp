@@ -88,6 +88,8 @@ select
     u.user_has_enabled_marketing_push,
     u.user_subscribed_themes,
     u.is_theme_subscribed,
+    u.is_email_deleted,
+    u.user_identity_hash,
     coalesce(
         ui.user_iris_internal_id, "00000000000000000000000000000000"
     ) as user_iris_internal_id,

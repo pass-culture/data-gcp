@@ -6419,6 +6419,23 @@ Table is generated from the INSEE Code dataset [2025_insee_code](https://www.dat
 | postal_approx_centroid_latitude  | FLOAT64   | The approximate centroid latitude of the postal code.  |
 | postal_approx_centroid_longitude | FLOAT64   | The approximate centroid longitude of the postal code. |
 
+The `int_seed__geoip_ipv4_network` table merges the MaxMind GeoLite2 ASN and Country IPv4 networks (seeds `geolite2_asn` and `geolite2_country`): both files are cut at every boundary, so each IPv4 address falls in exactly one range, with its autonomous system (network operator) and country. A range is repeated once per /16 block it covers (`ip_bucket`), so a lookup is an equi-join: `ip_bucket = div(ip_int, 65536) and ip_int between ip_range_start_int and ip_range_end_int`, with `ip_int = net.ipv4_to_int64(net.safe_ip_from_string(ip))`. GeoLite2 has no network type: telling a hosting or VPN provider from an internet service provider is left to the `autonomous_system_organization`.
+
+## Table description
+
+| name                           | data_type | description                                                                                                                        |
+| ------------------------------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| ip_bucket                      | INT64     | /16 block of the range (integer value of the address divided by 65536); a range spanning several blocks has one row per block.     |
+| ip_range_start_int             | INT64     | First IPv4 address of the range, as an integer.                                                                                    |
+| ip_range_end_int               | INT64     | Last IPv4 address of the range, as an integer.                                                                                     |
+| autonomous_system_number       | INT64     | Autonomous system number (ASN) announcing the range, from GeoLite2 ASN.                                                            |
+| autonomous_system_organization | STRING    | Organization operating the autonomous system (internet service provider, mobile operator, hosting provider...), from GeoLite2 ASN. |
+| continent_code                 | STRING    | Continent code of the range, from GeoLite2 Country.                                                                                |
+| country_code                   | STRING    | ISO country code of the range: the geolocated country, else the registered country.                                                |
+| country_iso_code               | STRING    | ISO country code where the range is geolocated, from GeoLite2 Country.                                                             |
+| registered_country_iso_code    | STRING    | ISO country code where the range is registered, from GeoLite2 Country.                                                             |
+| is_anycast                     | BOOLEAN   | Whether the range is announced from several locations (anycast), from GeoLite2 Country.                                            |
+
 This model provides an estimation of the French population by age, department, and birth month. The data is produced by the [`data-insee-population`](https://github.com/pass-culture/data-insee-population/) project, which builds the seed loaded here.
 
 **Global logic (simplified):**
@@ -6480,6 +6497,26 @@ The `QPV` table contains data on areas defined as priority neighborhoods under F
 The `qpv_population` table contains data on priority urban districts (QPV) as defined by France's urban policy. These districts are areas identified as having socio-economic disadvantages and requiring targeted public policies. The data is sourced from [INSEE's classification](https://www.data.gouv.fr/en/datasets/quartiers-prioritaires-de-la-politique-de-la-ville-qpv/).
 
 This table provides information on QPV codes, associated municipalities, administrative divisions, and population details.
+
+The `int_seed__regafi_bank_code` table maps each French interbank code (code banque, characters 5 to 9 of a French or Monegasque IBAN) to the legal entity that holds it in the [Banque de France REGAFI register](https://www.regafi.fr), loaded from the `regafi_financial_entities` seed (legal entities only). One row per bank code. Join it to `applicative_database_bank_account.iban_bank_code` to know the bank and its category (credit institution, payment institution, e-money institution...) without the IBAN.
+
+## Table description
+
+| name                       | data_type | description                                                                                                                                   |
+| -------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| bank_code                  | STRING    | French interbank code (code banque, CIB): characters 5 to 9 of a French or Monegasque IBAN.                                                   |
+| regafi_entity_id           | STRING    | Identifier of the financial entity in the REGAFI register.                                                                                    |
+| bank_name                  | STRING    | Legal name of the financial entity holding the bank code.                                                                                     |
+| bank_trade_names           | STRING    | Trade names of the financial entity, as listed in REGAFI.                                                                                     |
+| bank_acronym               | STRING    | Acronym of the financial entity, as listed in REGAFI.                                                                                         |
+| bank_siren                 | STRING    | SIREN of the financial entity.                                                                                                                |
+| bank_lei                   | STRING    | Legal Entity Identifier (LEI) of the financial entity.                                                                                        |
+| bank_category              | STRING    | REGAFI category of the financial entity (credit institution, payment institution, e-money institution...); pipe-separated when several apply. |
+| bank_entity_type           | STRING    | REGAFI entity type of the financial entity.                                                                                                   |
+| bank_legal_form            | STRING    | Legal form of the financial entity.                                                                                                           |
+| bank_country               | STRING    | Country of the financial entity.                                                                                                              |
+| bank_supervisory_authority | STRING    | Name of the authority supervising the financial entity.                                                                                       |
+| bank_situations            | STRING    | Authorisation situations of the financial entity, derived from its REGAFI authorisations.                                                     |
 
 COM), fro description: Description of the `int_seed__region_department` table.
 
@@ -13270,6 +13307,28 @@ Work in progress
 
 **qualtrics_response_rating**: The rating from the response from the survey.
 
+# GeoIP IPv4 network Fields Documentation
+
+**ip_bucket**: /16 block of the range (integer value of the address divided by 65536); a range spanning several blocks has one row per block.
+
+**ip_range_start_int**: First IPv4 address of the range, as an integer.
+
+**ip_range_end_int**: Last IPv4 address of the range, as an integer.
+
+**autonomous_system_number**: Autonomous system number (ASN) announcing the range, from GeoLite2 ASN.
+
+**autonomous_system_organization**: Organization operating the autonomous system (internet service provider, mobile operator, hosting provider...), from GeoLite2 ASN.
+
+**continent_code**: Continent code of the range, from GeoLite2 Country.
+
+**country_code**: ISO country code of the range: the geolocated country, else the registered country.
+
+**country_iso_code**: ISO country code where the range is geolocated, from GeoLite2 Country.
+
+**registered_country_iso_code**: ISO country code where the range is registered, from GeoLite2 Country.
+
+**is_anycast**: Whether the range is announced from several locations (anycast), from GeoLite2 Country.
+
 **insee_code**: The INSEE code identifying the municipality or area.
 
 # IRIS Fields Documentation
@@ -13495,6 +13554,34 @@ Work in progress
 **qpv_urban_unit_2020_code**: The official code of the urban unit (unité urbaine) in 2020.
 
 **qpv_municipal_population_2020**: The municipal population of the QPV in 2020.
+
+# REGAFI bank code Fields Documentation
+
+**bank_code**: French interbank code (code banque, CIB): characters 5 to 9 of a French or Monegasque IBAN.
+
+**regafi_entity_id**: Identifier of the financial entity in the REGAFI register.
+
+**bank_name**: Legal name of the financial entity holding the bank code.
+
+**bank_trade_names**: Trade names of the financial entity, as listed in REGAFI.
+
+**bank_acronym**: Acronym of the financial entity, as listed in REGAFI.
+
+**bank_siren**: SIREN of the financial entity.
+
+**bank_lei**: Legal Entity Identifier (LEI) of the financial entity.
+
+**bank_category**: REGAFI category of the financial entity (credit institution, payment institution, e-money institution...); pipe-separated when several apply.
+
+**bank_entity_type**: REGAFI entity type of the financial entity.
+
+**bank_legal_form**: Legal form of the financial entity.
+
+**bank_country**: Country of the financial entity.
+
+**bank_supervisory_authority**: Name of the authority supervising the financial entity.
+
+**bank_situations**: Authorisation situations of the financial entity, derived from its REGAFI authorisations.
 
 # ZRR Fields Documentation
 

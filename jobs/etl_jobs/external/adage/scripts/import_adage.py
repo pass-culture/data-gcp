@@ -9,6 +9,7 @@ from google.cloud import secretmanager
 
 from scripts.utils import (
     ADAGE_INVOLVED_STUDENTS_DTYPE,
+    ADAGE_INVOLVED_STUDENTS_MINISTRY_DTYPE,
     BIGQUERY_RAW_DATASET,
     BQ_ADAGE_DTYPE,
     GCP_PROJECT,
@@ -171,3 +172,129 @@ def get_adage_stats():
     for k, v in ADAGE_INVOLVED_STUDENTS_DTYPE.items():
         df[k] = df[k].astype(v)
     save_to_raw_bq(df, "adage_involved_student")
+
+
+STATS_MINISTRY_ROUTE = "stats-pass-culture-ministere"
+STATS_MINISTRY_KEY_FIELDS = {
+    "france": None,
+    "departements": "departement",
+    "academies": "academie",
+    "regions": "region",
+}
+
+
+def _stats_rows(base, block):
+    """One row with the block totals, plus one row per school level (students only).
+
+    >>> block = {"eleves": 3, "etabs": 1, "totalEleves": "9", "totalEtabs": 2,
+    ...          "niveaux": {"2111": {"eleves": 3, "totalEleves": "9"}}}
+    >>> [(r["level"], r["involved_students"], r["institutions"])
+    ...  for r in _stats_rows({}, block)]
+    [(None, 3, 1), ('2111', 3, None)]
+    """
+    rows = [
+        {
+            **base,
+            "level": None,
+            "involved_students": block.get("eleves"),
+            "institutions": block.get("etabs"),
+            "total_involved_students": block.get("totalEleves"),
+            "total_institutions": block.get("totalEtabs"),
+        }
+    ]
+    # ADAGE sends an empty level detail as [] instead of {}.
+    for level, values in (block.get("niveaux") or {}).items():
+        rows.append(
+            {
+                **base,
+                "level": level,
+                "involved_students": values.get("eleves"),
+                "institutions": None,
+                "total_involved_students": values.get("totalEleves"),
+                "total_institutions": None,
+            }
+        )
+    return rows
+
+
+def flatten_adage_stats_ministry(results, adage_id):
+    """Flatten a stats-pass-culture-ministere response into rows.
+
+    Each territory yields three grains, told apart by null columns:
+    ministry_code null = whole territory, sector_code null = whole ministry,
+    both set = ministry x sector (PU public, PR private). Student counts are
+    distinct counts: they do not add up across grains.
+
+    >>> territory = {"departement": "075", "eleves": 5, "etabs": 2,
+    ...     "totalEleves": "20", "totalEtabs": 3, "niveaux": [],
+    ...     "ministeres": {"06": {"ministere": "education_nationale",
+    ...         "eleves": 5, "etabs": 2, "totalEleves": "20", "totalEtabs": 3,
+    ...         "niveaux": [], "secteurs": {"PU": {"eleves": 5, "etabs": 2,
+    ...             "totalEleves": "20", "totalEtabs": 3, "niveaux": []}}}}}
+    >>> rows = flatten_adage_stats_ministry(
+    ...     {"departements": {"075": territory}, "france": territory}, 11)
+    >>> [(r["metric_name"], r["metric_key"], r["ministry_code"], r["sector_code"])
+    ...  for r in rows]  # doctest: +NORMALIZE_WHITESPACE
+    [('departements', '075', None, None), ('departements', '075', '06', None),
+     ('departements', '075', '06', 'PU'), ('france', 'france', None, None),
+     ('france', 'france', '06', None), ('france', 'france', '06', 'PU')]
+    """
+    rows = []
+    for metric_name, payload in results.items():
+        if metric_name not in STATS_MINISTRY_KEY_FIELDS:
+            raise ValueError(f"Unexpected block {metric_name!r} in ADAGE stats")
+        # The France block is a single territory, the others map id -> territory.
+        territories = {"france": payload} if metric_name == "france" else payload
+        key_field = STATS_MINISTRY_KEY_FIELDS[metric_name]
+        for metric_id, territory in territories.items():
+            base = {
+                "metric_name": metric_name,
+                "metric_id": metric_id,
+                "educational_year_adage_id": adage_id,
+                "metric_key": territory.get(key_field, metric_id)
+                if key_field
+                else metric_id,
+                "ministry_code": None,
+                "ministry_label": None,
+                "sector_code": None,
+            }
+            rows += _stats_rows(base, territory)
+            for ministry_code, ministry in (territory.get("ministeres") or {}).items():
+                ministry_base = {
+                    **base,
+                    "ministry_code": ministry_code,
+                    "ministry_label": ministry.get("ministere"),
+                }
+                rows += _stats_rows(ministry_base, ministry)
+                for sector_code, sector in (ministry.get("secteurs") or {}).items():
+                    rows += _stats_rows(
+                        {**ministry_base, "sector_code": sector_code}, sector
+                    )
+    return rows
+
+
+def get_adage_stats_by_ministry():
+    """Import the stats by ministry and sector into raw adage_involved_student_ministry.
+
+    Only ADAGE's test API serves this route for now: run it in dev only.
+    """
+    ids = get_current_adage_ids(datetime.now().strftime("%Y-%m-%d"))
+    rows = []
+    for _id in ids:
+        results = get_request(ENDPOINT, API_KEY, route=f"{STATS_MINISTRY_ROUTE}/{_id}")
+        if results is None:
+            raise RequestReturnedNoneError(
+                f"Adage API returned None for endpoint {STATS_MINISTRY_ROUTE}/{_id}"
+            )
+        rows += flatten_adage_stats_ministry(results, _id)
+
+    if not rows:
+        raise ValueError(f"Adage API returned no ministry stats for ids {ids}")
+
+    df = pd.DataFrame(rows)
+    for column, dtype in ADAGE_INVOLVED_STUDENTS_MINISTRY_DTYPE.items():
+        if dtype == "Int64":
+            df[column] = pd.to_numeric(df[column]).astype(dtype)
+        else:
+            df[column] = df[column].astype(dtype)
+    save_to_raw_bq(df, "adage_involved_student_ministry")

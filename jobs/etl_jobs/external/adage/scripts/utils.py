@@ -20,6 +20,21 @@ ADAGE_INVOLVED_STUDENTS_DTYPE = {
     "total_institutions": str,
 }
 
+ADAGE_INVOLVED_STUDENTS_MINISTRY_DTYPE = {
+    "metric_name": "string",
+    "metric_id": "string",
+    "educational_year_adage_id": "Int64",
+    "metric_key": "string",
+    "ministry_code": "string",
+    "ministry_label": "string",
+    "sector_code": "string",
+    "level": "string",
+    "involved_students": "Int64",
+    "institutions": "Int64",
+    "total_involved_students": "Int64",
+    "total_institutions": "Int64",
+}
+
 BQ_ADAGE_DTYPE = {
     "id": "STRING",
     "siret": "STRING",

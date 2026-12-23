@@ -53,7 +53,7 @@ select
     coalesce(a.venue_id, o.venue_id) as venue_id
 from {{ ref("int_pcapi__adage_log") }} as a
 left join
-    {{ source("raw_eu9", "applicative_database_collective_stock") }} as s
+    {{ source("raw", "applicative_database_collective_stock") }} as s
     on a.collective_stock_id = s.collective_stock_id
 left join
     {{ ref("mrt_global__collective_offer") }} as o

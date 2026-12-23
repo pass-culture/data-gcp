@@ -5,7 +5,7 @@ with
         select
             cast(offer_id as string) as offer_id,
             cast(event_series_id as string) as event_series_id
-        from {{ source("raw_eu9", "applicative_database_event_series_offer_link") }}
+        from {{ source("raw", "applicative_database_event_series_offer_link") }}
     ),
 
     items_grouping as (

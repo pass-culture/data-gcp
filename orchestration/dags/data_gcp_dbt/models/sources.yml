@@ -51,7 +51,6 @@ sources:
       - name: harvestr_messages
       - name: instagram_post_detail
       - name: metabase_collection
-      - name: metabase_collection_taxonomy
       - name: metabase_core_user
       - name: metabase_document
       - name: metabase_query_execution
@@ -69,9 +68,30 @@ sources:
       - name: zendesk_macro_usage
       - name: zendesk_survey_response
       - name: zendesk_ticket
+      - name: metabase_collection_taxonomy
       - name: siren_data
       - name: siret_data
       - name: user_address
+      - name: sendinblue_transactional
+      - name: raw_titelive_products
+
+
+  - name: raw
+    schema: raw_{{ var('ENV_SHORT_NAME') }}
+    database: &env_source_project >-
+      {%- set env = var('ENV_SHORT_NAME') -%}
+      {%- if env == 'prod' -%} passculture-data-prod
+      {%- elif env == 'prd' -%} pc-data-prd
+      {%- elif env == 'tst' -%} pc-data-tst
+      {%- elif env == 'stg' -%} {{ 'pc-data-stg' if target.project.startswith('pc-data-') else 'passculture-data-ehp' }}
+      {%- else -%} passculture-data-ehp
+      {%- endif -%}
+    tables:
+      - name: firebase_android_performance
+      - name: firebase_events
+      - name: firebase_institutional_events
+      - name: firebase_ios_performance
+      - name: firebase_pro_events
       - name: applicative_database_accessibility_provider
       - name: applicative_database_activation_code
       - name: applicative_database_action_history
@@ -199,21 +219,6 @@ sources:
       - name: applicative_database_venue_provider
       - name: applicative_database_venue_provider_external_urls
       - name: applicative_database_venue_registration
-      - name: sendinblue_transactional
-      - name: raw_titelive_products
-
-
-  - name: raw
-    schema: raw_{{ var('ENV_SHORT_NAME') }}
-    database: &env_source_project >-
-      {%- set env = var('ENV_SHORT_NAME') -%}
-      {%- if env == 'prod' -%} passculture-data-prod
-      {%- elif env == 'prd' -%} pc-data-prd
-      {%- elif env == 'tst' -%} pc-data-tst
-      {%- elif env == 'stg' -%} {{ 'pc-data-stg' if target.project.startswith('pc-data-') else 'passculture-data-ehp' }}
-      {%- else -%} passculture-data-ehp
-      {%- endif -%}
-    tables:
       - name: brevo_transactional
       - name: gsheet_eac_webinar
       - name: gsheet_instagram_campaign_tag
@@ -226,23 +231,9 @@ sources:
       - name: run_googleapis_com_stderr
       - name: sensitive_item_recommendation
       - name: stdout
-  - name: history_eu9
-    schema: >
-      {%- if var('ENV_SHORT_NAME') in ['prd', 'prod'] -%}
-        history_prd
-      {%- elif var('ENV_SHORT_NAME') in ['dev', 'tst'] -%}
-        history_tst
-      {%- else -%}
-        history_stg
-      {%- endif -%}
-    database: >
-      {%- if var('ENV_SHORT_NAME') in ['prd', 'prod'] -%}
-        pc-data-prd
-      {%- elif var('ENV_SHORT_NAME') in ['dev', 'tst'] -%}
-        pc-data-tst
-      {%- else -%}
-        pc-data-stg
-      {%- endif -%}
+  - name: history
+    schema: history_{{ var('ENV_SHORT_NAME') }}
+    database: *env_source_project
     tables:
       - name: applicative_database_booking_history
       - name: applicative_database_stock_history
@@ -299,6 +290,9 @@ sources:
       - name: region_department
       - name: siren_main_business_labels
       - name: siren_legal_category_labels
+      - name: regafi_financial_entities
+      - name: geolite2_asn
+      - name: geolite2_country
 
   - name: seed_external
     schema: seed_{{ var('ENV_SHORT_NAME') }}

@@ -19,7 +19,7 @@ with
                     "adu.user_address", "adu.user_postal_code", "adu.user_city"
                 )
             }} as user_full_address
-        from {{ source("raw_eu9", "applicative_database_user") }} as adu
+        from {{ source("raw", "applicative_database_user") }} as adu
         qualify
             row_number() over (
                 partition by adu.user_id order by adu.user_creation_date desc

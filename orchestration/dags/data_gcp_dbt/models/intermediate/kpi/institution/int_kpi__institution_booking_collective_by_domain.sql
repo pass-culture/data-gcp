@@ -56,7 +56,7 @@ with
             }} as partition_month
         from {{ ref("mrt_global__collective_booking") }} as cb
         inner join
-            {{ source("raw_eu9", "applicative_database_educational_year") }} as ey
+            {{ source("raw", "applicative_database_educational_year") }} as ey
             on cb.scholar_year = ey.scholar_year
         left join
             {{ ref("mrt_global__collective_offer_domain") }} as cod
@@ -117,7 +117,7 @@ with
         select cells.*, partition_month
         from cells
         inner join
-            {{ source("raw_eu9", "applicative_database_educational_year") }} as ey
+            {{ source("raw", "applicative_database_educational_year") }} as ey
             on cells.scholar_year = ey.scholar_year
         cross join
             unnest(

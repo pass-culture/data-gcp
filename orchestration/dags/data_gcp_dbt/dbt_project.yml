@@ -63,14 +63,8 @@ models:
       +meta:
         owner: "@data-engineering"
       +materialized: "{{ var('CI_MATERIALIZATION', 'view') }}"
-      applicative:
-        # Always tables (CI included): when dbt runs in europe-west1 and reads raw_eu9
-        # (europe-west9), chained views expand into more than the 10 remote tables per
-        # region allowed in a BigQuery global query.
-        +materialized: table
       global:
-        # Always tables (CI included), same reason as applicative above.
-        +materialized: table
+        +materialized: "{{ var('CI_MATERIALIZATION', 'table') }}"
       raw:
         +materialized: "{{ var('CI_MATERIALIZATION', 'table') }}"
       dms:
@@ -86,9 +80,6 @@ models:
         owner: "@analytics"
       +materialized: "{{ var('CI_MATERIALIZATION', 'table') }}"
       +schema: analytics_{{ target.name }}
-      global:
-        # Always tables (CI included), same reason as intermediate/applicative.
-        +materialized: table
       monitoring:
         +meta:
           owner: "@data-engineering"

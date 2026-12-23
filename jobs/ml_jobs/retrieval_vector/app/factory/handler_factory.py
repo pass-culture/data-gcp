@@ -23,22 +23,16 @@ class PredictionHandlerFactory:
             return RecommendationHandler()
 
         elif request_type == "similar_offer":
-            if embedding_model_type in (
-                EmbeddingModelTypes.METADATA_GRAPH,
-                EmbeddingModelTypes.SEMANTIC,
-            ):
-                # No fallback for graph models, nor for semantic ones whose table
-                # has no booking/trend vector columns to run `tops` on.
-                return SimilarOfferHandler(fallback_client=None)
-
-            # TODO: Test if we want to keep fallback for regular similar offer handler
-            return SimilarOfferHandler(fallback_client=SearchByTopsHandler())
+            # No `tops` fallback for any embedding model: `SimilarOfferHandler`
+            # now always returns an empty `PredictionResult` when no
+            # predictions are found instead of silently falling back.
+            return SimilarOfferHandler()
 
         elif request_type == "semantic_search":
             # Semantic (vector) search: nearest items to the query item's semantic
             # embedding. No `tops` fallback: the semantic table has no booking/trend
             # columns to fall back on.
-            return SimilarOfferHandler(fallback_client=None)
+            return SimilarOfferHandler()
 
         elif request_type == "text_search":
             if embedding_model_type != EmbeddingModelTypes.SEMANTIC:

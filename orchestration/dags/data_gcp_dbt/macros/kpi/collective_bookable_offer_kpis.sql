@@ -67,7 +67,7 @@
                 }} as partition_month
             from {{ ref("mrt_global__collective_offer") }} as mco
             inner join
-                {{ source("raw_eu9", "applicative_database_educational_year") }} as ey
+                {{ source("raw", "applicative_database_educational_year") }} as ey
                 on mco.collective_stock_beginning_date_time
                 between ey.educational_year_beginning_date
                 and ey.educational_year_expiration_date
@@ -134,7 +134,7 @@
             select geographies.*, partition_month
             from geographies
             inner join
-                {{ source("raw_eu9", "applicative_database_educational_year") }} as ey
+                {{ source("raw", "applicative_database_educational_year") }} as ey
                 on geographies.scholar_year = ey.scholar_year
             cross join
                 unnest(

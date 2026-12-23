@@ -2,7 +2,7 @@ with
     reference_deposit as (
         select
             userid as user_id, type as deposit_type, date(datecreated) as deposit_date
-        from {{ source("raw_eu9", "applicative_database_deposit") }}
+        from {{ source("raw", "applicative_database_deposit") }}
         where mod(abs(farm_fingerprint(concat(userid, "keep"))), 100) < 80
         qualify
             row_number() over (
@@ -75,5 +75,5 @@ select
             u.user_validated_birth_date
         ) as user_validated_birth_date
     )
-from {{ source("raw_eu9", "applicative_database_user") }} as u
+from {{ source("raw", "applicative_database_user") }} as u
 left join synthetic_birth_date as s on u.user_id = s.user_id

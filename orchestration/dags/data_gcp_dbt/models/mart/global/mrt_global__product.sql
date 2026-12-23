@@ -125,7 +125,7 @@ left join
     {{ source("raw_eu9", "subcategories") }} as subcategories
     on pm.product_subcategory_id = subcategories.id
 left join
-    {{ source("raw_eu9", "applicative_database_provider") }} as provider
+    {{ source("raw", "applicative_database_provider") }} as provider
     on pm.product_last_provider_id = cast(provider.provider_id as string)
 left join
     {{ ref("int_applicative__titelive_gtl") }} as gtl

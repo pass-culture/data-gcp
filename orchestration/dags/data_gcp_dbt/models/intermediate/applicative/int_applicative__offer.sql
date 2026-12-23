@@ -37,7 +37,7 @@ with
 
     total_favorites as (
         select offerid, count(*) as total_favorites
-        from {{ source("raw_eu9", "applicative_database_favorite") }}
+        from {{ source("raw", "applicative_database_favorite") }}
         group by offerid
     )
 

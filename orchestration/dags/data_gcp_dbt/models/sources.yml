@@ -81,6 +81,11 @@ sources:
       {%- else -%} passculture-data-ehp
       {%- endif -%}
     tables:
+      - name: firebase_android_performance
+      - name: firebase_events
+      - name: firebase_institutional_events
+      - name: firebase_ios_performance
+      - name: firebase_pro_events
       - name: applicative_database_accessibility_provider
       - name: applicative_database_activation_code
       - name: applicative_database_action_history

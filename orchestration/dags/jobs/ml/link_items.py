@@ -75,6 +75,10 @@ DAG_CONFIG = {
     },
     "PARAMS": {
         "BATCH_SIZE": 100000,
+        # link_method values a run may preserve. offer_clustering is deliberately
+        # absent: the offer workflow only compares candidates with each other, so
+        # preserved clusters could not take in new copies of the same work.
+        "PRESERVABLE_LINK_METHODS": ["product_linkage"],
     },
 }
 
@@ -143,6 +147,19 @@ with DAG(
             default=DAG_CONFIG["PARAMS"]["BATCH_SIZE"],
             type="integer",
         ),
+        # link_method values NOT recomputed by this run: their offers keep their
+        # link and stay out of the candidates pool. Every other method is relinked.
+        # Only PRESERVABLE_LINK_METHODS are accepted (validated at trigger time).
+        # Default: product links are kept; pass [] to recompute them as well.
+        "preserved_link_methods": Param(
+            default=DAG_CONFIG["PARAMS"]["PRESERVABLE_LINK_METHODS"],
+            type="array",
+            items={
+                "type": "string",
+                "enum": DAG_CONFIG["PARAMS"]["PRESERVABLE_LINK_METHODS"],
+            },
+            uniqueItems=True,
+        ),
     },
 ) as dag:
     # ---------------------------------------------------------------------
@@ -150,6 +167,23 @@ with DAG(
     # ---------------------------------------------------------------------
     start = EmptyOperator(task_id="start")
     end = EmptyOperator(task_id="end")
+
+    # ---------------------------------------------------------------------
+    # 0) PREPARE TABLES READ BACK BY THE LINKAGE QUERIES
+    # ---------------------------------------------------------------------
+    prepare_linkage_tables = BigQueryInsertJobOperator(
+        project_id=GCP_PROJECT_ID,
+        task_id="prepare_linkage_tables",
+        configuration={
+            "query": {
+                "query": (
+                    IMPORT_LINKAGE_SQL_PATH / "prepare_linkage_tables.sql"
+                ).as_posix(),
+                "useLegacySql": False,
+            }
+        },
+        params={"ml_linkage_dataset": BIGQUERY_ML_LINKAGE_DATASET},
+    )
 
     # ---------------------------------------------------------------------
     # 1) IMPORT DATA
@@ -193,6 +227,7 @@ with DAG(
                     "writeDisposition": "WRITE_TRUNCATE",
                 }
             },
+            params={"ml_linkage_dataset": BIGQUERY_ML_LINKAGE_DATASET},
         )
 
     # ---------------------------------------------------------------------
@@ -507,6 +542,7 @@ with DAG(
                 "writeDisposition": "WRITE_TRUNCATE",
             }
         },
+        params={"ml_linkage_dataset": BIGQUERY_ML_LINKAGE_DATASET},
     )
 
     gce_instance_stop = DeleteGCEOperator(
@@ -516,7 +552,13 @@ with DAG(
     # ---------------------------------------------------------------------
     # DAG SEQUENCE
     # ---------------------------------------------------------------------
-    start >> import_data_group >> export_data_group >> gce_instance_start
+    (
+        start
+        >> prepare_linkage_tables
+        >> import_data_group
+        >> export_data_group
+        >> gce_instance_start
+    )
     (
         gce_instance_start
         >> fetch_install_code

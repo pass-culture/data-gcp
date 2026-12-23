@@ -110,6 +110,7 @@ nav:
           - diversity: dbt/models/export/data_gouv/description__exp_data_gouv__diversity.md
           - diversity_by_category: dbt/models/export/data_gouv/description__exp_data_gouv__diversity_by_category.md
           - beneficiary_booking: dbt/models/export/data_gouv/description__exp_data_gouv__beneficiary_booking.md
+          - beneficiary_booking_by_isbn: dbt/models/export/data_gouv/description__exp_data_gouv__beneficiary_booking_by_isbn.md
           - cultural_partner_activity: dbt/models/export/data_gouv/description__exp_data_gouv__cultural_partner_activity.md
           - cultural_partner_activity_by_type: dbt/models/export/data_gouv/description__exp_data_gouv__cultural_partner_activity_by_type.md
           - cultural_partner_booking_individual: dbt/models/export/data_gouv/description__exp_data_gouv__cultural_partner_booking_individual.md

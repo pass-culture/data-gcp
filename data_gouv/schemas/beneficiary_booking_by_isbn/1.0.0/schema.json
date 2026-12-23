@@ -1,0 +1,88 @@
+{
+  "$schema": "https://frictionlessdata.io/schemas/table-schema.json",
+  "name": "pass-culture-beneficiary-booking-by-isbn",
+  "title": "Livres les plus réservés par trimestre",
+  "description": "Les 5 000 livres les plus réservés de chaque trimestre avec le crédit individuel du passe Culture, tous lieux de vente confondus, France entière, depuis janvier 2022. Une ligne par trimestre et ISBN (un peu plus de 5 000 lignes en cas d'ex aequo au dernier rang). Les réservations sans ISBN valide ne sont pas prises en compte. Le total des réservations de livres est dans le jeu « beneficiary_booking » (catégorie LIVRE).",
+  "version": "1.0.0",
+  "path": "https://raw.githubusercontent.com/pass-culture/data-gcp/master/data_gouv/schemas/beneficiary_booking_by_isbn/1.0.0/schema.json",
+  "homepage": "https://github.com/pass-culture/data-gcp/tree/master/data_gouv",
+  "countryCode": "FR",
+  "licenses": [
+    {
+      "name": "etalab-2.0",
+      "title": "Licence Ouverte / Open Licence version 2.0",
+      "path": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
+    }
+  ],
+  "contributors": [
+    {
+      "title": "passe Culture - Pôle données",
+      "email": "donnees@passculture.app",
+      "role": "author"
+    }
+  ],
+  "sources": [
+    {
+      "title": "Modèle dbt exp_data_gouv__beneficiary_booking_by_isbn",
+      "path": "https://github.com/pass-culture/data-gcp/blob/master/orchestration/dags/data_gcp_dbt/models/export/data_gouv/exp_data_gouv__beneficiary_booking_by_isbn.sql"
+    },
+    {
+      "title": "Définition de l'indicateur (documentation, en anglais)",
+      "path": "https://pass-culture.github.io/data-gcp/dbt/kpis/usage/individual_bookings_beneficiary_territory/"
+    },
+    {
+      "title": "Méthode de protection statistique (en anglais)",
+      "path": "https://pass-culture.github.io/data-gcp/dbt/references/statistical_confidentiality/"
+    }
+  ],
+  "missingValues": [
+    ""
+  ],
+  "fields": [
+    {
+      "name": "partition_quarter",
+      "title": "Trimestre",
+      "description": "Trimestre d'utilisation de la réservation. Date au format AAAA-MM-JJ, toujours le premier jour du trimestre : 2026-04-01 correspond au deuxième trimestre 2026 (avril à juin). Seuls les trimestres terminés sont publiés.",
+      "type": "date",
+      "format": "%Y-%m-%d",
+      "example": "2026-04-01",
+      "constraints": {
+        "required": true
+      }
+    },
+    {
+      "name": "booking_rank",
+      "title": "Rang",
+      "description": "Rang du livre dans le trimestre, par nombre de réservations utilisées décroissant (1 = le plus réservé). Les livres ayant le même nombre de réservations ont le même rang.",
+      "type": "integer",
+      "example": "1",
+      "constraints": {
+        "required": true,
+        "minimum": 1,
+        "maximum": 5000
+      }
+    },
+    {
+      "name": "isbn",
+      "title": "ISBN",
+      "description": "ISBN du livre : 13 chiffres, sans tiret, commençant par 978 ou 979. À lire comme du texte et non comme un nombre. Chaque édition d'une œuvre a son propre ISBN.",
+      "type": "string",
+      "example": "9782070584628",
+      "constraints": {
+        "required": true,
+        "pattern": "^(978[0-9]|979[1-9])[0-9]{9}$"
+      }
+    },
+    {
+      "name": "total_used_bookings",
+      "title": "Nombre de réservations utilisées",
+      "description": "Nombre de réservations individuelles du livre utilisées dans le trimestre. Valeur non bruitée.",
+      "type": "integer",
+      "example": "1500",
+      "constraints": {
+        "required": true,
+        "minimum": 5
+      }
+    }
+  ]
+}

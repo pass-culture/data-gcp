@@ -1,6 +1,6 @@
 # data.gouv.fr exports
 
-passe Culture open data published on [data.gouv.fr](https://www.data.gouv.fr): indicators on beneficiaries, coverage (numerator), diversity and spending at credit expiration, individual and collective bookings, cultural partners and schools. Technical documentation: [data.gouv.fr exports](https://pass-culture.github.io/data-gcp/dbt/data_gouv/).
+passe Culture open data published on [data.gouv.fr](https://www.data.gouv.fr): indicators on beneficiaries, coverage (numerator), diversity and spending at credit expiration, individual and collective bookings, most booked books, cultural partners and schools. Technical documentation: [data.gouv.fr exports](https://pass-culture.github.io/data-gcp/dbt/data_gouv/).
 
 | Path | Content |
 |---|---|
@@ -37,7 +37,7 @@ Publication is manual, there is no DAG. Before the next one, check that the tabl
 3. Check the files against their schemas:
 
    ```sh
-   cd <dir> && uvx frictionless validate --schema <path-to-repo>/data_gouv/schemas/<resource>/<version>/schema.json <resource>.csv
+   cd <dir> && uvx frictionless validate --trusted --schema <path-to-repo>/data_gouv/schemas/<resource>/<version>/schema.json <resource>.csv
    ```
 
 4. Upload with `publish.py`, on [demo.data.gouv.fr](https://demo.data.gouv.fr) first (`--env demo`), then on www (`--env www`). The API key is personal and differs per instance (profile > « Clé d'API »); keep it out of the repo.

@@ -98,6 +98,10 @@ models:
       - name: booking_used_date
         description: '{{ doc("column__booking_used_date") }}'
         data_type: DATETIME
+        data_tests:
+          - not_null:
+              config:
+                where: "booking_is_used"
       - name: booking_used_recredit_type
         description: '{{ doc("column__booking_used_recredit_type") }}'
         data_type: STRING
@@ -299,6 +303,16 @@ models:
       - name: isbn
         description: '{{ doc("column__isbn") }}'
         data_type: STRING
+        data_tests:
+          - dbt_expectations.expect_column_values_to_match_regex:
+              arguments:
+                regex: "^([0-9]{10}|[0-9]{13})$"
+          - excessive_failure_ratio:
+              arguments:
+                base_test: "not_null"
+                max_ratio: 0.02  # 2%, against 0.5% to 1% of the recent paper book bookings
+                kwargs:
+                  where: "booking_is_used and offer_subcategory_id = 'LIVRE_PAPIER' and booking_used_date >= datetime_sub(current_datetime(), interval 90 day)"
       - name: user_department_name
         description: '{{ doc("column__user_department_name") }}'
         data_type: STRING

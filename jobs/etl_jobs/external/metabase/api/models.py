@@ -149,21 +149,26 @@ class TablesToMigrate(RootModel[dict[str, TableMigrationEntry]]):
                 msg = f"Entry '{key}' must have at least one of 'target_table' or 'columns_to_migrate'"
                 raise ValueError(msg)
 
-            # Validate target_table format if present
-            if entry.target_table is not None and entry.target_table.count(".") != 1:
-                msg = f"Entry '{key}': target_table '{entry.target_table}' must have format 'schema.table' (exactly one dot)"
+            # Validate target_table format if present (project.schema.table = table moved to another project)
+            if entry.target_table is not None and entry.target_table.count(".") not in (1, 2):
+                msg = (
+                    f"Entry '{key}': target_table '{entry.target_table}' must have format 'schema.table' "
+                    "or 'project.schema.table'"
+                )
                 raise ValueError(msg)
 
         return self
 
-    def resolve_environment(self, env_short_name: str) -> TablesToMigrate:
-        """Replace the ``{env}`` placeholder in keys and target tables (e.g. ``analytics_{env}.t``).
+    def resolve_environment(self, env_short_name: str, new_env_short_name: str | None = None) -> TablesToMigrate:
+        """Replace the ``{env}`` / ``{new_env}`` placeholders in keys and target tables.
 
-        One file can then drive the staging run, then the production run.
+        ``{env}`` is the suffix of the legacy datasets (``analytics_{env}.t``), ``{new_env}`` the suffix of
+        the new pc-data projects (``pc-data-{new_env}.raw_{new_env}.t``). One file can then drive the
+        staging run, then the production run.
         """
 
         def resolve(name: str) -> str:
-            return name.replace("{env}", env_short_name)
+            return name.replace("{new_env}", new_env_short_name or env_short_name).replace("{env}", env_short_name)
 
         return TablesToMigrate.model_validate(
             {

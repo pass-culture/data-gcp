@@ -233,6 +233,9 @@ def get_impacted_cards_from_cache(
 
 def _sql_references_table(sql: str, table_name: str, schema_name: str) -> bool:
     """Check if SQL references schema.table (schema-aware)."""
+    if "." not in schema_name:
+        # Already migrated `pc-data-*.schema.table` references are not legacy ones (in stg both are raw_stg).
+        sql = re.sub(r"`?pc-data-\w+`?\.`?\w+`?\.`?\w+`?", "", sql)
     # Fast path: exact string match
     if f"{schema_name}.{table_name}" in sql:
         return True

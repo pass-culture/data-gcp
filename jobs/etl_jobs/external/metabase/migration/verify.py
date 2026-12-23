@@ -53,6 +53,8 @@ def verify_migration(
 
         if entry.target_table is not None and entry.target_table != legacy_key:
             leftovers = get_impacted_cards_from_cache(legacy_key, cache)
+            if card_ids is not None:
+                leftovers = [card_id for card_id in leftovers if card_id in card_ids]
             if leftovers:
                 logger.error("%d cards still reference '%s': %s", len(leftovers), legacy_key, leftovers)
                 report.cards_on_legacy_tables[legacy_key] = leftovers

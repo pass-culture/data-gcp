@@ -274,10 +274,7 @@ def flatten_adage_stats_ministry(results, adage_id):
 
 
 def get_adage_stats_by_ministry():
-    """Import the stats by ministry and sector into raw adage_involved_student_ministry.
-
-    Only ADAGE's test API serves this route for now: run it in dev only.
-    """
+    """Import the stats by ministry and sector into raw adage_involved_student_ministry."""
     ids = get_current_adage_ids(datetime.now().strftime("%Y-%m-%d"))
     rows = []
     for _id in ids:

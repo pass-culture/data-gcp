@@ -1,0 +1,56 @@
+version: 2
+models:
+  - name: int_seed__regafi_bank_code
+    description: '{{ doc("description__int_seed__regafi_bank_code") }}'
+    columns:
+      - name: bank_code
+        description: '{{ doc("column__bank_code") }}'
+        data_type: STRING
+
+      - name: regafi_entity_id
+        description: '{{ doc("column__regafi_entity_id") }}'
+        data_type: STRING
+
+      - name: bank_name
+        description: '{{ doc("column__bank_name") }}'
+        data_type: STRING
+
+      - name: bank_trade_names
+        description: '{{ doc("column__bank_trade_names") }}'
+        data_type: STRING
+
+      - name: bank_acronym
+        description: '{{ doc("column__bank_acronym") }}'
+        data_type: STRING
+
+      - name: bank_siren
+        description: '{{ doc("column__bank_siren") }}'
+        data_type: STRING
+
+      - name: bank_lei
+        description: '{{ doc("column__bank_lei") }}'
+        data_type: STRING
+
+      - name: bank_category
+        description: '{{ doc("column__bank_category") }}'
+        data_type: STRING
+
+      - name: bank_entity_type
+        description: '{{ doc("column__bank_entity_type") }}'
+        data_type: STRING
+
+      - name: bank_legal_form
+        description: '{{ doc("column__bank_legal_form") }}'
+        data_type: STRING
+
+      - name: bank_country
+        description: '{{ doc("column__bank_country") }}'
+        data_type: STRING
+
+      - name: bank_supervisory_authority
+        description: '{{ doc("column__bank_supervisory_authority") }}'
+        data_type: STRING
+
+      - name: bank_situations
+        description: '{{ doc("column__bank_situations") }}'
+        data_type: STRING

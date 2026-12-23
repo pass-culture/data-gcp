@@ -26,12 +26,12 @@ def get_offerer_siren_list():
 
             SELECT
                 DISTINCT siren
-            FROM `{GCP_PROJECT}.{BIGQUERY_RAW_DATASET}.siren_data`
+            FROM `{BIGQUERY_RAW_DATASET}.siren_data`
             WHERE date(update_date) >= date('{last_seven_days.strftime("%Y-%m-%d")}')
         )
 
         SELECT ado.offerer_siren as siren
-        FROM `{GCP_PROJECT}.{BIGQUERY_INT_RAW_DATASET}.offerer` ado
+        FROM `{BIGQUERY_INT_RAW_DATASET}.offerer` ado
         LEFT JOIN updated_recently ur on ur.siren = ado.offerer_siren
         WHERE ado.offerer_siren is not null AND ur.siren is NULL
         ORDER BY RAND()

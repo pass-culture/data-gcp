@@ -68,6 +68,12 @@ sources:
       - name: zendesk_macro_usage
       - name: zendesk_survey_response
       - name: zendesk_ticket
+      - name: metabase_collection_taxonomy
+      - name: siren_data
+      - name: siret_data
+      - name: user_address
+      - name: sendinblue_transactional
+      - name: raw_titelive_products
 
 
   - name: raw
@@ -220,17 +226,11 @@ sources:
       - name: gsheet_fraudulent_device
       - name: gsheet_tiktok_campaign_tag
       - name: gsheet_company_contact
-      - name: metabase_collection_taxonomy
       - name: qpi_answers_historical
       - name: qpi_answers_v4
       - name: run_googleapis_com_stderr
-      - name: sendinblue_transactional
       - name: sensitive_item_recommendation
-      - name: siren_data
-      - name: siret_data
       - name: stdout
-      - name: user_address
-      - name: raw_titelive_products
   - name: history
     schema: history_{{ var('ENV_SHORT_NAME') }}
     database: *env_source_project

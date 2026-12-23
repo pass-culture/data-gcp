@@ -7,13 +7,11 @@ from airflow.providers.google.cloud.hooks.bigquery import BigQueryHook
 from common import macros
 from common.alerts.task_fail import task_fail_slack_alert
 from common.config import (
-    BIGQUERY_LOCATION,
     BIGQUERY_RAW_DATASET,
     DAG_FOLDER,
     DAG_TAGS,
     ENV_SHORT_NAME,
     ETL_IMPERSONATION_SA,
-    GCP_PROJECT_ID,
 )
 from common.operators.kubernetes import (
     DEFAULT_CONTAINER_RESOURCES,
@@ -23,6 +21,15 @@ from common.utils import get_airflow_schedule
 
 MICROSERVICE_PATH = "jobs/etl_jobs/external/api_gouv"
 DAG_NAME = "import_user_address_bulk"
+
+# Source (int_api_gouv queue) is still built by dbt in the old europe-west1 projects.
+# TO remove once dbt_run_dag is in europe-west9.
+SOURCE_PROJECT_ID = (
+    "passculture-data-prod"
+    if ENV_SHORT_NAME in ("prod", "prd")
+    else "passculture-data-ehp"
+)
+SOURCE_LOCATION = "europe-west1"
 
 schedule = "0 */6 * * *" if ENV_SHORT_NAME in ("prod", "prd") else "30 2 * * *"
 
@@ -83,16 +90,16 @@ with DAG(
     @task
     def check_source_count(**context):
         bq_hook = BigQueryHook(
-            location=BIGQUERY_LOCATION,
+            location=SOURCE_LOCATION,
             use_legacy_sql=False,
             impersonation_chain=ETL_IMPERSONATION_SA,
         )
-        bq_client = bq_hook.get_client()
+        bq_client = bq_hook.get_client(project_id=SOURCE_PROJECT_ID)
         dataset_id = context["params"]["source_dataset_id"]
         table_name = context["params"]["source_table_name"]
         query = f"""
         SELECT count(*) as count
-        FROM `{GCP_PROJECT_ID}`.`{dataset_id}`.`{table_name}`
+        FROM `{SOURCE_PROJECT_ID}`.`{dataset_id}`.`{table_name}`
         """
 
         result = bq_client.query(query).to_dataframe()

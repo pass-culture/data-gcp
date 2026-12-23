@@ -4,5 +4,8 @@
   },
   "analytics_{env}.aggregated_daily_offer_consultation_data": {
     "target_table": "analytics_{env}.native_daily_offer_consultation"
+  },
+  "raw_{env}.applicative_database_venue_provider": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_venue_provider"
   }
 }

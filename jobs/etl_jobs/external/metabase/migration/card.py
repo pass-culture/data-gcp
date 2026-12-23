@@ -137,6 +137,7 @@ def migrate_card(
     new_schema: str,
     old_table: str,
     new_table: str,
+    new_project: str | None = None,
 ) -> Card:
     """Migrate a card to use new table/field references.
 
@@ -152,6 +153,7 @@ def migrate_card(
         new_schema: New schema name.
         old_table: Legacy table name.
         new_table: New table name.
+        new_project: Target BigQuery project when the table moved to another project.
 
     Returns:
         A new Card with updated references.
@@ -175,6 +177,7 @@ def migrate_card(
             new_schema=new_schema,
             old_table=old_table,
             new_table=new_table,
+            new_project=new_project,
         )
         new_card_data["dataset_query"] = new_dq
 
@@ -220,6 +223,7 @@ def migrate_native_query(
     new_schema: str,
     old_table: str,
     new_table: str,
+    new_project: str | None = None,
 ) -> dict[str, Any]:
     """Migrate a native SQL dataset_query in pMBQL format.
 
@@ -250,7 +254,9 @@ def migrate_native_query(
     # Update SQL query (pMBQL: stages[0]["native"] is the SQL string)
     query = stage.get("native", "")
     if query:
-        query = _replace_sql_references(query, column_mapping, old_schema, new_schema, old_table, new_table)
+        query = _replace_sql_references(
+            query, column_mapping, old_schema, new_schema, old_table, new_table, new_project
+        )
         stage["native"] = query
 
     # Update template tags (dimension field IDs)
@@ -286,7 +292,13 @@ def migrate_query_builder(
 
 
 def _replace_sql_references(
-    query: str, column_mapping: dict[str, str], old_schema: str, new_schema: str, old_table: str, new_table: str
+    query: str,
+    column_mapping: dict[str, str],
+    old_schema: str,
+    new_schema: str,
+    old_table: str,
+    new_table: str,
+    new_project: str | None = None,
 ) -> str:
     """Replace schema, table, and column names in SQL (schema-aware).
 
@@ -304,12 +316,17 @@ def _replace_sql_references(
     Returns:
         The updated SQL string.
     """
-    # Strategy 1: Replace schema-qualified references (SAFE)
-    pattern = _create_qualified_table_pattern(old_schema, old_table)
-    query = _replace_qualified_table(query, pattern, new_schema, new_table)
+    if new_project:
+        # Table moved to another project: point every reference to its full name,
+        # whatever the quoting and even when the legacy project is written.
+        query = _replace_with_other_project(query, old_schema, old_table, new_project, new_schema, new_table)
+    else:
+        # Strategy 1: Replace schema-qualified references (SAFE)
+        pattern = _create_qualified_table_pattern(old_schema, old_table)
+        query = _replace_qualified_table(query, pattern, new_schema, new_table)
 
-    # Strategy 2: Replace unqualified references with WARNING
-    query = _replace_unqualified_table_with_warning(query, old_table, new_table, old_schema)
+        # Strategy 2: Replace unqualified references with WARNING
+        query = _replace_unqualified_table_with_warning(query, old_table, new_table, old_schema)
 
     # Strategy 3: Column replacement (unchanged - already works)
     if column_mapping:
@@ -326,6 +343,23 @@ def _replace_sql_references(
         query = "\n".join(new_lines)
 
     return query
+
+
+def _replace_with_other_project(
+    sql: str, old_schema: str, old_table: str, new_project: str, new_schema: str, new_table: str
+) -> str:
+    """Replace ``schema.table`` (optionally ``project.schema.table``, any backtick style) by
+    the backticked ``new_project.new_schema.new_table``. Other tables, aliases and columns are left untouched.
+    """
+    pattern = re.compile(
+        r"(?<![\w.\-])`?(?:[\w\-]+`?\.`?)?"
+        + re.escape(old_schema)
+        + r"`?\.`?"
+        + re.escape(old_table)
+        + r"`?(?![\w\-])",
+        re.IGNORECASE,
+    )
+    return pattern.sub(f"`{new_project}.{new_schema}.{new_table}`", sql)
 
 
 def _create_qualified_table_pattern(schema_name: str, table_name: str) -> re.Pattern:

@@ -1,0 +1,44 @@
+version: 2
+models:
+  - name: int_seed__geoip_ipv4_network
+    description: '{{ doc("description__int_seed__geoip_ipv4_network") }}'
+    columns:
+      - name: ip_bucket
+        description: '{{ doc("column__ip_bucket") }}'
+        data_type: INT64
+
+      - name: ip_range_start_int
+        description: '{{ doc("column__ip_range_start_int") }}'
+        data_type: INT64
+
+      - name: ip_range_end_int
+        description: '{{ doc("column__ip_range_end_int") }}'
+        data_type: INT64
+
+      - name: autonomous_system_number
+        description: '{{ doc("column__autonomous_system_number") }}'
+        data_type: INT64
+
+      - name: autonomous_system_organization
+        description: '{{ doc("column__autonomous_system_organization") }}'
+        data_type: STRING
+
+      - name: continent_code
+        description: '{{ doc("column__continent_code") }}'
+        data_type: STRING
+
+      - name: country_code
+        description: '{{ doc("column__country_code") }}'
+        data_type: STRING
+
+      - name: country_iso_code
+        description: '{{ doc("column__country_iso_code") }}'
+        data_type: STRING
+
+      - name: registered_country_iso_code
+        description: '{{ doc("column__registered_country_iso_code") }}'
+        data_type: STRING
+
+      - name: is_anycast
+        description: '{{ doc("column__is_anycast") }}'
+        data_type: BOOLEAN

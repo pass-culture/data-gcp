@@ -1,0 +1,30 @@
+version: 2
+
+models:
+  - name: int_global__duplicate_fraud_check
+    description: '{{ doc("description__int_global__duplicate_fraud_check") }}'
+    columns:
+      - name: check_id
+        description: '{{ doc("column__check_id") }}'
+      - name: event_date
+        description: '{{ doc("column__event_date") }}'
+      - name: user_id
+        description: '{{ doc("column__user_id") }}'
+      - name: check_type
+        description: '{{ doc("column__check_type") }}'
+      - name: check_reason
+        description: '{{ doc("column__check_reason") }}'
+      - name: check_status
+        description: '{{ doc("column__check_status") }}'
+      - name: eligibility_type
+        description: '{{ doc("column__eligibility_type") }}'
+      - name: thirdpartyid
+        description: '{{ doc("column__thirdpartyid") }}'
+      - name: result_content
+        description: '{{ doc("column__result_content") }}'
+      - name: user_is_active
+        description: '{{ doc("column__user_is_active") }}'
+      - name: action_history_reason
+        description: '{{ doc("column__action_history_reason") }}'
+      - name: duplicate_reasoncode
+        description: '{{ doc("column__duplicate_reasoncode") }}'

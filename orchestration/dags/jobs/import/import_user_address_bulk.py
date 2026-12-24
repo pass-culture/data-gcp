@@ -30,6 +30,8 @@ SOURCE_PROJECT_ID = (
     else "passculture-data-ehp"
 )
 SOURCE_LOCATION = "europe-west1"
+# Old projects use other dataset suffixes than the new ones (prd -> prod, tst -> dev).
+SOURCE_ENV_SUFFIX = {"prd": "prod", "tst": "dev"}.get(ENV_SHORT_NAME, ENV_SHORT_NAME)
 
 schedule = "0 */6 * * *" if ENV_SHORT_NAME in ("prod", "prd") else "30 2 * * *"
 
@@ -94,7 +96,9 @@ with DAG(
             use_legacy_sql=False,
             impersonation_chain=ETL_IMPERSONATION_SA,
         )
-        bq_client = bq_hook.get_client(project_id=SOURCE_PROJECT_ID)
+        bq_client = bq_hook.get_client(
+            project_id=SOURCE_PROJECT_ID, location=SOURCE_LOCATION
+        )
         dataset_id = context["params"]["source_dataset_id"]
         table_name = context["params"]["source_table_name"]
         query = f"""

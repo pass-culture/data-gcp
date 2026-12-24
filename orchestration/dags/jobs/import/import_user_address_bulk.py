@@ -58,7 +58,7 @@ with DAG(
             type="string",
         ),
         "source_dataset_id": Param(
-            default=f"int_api_gouv_{ENV_SHORT_NAME}",
+            default=f"int_api_gouv_{SOURCE_ENV_SUFFIX}",
             type="string",
         ),
         "source_table_name": Param(

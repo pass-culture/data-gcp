@@ -14,7 +14,7 @@ import typer
 from loguru import logger
 
 from commons.constants import (
-    BIGQUERY_CLEAN_DATASET,
+    BIGQUERY_RAW_DATASET,
     GCP_PROJECT_ID,
     LIST_K,
     MLFLOW_RUN_ID_FILENAME,
@@ -73,7 +73,7 @@ def main(
     }
 
     pd.DataFrame.from_dict([log_results], orient="columns").to_gbq(
-        f"""{BIGQUERY_CLEAN_DATASET}.{MODELS_RESULTS_TABLE_NAME}""",
+        f"""{BIGQUERY_RAW_DATASET}.{MODELS_RESULTS_TABLE_NAME}""",
         project_id=f"{GCP_PROJECT_ID}",
         if_exists="append",
     )

@@ -13,7 +13,7 @@ GCP_PROJECT_ID = (
 )
 
 # Infra Parameters
-BIGQUERY_CLEAN_DATASET = f"clean_{ENV_SHORT_NAME}"
+BIGQUERY_RAW_DATASET = f"raw_{ENV_SHORT_NAME}"
 
 # Recommendation Parameters
 EVALUATION_USER_NUMBER = 50_000 if ENV_SHORT_NAME == "prod" else 5000

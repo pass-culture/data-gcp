@@ -9,7 +9,7 @@ from loguru import logger
 
 from src.constants import (
     BIGQUERY_ANALYTICS_DATASET,
-    BIGQUERY_CLEAN_DATASET,
+    BIGQUERY_RAW_DATASET,
     BIGQUERY_RECOMMENDATION_DATASET,
     GCP_PROJECT_ID,
     MODELS_RESULTS_TABLE_NAME,
@@ -138,7 +138,7 @@ def get_model_uri_from_mlflow(experiment_name: str, run_id: str = None):
         logger.info(f"Get latest model from MLFlow experiment {experiment_name}...")
         results_array = (
             client.query(
-                f"""SELECT * FROM `{BIGQUERY_CLEAN_DATASET}.{MODELS_RESULTS_TABLE_NAME}` WHERE experiment_name = '{experiment_name}' ORDER BY execution_date DESC LIMIT 1"""
+                f"""SELECT * FROM `{BIGQUERY_RAW_DATASET}.{MODELS_RESULTS_TABLE_NAME}` WHERE experiment_name = '{experiment_name}' ORDER BY execution_date DESC LIMIT 1"""
             )
             .to_dataframe()
             .to_dict("records")
@@ -149,7 +149,7 @@ def get_model_uri_from_mlflow(experiment_name: str, run_id: str = None):
         )
         results_array = (
             client.query(
-                f"""SELECT * FROM `{BIGQUERY_CLEAN_DATASET}.{MODELS_RESULTS_TABLE_NAME}` WHERE experiment_name = '{experiment_name}' AND run_id = '{run_id}' ORDER BY execution_date DESC LIMIT 1"""
+                f"""SELECT * FROM `{BIGQUERY_RAW_DATASET}.{MODELS_RESULTS_TABLE_NAME}` WHERE experiment_name = '{experiment_name}' AND run_id = '{run_id}' ORDER BY execution_date DESC LIMIT 1"""
             )
             .to_dataframe()
             .to_dict("records")
@@ -187,7 +187,7 @@ def save_experiment(experiment_name, model_name, serving_container, run_id):
     df = pd.DataFrame.from_dict(log_results)
 
     client = bigquery.Client(project=GCP_PROJECT_ID)
-    table_id = f"""{BIGQUERY_CLEAN_DATASET}.{MODELS_RESULTS_TABLE_NAME}"""
+    table_id = f"""{BIGQUERY_RAW_DATASET}.{MODELS_RESULTS_TABLE_NAME}"""
     job_config = bigquery.LoadJobConfig(
         schema=[
             bigquery.SchemaField("execution_date", "STRING"),

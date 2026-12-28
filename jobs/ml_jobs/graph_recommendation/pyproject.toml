@@ -53,6 +53,8 @@ constraint-dependencies = [
     "mcp >= 1.28.1", # GHSA-qq9j-2wq5-9gf3, GHSA-4cc4-g4x5-r7wf, GHSA-3gqf-j8h7-4q7g
     "nltk >= 3.10.3", # GHSA-cgvg-3q2f-4gxm, GHSA-p9pp-j76j-8x4v, GHSA-5j2p-q7q8-hcc7, GHSA-m4rf-3fr8-xwx3, GHSA-x99w-6fgc-pmfw
     "pillow >= 13.0.0", # GHSA-jw5h-h276-9jcc, GHSA-2jxr-v4xp-q87w, GHSA-9m85-6jwx-3479, GHSA-332p-7hrc-92wf, GHSA-5x8w-8jj5-q52h, GHSA-8g5g-8vmr-9782, GHSA-v9pv-5gc8-w2m6, GHSA-w889-685w-c8fh
+    # pillow: GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940) has no fixed release yet; revisit when a fix lands.
+    # lightgbm skipped: GHSA-fhjh-xqqj-cjf5 (CVE-2026-92786) affects <=4.7.0, our latest available version; no fix released yet.
     "certifi >= 2026.10.19", # GHSA-6q48-6c7w-9gw2
     "anyio >= 4.14.2", # GHSA-82r6-8w77-94w6
     "pyasn1 >= 0.6.5", # GHSA-5q8p-9xrr-4jqm, GHSA-gqpq-g87q-wr6g, GHSA-f39v-xm4p-9hm7, GHSA-2qm8-x737-gmw5, GHSA-9m75-vc3g-4x39, GHSA-fm9c-5rcf-2q5p, GHSA-mm57-4v3p-rchx
@@ -61,7 +63,7 @@ constraint-dependencies = [
     # mlflow: GHSA-h7x2-h6g9-p789 (SSRF via api_base) has no fixed release yet; revisit when a fix lands.
     "aiohttp >= 3.14.4", # CVE-2026-47265, CVE-2026-34993
     "gitpython >= 3.2.1", # GHSA-4gmw-gg2m-w46p, GHSA-9rj7-rf2p-w77r, GHSA-hh9p-6wh2-4mfc, GHSA-jm78-9fvv-mhgr, GHSA-wvpp-8hx9-p66j, GHSA-239g-whfq-7xj9, GHSA-83vg-56qc-22m7, GHSA-g5vv-9gxw-82hx
-    "sqlparse >= 0.6.0", # GHSA-3496-9g83-7v6x, GHSA-f2ff-p2ww-7p4p, GHSA-prg7-hcfm-mfcr, GHSA-pwgv-4x5q-6m9f
+    "sqlparse >= 0.6.1", # GHSA-3496-9g83-7v6x, GHSA-f2ff-p2ww-7p4p, GHSA-prg7-hcfm-mfcr, GHSA-pwgv-4x5q-6m9f, GHSA-xmww-55xg-h3vc, CVE-2026-112307
     "keras >= 3.14.0", # PYSEC-2026-2324
     "click >= 8.3.3", # PYSEC-2026-2132
     "idna >= 3.15", # CVE-2026-45409
@@ -85,7 +87,7 @@ constraint-dependencies = [
     "filelock >= 4.3.0", # GHSA-69hj-f68j-2879, GHSA-8mx5-7m5m-r77g, GHSA-22wc-j8c9-7gxg, GHSA-57mc-wxv7-332q, GHSA-5qxg-3g64-7g62, GHSA-69rv-9gxw-r2jh, GHSA-6hxh-7x44-pwfg, GHSA-6w8w-m5rc-xhvp, GHSA-7mx6-8qvh-pvc4, GHSA-8f2v-28m2-26xx, GHSA-8gxc-gmm5-cjc4, GHSA-c7vg-7rqj-fjhq, GHSA-cx2x-xp53-fq3w, GHSA-f37p-fqrx-f498, GHSA-f65c-c2qh-wf3m, GHSA-fff3-xpx8-wvvv, GHSA-fmp2-7mgr-gp5h, GHSA-gqj6-5294-r46r, GHSA-gvhc-qmqx-22pq, GHSA-h4mc-mqxc-5vrm, GHSA-hjx8-83j4-9x3q, GHSA-j77v-qg7h-37qr, GHSA-jcf5-mpj4-xfg8, GHSA-jcqr-c9r9-vgjh, GHSA-jw9g-h6rh-jp8v, GHSA-q5j8-xrw5-8mhf, GHSA-qg3h-xpfc-449f, GHSA-qhq2-c99f-cqjv, GHSA-v72p-9mx4-gh3c, GHSA-vggp-mrgc-7g8j, GHSA-x3f4-g3q6-f985, GHSA-x9cq-qqfm-8972
 ]
 override-dependencies = [
-    "transformers >= 5.0.0", # CVE-2026-1839 + incompatibility with recommenders 1.2.1 (last version)
+    "transformers >= 5.25.0", # CVE-2026-1839 + incompatibility with recommenders 1.2.1 (last version), GHSA-p9cj-vqc4-6qf6, CVE-2026-145808
 ]
 
 [tool.uv.sources]

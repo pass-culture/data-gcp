@@ -17,7 +17,6 @@ session.mount("https://", adapter)
 
 class BatchClient:
     def __init__(self, api_key, rest_api_key, operating_system):
-        print(api_key, rest_api_key)
         self.api_key = api_key
         self.rest_api_key = rest_api_key
         self.headers = {
@@ -43,6 +42,10 @@ class BatchClient:
                 f"{self.base_url}{self.api_key}/campaigns/list?limit=100&from={offset}"
             )
             response = session.get(url, headers=self.headers)
+            if not response.ok:
+                raise RuntimeError(
+                    f"Batch campaigns list failed: {response.status_code} {response.text}"
+                )
             api_responses.append(response.json())
 
         campaigns_list = []

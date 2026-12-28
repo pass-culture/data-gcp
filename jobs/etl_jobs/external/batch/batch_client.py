@@ -34,6 +34,10 @@ class BatchClient:
         api_responses = []
         print("Request...")
         response = session.get(url, headers=self.headers)
+        if not response.ok:
+            raise RuntimeError(
+                f"Batch campaigns list failed: {response.status_code} {response.text}"
+            )
         api_responses.append(response.json())
         print("Loop...")
         while response is not None and len(response.json()) == 100:

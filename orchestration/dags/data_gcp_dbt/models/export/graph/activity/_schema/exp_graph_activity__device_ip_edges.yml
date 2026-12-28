@@ -1,0 +1,44 @@
+version: 2
+
+models:
+  - name: exp_graph_activity__device_ip_edges
+    description: "{{ doc('description__exp_graph_activity__device_ip_edges') }}"
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - source_id
+              - target_id
+    columns:
+      - name: link_type
+        data_type: STRING
+        description: What the users share, `device` or `ip`.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["device", "ip"]
+      - name: total_connections
+        data_type: INT64
+        description: Number of logged calls by the user with this device or IP over the window.
+      - name: total_pro_connections
+        data_type: INT64
+        description: Part of `total_connections` made on the pro website (`/users/current`).
+      - name: total_active_days
+        data_type: INT64
+        description: Number of distinct days on which the user used this device or IP.
+      - name: first_seen_date
+        data_type: DATE
+        description: First day of the link within the window.
+      - name: last_seen_date
+        data_type: DATE
+        description: Last day of the link within the window.
+      - name: source_id
+        data_type: STRING
+        description: Node ID of the user, `user_<user_id>`.
+        data_tests:
+          - not_null
+      - name: target_id
+        data_type: STRING
+        description: Node ID of the device or IP, `device_<device_id>` or `ip_<source_ip>`.
+        data_tests:
+          - not_null

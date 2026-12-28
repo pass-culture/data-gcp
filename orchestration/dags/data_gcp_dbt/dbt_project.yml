@@ -125,6 +125,10 @@ models:
         +materialized: "{{ var('CI_MATERIALIZATION', 'table') }}"
         +meta:
           owner: "@data-science"
+      graph:
+        # nodes and edges read by the internal graph explorer (data-apps)
+        +schema: export_graph_{{ target.name }}
+        +materialized: "{{ var('CI_MATERIALIZATION', 'table') }}"
       vidoc:
         +schema: export_vidoc_{{ target.name }}
         +materialized: "{{ var('CI_MATERIALIZATION', 'table') }}"

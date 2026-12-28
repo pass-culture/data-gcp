@@ -5,6 +5,7 @@ import pandas as pd
 import pandas_gbq
 import requests
 
+from qualtrics_client import REQUEST_TIMEOUT
 from utils import BIGQUERY_RAW_DATASET, PROJECT_NAME
 
 FORMAT_DICT = {
@@ -31,17 +32,20 @@ def import_survey_metadata(data_center, api_token):
         "x-api-token": api_token,
     }
 
-    response = requests.get(base_url, headers=headers)
-    if response.json()["meta"]["httpStatus"] == "200 - OK":
-        surveys = pd.DataFrame(response.json()["result"]["elements"])
-        pandas_gbq.to_gbq(
-            surveys,
-            f"{BIGQUERY_RAW_DATASET}.qualtrics_survey",
-            project_id=PROJECT_NAME,
-            if_exists="replace",
+    response = requests.get(base_url, headers=headers, timeout=REQUEST_TIMEOUT)
+    if not response.ok:
+        raise RuntimeError(
+            f"Qualtrics GET {base_url} failed: {response.status_code} {response.text}"
         )
-        active_surveys = surveys.loc[lambda df: df.isActive].id.tolist()
-        return active_surveys
+
+    surveys = pd.DataFrame(response.json()["result"]["elements"])
+    pandas_gbq.to_gbq(
+        surveys,
+        f"{BIGQUERY_RAW_DATASET}.qualtrics_survey",
+        project_id=PROJECT_NAME,
+        if_exists="replace",
+    )
+    return surveys.loc[lambda df: df.isActive].id.tolist()
 
 
 class QualtricsSurvey:

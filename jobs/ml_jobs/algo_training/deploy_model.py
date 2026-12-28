@@ -7,7 +7,7 @@ import typer
 from google.cloud import aiplatform
 
 from commons.constants import (
-    BIGQUERY_CLEAN_DATASET,
+    BIGQUERY_RAW_DATASET,
     ENV_SHORT_NAME,
     GCP_PROJECT_ID,
     MODELS_RESULTS_TABLE_NAME,
@@ -226,11 +226,11 @@ def main(
     if artifact_uri is None or serving_container is None:
         if run_id is None or len(run_id) <= 2:
             results_array = pd.read_gbq(
-                f"""SELECT * FROM `{BIGQUERY_CLEAN_DATASET}.{MODELS_RESULTS_TABLE_NAME}` WHERE experiment_name = '{experiment_name}' ORDER BY execution_date DESC LIMIT 1"""
+                f"""SELECT * FROM `{BIGQUERY_RAW_DATASET}.{MODELS_RESULTS_TABLE_NAME}` WHERE experiment_name = '{experiment_name}' ORDER BY execution_date DESC LIMIT 1"""
             ).to_dict("records")
         else:
             results_array = pd.read_gbq(
-                f"""SELECT * FROM `{BIGQUERY_CLEAN_DATASET}.{MODELS_RESULTS_TABLE_NAME}` WHERE experiment_name = '{experiment_name}' AND run_id = '{run_id}' ORDER BY execution_date DESC LIMIT 1"""
+                f"""SELECT * FROM `{BIGQUERY_RAW_DATASET}.{MODELS_RESULTS_TABLE_NAME}` WHERE experiment_name = '{experiment_name}' AND run_id = '{run_id}' ORDER BY execution_date DESC LIMIT 1"""
             ).to_dict("records")
         if len(results_array) == 0:
             raise Exception(

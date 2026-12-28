@@ -60,9 +60,9 @@ with
                     when event_name = 'HasAddedOfferToFavorites' then offer_id else null
                 end
             ) as favorites_number
-        from `{{ bigquery_int_firebase_dataset }}.native_event` firebase
+        from `{{ params.legacy_int_firebase_dataset }}.native_event` firebase
         left join
-            `{{ bigquery_analytics_dataset }}.global_user_beneficiary` user
+            `{{ params.legacy_analytics_dataset }}.global_user_beneficiary` user
             on firebase.user_id = user.user_id
         where
             traffic_campaign is not null

@@ -10,5 +10,7 @@ models:
             interval: 3
             ignore_time_component: true
           config:
-            severity: "{{ var('test_severity', {}).get(target.name, 'error') }}"
+            # TODO: Adage API down, restore once it is back:
+            # severity: "{{ var('test_severity', {}).get(target.name, 'error') }}"
+            severity: warn
             tags: ['critical']

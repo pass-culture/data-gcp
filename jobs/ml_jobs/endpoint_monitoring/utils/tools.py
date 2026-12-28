@@ -14,9 +14,8 @@ from google.cloud import bigquery
 from loguru import logger
 
 from constants import (
-    BIGQUERY_CLEAN_DATASET,
     MODEL_BASE_PATH,
-    MODELS_RESULTS_TABLE_NAME,
+    MODELS_RESULTS_TABLE_PATH,
 )
 
 
@@ -104,7 +103,7 @@ def get_model_from_mlflow(experiment_name: str, run_id: str, artifact_uri: str):
             results_array = (
                 client.query(
                     f"""
-                    SELECT * FROM `{BIGQUERY_CLEAN_DATASET}.{MODELS_RESULTS_TABLE_NAME}`
+                    SELECT * FROM `{MODELS_RESULTS_TABLE_PATH}`
                     WHERE experiment_name = '{experiment_name}'
                     ORDER BY execution_date DESC LIMIT 1"""
                 )
@@ -115,7 +114,7 @@ def get_model_from_mlflow(experiment_name: str, run_id: str, artifact_uri: str):
             results_array = (
                 client.query(
                     f"""
-                    SELECT * FROM `{BIGQUERY_CLEAN_DATASET}.{MODELS_RESULTS_TABLE_NAME}`
+                    SELECT * FROM `{MODELS_RESULTS_TABLE_PATH}`
                     WHERE experiment_name = '{experiment_name}' AND run_id = '{run_id}'
                     ORDER BY execution_date DESC LIMIT 1"""
                 )
@@ -124,7 +123,7 @@ def get_model_from_mlflow(experiment_name: str, run_id: str, artifact_uri: str):
             )
         if len(results_array) == 0:
             raise ValueError(
-                f"Model {experiment_name} not found into BQ {MODELS_RESULTS_TABLE_NAME}"
+                f"Model {experiment_name} not found into BQ {MODELS_RESULTS_TABLE_PATH}"
             )
         else:
             artifact_uri = results_array[0]["artifact_uri"]

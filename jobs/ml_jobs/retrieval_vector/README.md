@@ -108,7 +108,8 @@ from the table.
 #### Search modes
 
 **`semantic_search`** ⭐ — item-to-item vector search (nearest neighbors of an input
-item's vector, cosine; input items excluded; no `tops` fallback).
+item's vector, cosine; input items excluded; returns an empty `predictions` list if
+no vector is found for the input item — no `tops` fallback).
 
 ```sh
 curl -X POST localhost:8080/predict -H 'Content-Type: application/json' \
@@ -338,7 +339,7 @@ When `debug=true`, each prediction also includes all metadata columns from the `
 
 | Field | Description |
 |-------|-------------|
-| `_distance` | Distance to the query vector. Lower is better. Values > 1 indicate a `tops` fallback result |
+| `_distance` | Distance to the query vector. Lower is better. |
 | `_search_type` | `vector`, `tops`, or `aggregated_vectors` |
 | `_user_item_dot_similarity` | Dot product between the user vector and the result item vector (present when `user_id` is provided) |
 | `_item_item_dot_similarity` | Map of `{input_item_id → dot_product}` between each input item and the result item (present when `items` is provided) |
@@ -370,7 +371,9 @@ Retrieves items similar to the requesting user by searching the `vector` column 
 **Logic:**
 1. Looks up the user vector in `metadata/user.docs`.
 2. Runs a vector search against the LanceDB `items` table.
-3. If no user vector exists or the search returns no results, falls back to `tops` with `vector_column_name=booking_number_desc`.
+3. If no user vector exists or the search returns no results, returns an empty `predictions`
+   list. There is no silent fallback to `tops` anymore: callers that need a trend-based
+   fallback should issue an explicit `tops` request (see below).
 
 > Only available when the deployed model is of type `two_tower`.
 
@@ -398,8 +401,12 @@ Retrieves items similar to one or more input items by searching the `vector` col
 
 **Logic:**
 1. For each item in `items`, looks up its vector in `metadata/item.docs` and runs a vector search.
+   Items with no vector found are skipped (logged), the rest of the request still proceeds.
 2. If multiple items are given, results are merged and sorted by mean `_distance` across items.
-3. If no vector is found for any input item, falls back to `tops` with `vector_column_name=booking_number_desc` (no fallback when using the `metadata_graph` or `semantic` embedding models).
+3. If no vector is found for any input item (or none of them produced predictions), returns an
+   empty `predictions` list for every embedding model (`two_tower`, `metadata_graph`, `semantic`).
+   There is no silent fallback to `tops` anymore: callers that need a trend-based fallback should
+   issue an explicit `tops` request (see below).
 
 ---
 

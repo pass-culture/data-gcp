@@ -15,6 +15,6 @@ select
     sum(delivered_count) as total_delivered,
     sum(opened_count) as total_opened,
     sum(unsubscribed_count) as total_unsubscribed
-from {{ source("raw", "sendinblue_transactional") }}
+from {{ source("raw_eu9", "sendinblue_transactional") }}
 where target = 'pro'
 group by tag, template, target, email_id, offerer_id, event_date

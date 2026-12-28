@@ -1,7 +1,7 @@
 with
     taxonomy as (
         select collection_id, squad, tier, certified, in_scope, is_excluded
-        from {{ source("raw", "metabase_collection_taxonomy") }}
+        from {{ source("raw_eu9", "metabase_collection_taxonomy") }}
     ),
 
     public_collections as (

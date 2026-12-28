@@ -12,7 +12,7 @@
 with
     institutional_events as (
         select *
-        from {{ source("raw_eu9", "firebase_institutional_events") }}
+        from {{ source("raw", "firebase_institutional_events") }}
         {% if is_incremental() %}
             where
                 event_date between date_sub(

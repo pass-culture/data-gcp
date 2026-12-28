@@ -47,7 +47,7 @@ with
         -- quotes stripped: older strings were built with json_extract
         select distinct
             user_id, replace(user_full_address, '"', '') as user_full_address
-        from {{ source("raw", "user_address") }}
+        from {{ source("raw_eu9", "user_address") }}
     )
 
 select

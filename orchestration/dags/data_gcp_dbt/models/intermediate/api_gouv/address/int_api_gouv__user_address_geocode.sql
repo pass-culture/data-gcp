@@ -19,7 +19,7 @@ select
     safe_cast(nullif(longitude, '') as float64) as user_longitude,
     safe_cast(nullif(latitude, '') as float64) as user_latitude,
     timestamp(updated_at) as user_address_geocode_updated_at
-from {{ source("raw", "user_address") }}
+from {{ source("raw_eu9", "user_address") }}
 where result_status = 'ok' and user_id is not null
 qualify
     row_number() over (

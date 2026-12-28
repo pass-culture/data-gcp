@@ -12,7 +12,7 @@
 with
     firebase_last_two_days_events as (
         select *
-        from {{ source("raw_eu9", "firebase_events") }}
+        from {{ source("raw", "firebase_events") }}
         where
             true
             {% if target.profile_name != "CI" and is_incremental() %}

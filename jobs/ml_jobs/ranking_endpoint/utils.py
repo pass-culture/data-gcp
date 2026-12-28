@@ -11,7 +11,7 @@ from google.cloud import iam_credentials_v1
 
 GCP_PROJECT_ID = os.environ.get("GCP_PROJECT_ID", "passculture-data-ehp")
 ENV_SHORT_NAME = os.environ.get("ENV_SHORT_NAME", "dev")
-BIGQUERY_CLEAN_DATASET = f"clean_{ENV_SHORT_NAME}"
+BIGQUERY_RAW_DATASET = f"raw_{ENV_SHORT_NAME}"
 MODELS_RESULTS_TABLE_NAME = "mlflow_training_results"
 SA_ACCOUNT = f"algo-training-{ENV_SHORT_NAME}@{GCP_PROJECT_ID}.iam.gserviceaccount.com"
 MLFLOW_URI = (
@@ -34,7 +34,7 @@ def save_experiment(experiment_name, model_name, serving_container, run_id):
         "serving_container": serving_container,
     }
     pd.DataFrame.from_dict([log_results], orient="columns").to_gbq(
-        f"""{BIGQUERY_CLEAN_DATASET}.{MODELS_RESULTS_TABLE_NAME}""",
+        f"""{BIGQUERY_RAW_DATASET}.{MODELS_RESULTS_TABLE_NAME}""",
         project_id=f"{GCP_PROJECT_ID}",
         if_exists="append",
     )

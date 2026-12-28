@@ -24,7 +24,7 @@ def get_venue_siret_list():
 
     table_exists_query = f"""
         SELECT COUNT(*) AS cnt
-        FROM `{GCP_PROJECT}.{BIGQUERY_RAW_DATASET}.INFORMATION_SCHEMA.TABLES`
+        FROM `{BIGQUERY_RAW_DATASET}.INFORMATION_SCHEMA.TABLES`
         WHERE table_name = 'siret_data'
     """
     table_exists = next(client.query(table_exists_query).result()).cnt > 0
@@ -33,11 +33,11 @@ def get_venue_siret_list():
         query = f"""
             WITH updated_recently AS (
                 SELECT DISTINCT siret
-                FROM `{GCP_PROJECT}.{BIGQUERY_RAW_DATASET}.siret_data`
+                FROM `{BIGQUERY_RAW_DATASET}.siret_data`
                 WHERE date(update_date) >= date('{last_seven_days.strftime("%Y-%m-%d")}')
             )
             SELECT DISTINCT v.venue_siret AS siret
-            FROM `{GCP_PROJECT}.{BIGQUERY_INT_RAW_DATASET}.venue` v
+            FROM `{BIGQUERY_INT_RAW_DATASET}.venue` v
             LEFT JOIN updated_recently ur ON ur.siret = v.venue_siret
             WHERE v.venue_siret IS NOT NULL
               AND LENGTH(v.venue_siret) = 14
@@ -47,7 +47,7 @@ def get_venue_siret_list():
     else:
         query = f"""
             SELECT DISTINCT v.venue_siret AS siret
-            FROM `{GCP_PROJECT}.{BIGQUERY_INT_RAW_DATASET}.venue` v
+            FROM `{BIGQUERY_INT_RAW_DATASET}.venue` v
             WHERE v.venue_siret IS NOT NULL
               AND LENGTH(v.venue_siret) = 14
             ORDER BY RAND()

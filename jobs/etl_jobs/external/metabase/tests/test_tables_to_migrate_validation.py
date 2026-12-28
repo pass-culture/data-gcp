@@ -264,11 +264,11 @@ class TestTablesToMigrate:
         assert "schema.table" in error_msg, "Error should explain format"
 
     def test_rejects_target_table_with_multiple_dots(self) -> None:
-        """target_table with multiple dots should be rejected."""
+        """target_table with more parts than project.schema.table should be rejected."""
         # Given
         data = {
             "analytics.users": {
-                "target_table": "new.analytics.users",
+                "target_table": "extra.new.analytics.users",
             },
         }
 
@@ -277,8 +277,8 @@ class TestTablesToMigrate:
             TablesToMigrate.model_validate(data)
 
         error_msg = str(exc_info.value)
-        assert "new.analytics.users" in error_msg, "Error should mention the invalid target_table"
-        assert "exactly one dot" in error_msg, "Error should explain constraint"
+        assert "extra.new.analytics.users" in error_msg, "Error should mention the invalid target_table"
+        assert "project.schema.table" in error_msg, "Error should explain format"
 
     def test_accepts_empty_columns_dict_with_target_table(self) -> None:
         """Empty columns dict is OK if target_table is present."""

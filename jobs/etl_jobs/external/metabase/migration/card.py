@@ -444,7 +444,14 @@ def _replace_unqualified_table_with_warning(sql: str, old_table: str, new_table:
     return pattern.sub(replacement, sql)
 
 
-def _migrate_template_tags(template_tags: dict[str, Any], field_mapping: dict[int, int]) -> dict[str, Any]:
+def template_tag_definitions(template_tags: dict[str, Any] | list[Any]) -> list[Any]:
+    """Tag definitions, whether template tags come as a name → definition dict or as a list."""
+    return list(template_tags.values()) if isinstance(template_tags, dict) else list(template_tags)
+
+
+def _migrate_template_tags(
+    template_tags: dict[str, Any] | list[Any], field_mapping: dict[int, int]
+) -> dict[str, Any] | list[Any]:
     """Update dimension field IDs in template tags.
 
     Template tags of type "dimension" have a "dimension" key containing
@@ -460,7 +467,7 @@ def _migrate_template_tags(template_tags: dict[str, Any], field_mapping: dict[in
     """
     result = copy.deepcopy(template_tags)
 
-    for _tag_name, tag_def in result.items():
+    for tag_def in template_tag_definitions(result):
         if not isinstance(tag_def, dict):
             continue
 

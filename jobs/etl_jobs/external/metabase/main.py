@@ -42,7 +42,7 @@ from discovery.metabase import (
     build_dashboard_dependency_cache,
     get_impacted_cards_from_cache,
 )
-from migration.card import _get_stage_type, migrate_card, migrate_dashboard
+from migration.card import _get_stage_type, migrate_card, migrate_dashboard, template_tag_definitions
 from migration.verify import verify_migration
 
 app = typer.Typer(name="metabase-migration", help="Migrate Metabase cards after BigQuery table/column renames.")
@@ -101,7 +101,7 @@ def _has_field_filter_on(card: Card, field_ids: set[int]) -> bool:
     stages = (card.dataset_query.stages if card.dataset_query else None) or [{}]
     return any(
         tag.get("type") == "dimension" and tag.get("dimension", [None])[-1] in field_ids
-        for tag in stages[0].get("template-tags", {}).values()
+        for tag in template_tag_definitions(stages[0].get("template-tags", {}))
     )
 
 

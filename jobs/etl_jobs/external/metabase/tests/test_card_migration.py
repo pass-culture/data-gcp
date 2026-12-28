@@ -536,6 +536,31 @@ class TestMigrateTemplateTags:
         assert result == expected
 
 
+class TestListShapedTemplateTags:
+    def test_tags_are_migrated_and_stay_a_list(self) -> None:
+        # Given
+        template_tags = [{"name": "venue", "type": "dimension", "dimension": ["field", {}, 201]}]
+
+        # When
+        result = _migrate_template_tags(template_tags, field_mapping={201: 301})
+
+        # Then
+        assert result == [{"name": "venue", "type": "dimension", "dimension": ["field", {}, 301]}]
+
+    def test_field_filter_is_detected(self) -> None:
+        # Given
+        from api.models import Card
+        from main import _has_field_filter_on
+
+        tag = {"name": "venue", "type": "dimension", "dimension": ["field", {}, 201]}
+        stage = {"lib/type": "mbql.stage/native", "template-tags": [tag]}
+        card = Card.model_validate({"id": 1, "name": "c", "dataset_query": {"stages": [stage]}})
+
+        # When / Then
+        assert _has_field_filter_on(card, {201})
+        assert not _has_field_filter_on(card, {999})
+
+
 class TestMigrateResultMetadata:
     def test_returns_none_when_input_is_none(self) -> None:
         # Given

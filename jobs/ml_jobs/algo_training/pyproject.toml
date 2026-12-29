@@ -89,6 +89,7 @@ constraint-dependencies = [
     "mcp >= 1.28.1", # GHSA-qq9j-2wq5-9gf3, GHSA-4cc4-g4x5-r7wf, GHSA-3gqf-j8h7-4q7g
     "nltk >= 3.10.3", # GHSA-cgvg-3q2f-4gxm, GHSA-p9pp-j76j-8x4v, GHSA-5j2p-q7q8-hcc7, GHSA-m4rf-3fr8-xwx3, GHSA-x99w-6fgc-pmfw
     "pillow >= 13.0.0", # GHSA-jw5h-h276-9jcc, GHSA-2jxr-v4xp-q87w, GHSA-9m85-6jwx-3479, GHSA-332p-7hrc-92wf, GHSA-5x8w-8jj5-q52h, GHSA-8g5g-8vmr-9782, GHSA-v9pv-5gc8-w2m6, GHSA-w889-685w-c8fh
+    # pillow: GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940) affects <=13.0.0, our latest pinned version; no fix released yet.
     "certifi >= 2026.10.19", # GHSA-6q48-6c7w-9gw2
     "anyio >= 4.14.2", # GHSA-82r6-8w77-94w6
     "pyasn1 >= 0.6.5", # GHSA-5q8p-9xrr-4jqm, GHSA-gqpq-g87q-wr6g, GHSA-f39v-xm4p-9hm7, GHSA-2qm8-x737-gmw5, GHSA-9m75-vc3g-4x39, GHSA-fm9c-5rcf-2q5p, GHSA-mm57-4v3p-rchx
@@ -97,7 +98,7 @@ constraint-dependencies = [
     # mlflow: GHSA-h7x2-h6g9-p789 (SSRF via api_base) has no fixed release yet; revisit when a fix lands.
     "aiohttp >= 3.14.4", # GHSA-jg22-mg44-37j8, GHSA-hg6j-4rv6-33pg
     "gitpython >= 3.2.1", # GHSA-4gmw-gg2m-w46p, GHSA-9rj7-rf2p-w77r, GHSA-hh9p-6wh2-4mfc, GHSA-jm78-9fvv-mhgr, GHSA-wvpp-8hx9-p66j, GHSA-239g-whfq-7xj9, GHSA-83vg-56qc-22m7, GHSA-g5vv-9gxw-82hx
-    "sqlparse >= 0.6.0", # GHSA-3496-9g83-7v6x, GHSA-f2ff-p2ww-7p4p, GHSA-prg7-hcfm-mfcr, GHSA-pwgv-4x5q-6m9f
+    "sqlparse >= 0.6.1", # GHSA-3496-9g83-7v6x, GHSA-f2ff-p2ww-7p4p, GHSA-prg7-hcfm-mfcr, GHSA-pwgv-4x5q-6m9f, GHSA-xmww-55xg-h3vc
     "click >= 8.3.3", # PYSEC-2026-2132
     "idna >= 3.15", # GHSA-65pc-fj4g-8rjx
     "jupyter-server >= 2.21.0", # GHSA-qh7q-6qm3-653w, GHSA-24qx-w28j-9m6p, GHSA-5789-5fc7-67v3, GHSA-5mrq-x3x5-8v8f, PYSEC-2026-67, PYSEC-2026-69, PYSEC-2026-68, CVE-2026-44727, GHSA-c3mw-737p-c7g2
@@ -107,8 +108,9 @@ constraint-dependencies = [
     "notebook >= 7.6.3", # GHSA-rch3-82jr-f9w9, GHSA-6966-vjj6-99xv, GHSA-jwrc-gm9j-263p
     "python-dotenv >= 1.2.2", # GHSA-mf9w-mj56-hr94
     "starlette >= 1.3.1", # GHSA-86qp-5c8j-p5mr, PYSEC-2026-161
-    # transformers skipped: recommenders>=1.2.1 hard-requires transformers<5, incompatible with >=5.10.0
-    # (GHSA-69w3-r845-3855, GHSA-29pf-2h5f-8g72, GHSA-fgcw-684q-jj6r, GHSA-xrqw-3rrv-vx5w; no fix released: PYSEC-2025-217, GHSA-x9r9-c232-4q39)
+    # transformers skipped: recommenders>=1.2.1 hard-requires transformers<5, incompatible with >=5.25.0
+    # (GHSA-p9cj-vqc4-6qf6, GHSA-69w3-r845-3855, GHSA-29pf-2h5f-8g72, GHSA-fgcw-684q-jj6r, GHSA-xrqw-3rrv-vx5w; no fix released: PYSEC-2025-217, GHSA-x9r9-c232-4q39)
+    # lightgbm skipped: GHSA-fhjh-xqqj-cjf5 (CVE-2026-92786) affects <=4.7.0, our latest available version; no fix released yet.
     "urllib3 >= 2.8.0", # GHSA-qccp-gfcp-xxvc, GHSA-mf9v-mfxr-j63j, PYSEC-2026-142, PYSEC-2026-141
     "graphql-core >= 3.2.12", # GHSA-r77w-qph3-7vf8, GHSA-vj8h-fx38-h3vc
     "fsspec >= 2026.6.0", # GHSA-27vj-qcqg-25rc

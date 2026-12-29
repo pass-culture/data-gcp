@@ -8,7 +8,7 @@ dependencies = [
     "flask>=3.0.0",
     "flask-cors>=6.0.0",
     "hypercorn>=0.15.0",
-    "lightgbm>=4.6.0",
+    "lightgbm>=4.6.0", # GHSA-fhjh-xqqj-cjf5 (CVE-2026-92786) affects <=4.7.0, our latest available version; no fix released yet.
     "numpy>=1.26.4",
     "pandas>=2.0.3",
     "pyarrow>=23.0.1",

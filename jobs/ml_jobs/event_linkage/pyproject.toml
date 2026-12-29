@@ -14,7 +14,7 @@ dependencies = [
     "torch~=2.11", # GHSA-rrmf-rvhw-rf47 needs torch>=2.13.0, but pytorch-cu128 index has no such build yet; revisit when published
     "torchvision~=0.26",
     "tqdm>=4.67.3",
-    "transformers~=5.8, >=5.10.0", # GHSA-xrqw-3rrv-vx5w
+    "transformers~=5.8, >=5.25.0", # GHSA-xrqw-3rrv-vx5w, GHSA-p9cj-vqc4-6qf6, CVE-2026-145808
     "typer~=0.21",
 ]
 [dependency-groups]

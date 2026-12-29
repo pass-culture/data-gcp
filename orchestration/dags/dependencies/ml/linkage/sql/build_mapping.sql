@@ -13,7 +13,12 @@
 -- l.item_id only keeps the query deterministic.
 -- linked_at is the date the offer was first linked to its item_id: carried
 -- over for preserved links, and for recomputed links that keep the previous
--- item_id; the run date otherwise.
+-- item_id; the run date otherwise. The run date is the day the run is for,
+-- not the wall clock, so a retry or a cleared task writes the same date: a
+-- scheduled run's logical_date is the start of its interval (the previous
+-- Wednesday), so it uses data_interval_end; a manual run's interval is the
+-- last completed one, so it uses logical_date, its trigger time. max picks the
+-- right one in both cases (same pattern as artist_wikidata_dump.py).
 -- has_product_tie flags an offer matched to several products with the same
 -- score, i.e. a link picked by the tie-break: set by link_items.py, carried
 -- over for preserved links, false for clusters. The DAG param
@@ -70,7 +75,8 @@ select
         then l.linked_at
         when l.item_id = prev.item_id and prev.linked_at is not null
         then prev.linked_at
-        else current_date()
+        else
+            date('{{ ([logical_date, data_interval_end] | max).strftime("%Y-%m-%d") }}')
     end as linked_at,
     l.has_product_tie
 from links l

@@ -360,6 +360,20 @@ sources:
     database: *legacy_source_project
     tables:
       - name: item_offer_mapping
+        description: >-
+          One row per offer linked by the link_items DAG (truncated each run). Doc:
+          jobs/ml_jobs/item_linkage/docs/linkage_flow.md
+        columns:
+          - name: offer_id
+            description: Raw offer id, without prefix
+          - name: item_id
+            description: product-<product_id> (product linkage) or item_cluster_o<offer_id> (offer clustering)
+          - name: link_method
+            description: Heuristic that made the link, product_linkage or offer_clustering
+          - name: linked_at
+            description: Date the offer was first linked to this item_id
+          - name: has_product_tie
+            description: The offer matched several products with the same score; item_id was picked by the tie-break
   # Raw log tables not yet created on the new datacenter: read from the old one
   # (europe-west1) through BigQuery global queries. Remove once migrated.
   - name: raw_legacy

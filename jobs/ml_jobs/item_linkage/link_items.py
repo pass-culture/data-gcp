@@ -292,7 +292,13 @@ def resolve_product_ties(
     ranked = linkage.assign(
         has_product_tie=tie_counts > 1,
         _is_not_previous=~is_previous if keep_previous_link else False,
-    ).join(product_keys)
+    ).merge(
+        product_keys,
+        how="left",
+        left_index=True,
+        right_index=True,
+        validate="one_to_one",
+    )
     sort_columns = ["_is_not_previous", "_id_group", "_id_number", "_id_text"]
     return (
         ranked.sort_values(["item_id_candidate", *sort_columns], kind="stable")

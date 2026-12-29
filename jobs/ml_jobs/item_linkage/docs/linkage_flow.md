@@ -134,8 +134,11 @@ The task `import_preserved_links` runs first and writes the links this run keeps
 of the previous `item_offer_mapping` is kept when all of these hold:
 - its `link_method` is in the DAG param `preserved_link_methods`;
 - its offer is still in `global_offer`, with no backend product and not in an event series;
-- its `item_id` is still a **source**: a `product-*` item with a backend product in `global_offer`, the same rule as
-  the sources query;
+- its `item_id` is still a `product-*` item with a backend product in `global_offer`. This is **deliberately looser**
+  than the product workflow's sources, which also need an embedding (`linkage_item_sources_data.sql`, `preprocess.py`)
+  and a synchro subcategory (`prepare_tables.py`). A preserved link must survive a lagging item embedding DAG: if it
+  were dropped, its offer would be joined to that same missing embedding as a candidate, would leave the pool, and
+  would lose its link for a run. Neither the offer's nor the product's subcategory is checked either;
 - when the DAG param `recompute_product_ties` is true: it is not flagged `has_product_tie`.
 
 Any other previous link is dropped, and its offer goes back into the candidates pool in the same run. When the offer
@@ -242,6 +245,25 @@ so that a change to the tie-break rule can be applied to them only (see [Params]
 | `sandbox.linked_product` | `product_linkage` | 1 | previous `linked_at` if the `item_id` is unchanged, else run date | from `linked_product` (set by `link_items.py`) |
 | `sandbox.linked_offer` | `offer_clustering` | 2 | previous `linked_at` if the `item_id` is unchanged, else run date | `false` |
 
+The **run date** is the day the run is for, not the wall clock: `max(logical_date, data_interval_end)`. A scheduled
+run's `logical_date` is the start of its interval (the previous Wednesday), so it gets `data_interval_end`; a manual
+run gets `logical_date`, its trigger time. A retry or a cleared task writes the same date.
+
+**Worked examples.** One offer, `offer_id = 42`, as it goes through `build_mapping.sql`. "Previous mapping" is
+`item_offer_mapping` before this run overwrites it; the run date is 2026-12-23.
+
+| # | Previous mapping | This run's rows for offer 42 | Mapping written | Why |
+|---|---|---|---|---|
+| 1 | none | `linked_product`: `product-7`, no tie | `product-7`, `product_linkage`, 2026-12-23, `false` | new link: run date |
+| 2 | `product-7`, `product_linkage`, 2026-11-04, `false` | preserved: same row | `product-7`, `product_linkage`, 2026-11-04, `false` | priority 0, copied unchanged |
+| 3 | `product-7`, 2026-11-04 (not preserved, e.g. `[]`) | `linked_product`: `product-7` | `product-7`, `product_linkage`, 2026-11-04, `false` | recomputed, same `item_id`: date kept |
+| 4 | `product-7`, 2026-11-04 (not preserved) | `linked_product`: `product-9` | `product-9`, `product_linkage`, 2026-12-23, `false` | recomputed, new `item_id`: run date |
+| 5 | `product-7`, 2026-11-04, `has_product_tie = true` (not preserved, e.g. `[]`) | `linked_product`: tie `product-7` / `product-5`, previous kept | `product-7`, `product_linkage`, 2026-11-04, `true` | tie-break keeps the previous `item_id`, so the date is kept |
+| 6 | same as 5, run with `recompute_product_ties=true` | not preserved; tie resolved to the oldest | `product-5`, 2026-12-23, `true` | previous `item_id` ignored |
+| 7 | `item_cluster_o40`, `offer_clustering`, 2026-10-07 | `linked_offer`: `item_cluster_o40` | `item_cluster_o40`, `offer_clustering`, 2026-10-07, `false` | clusters always recomputed; same anchor: date kept |
+| 8 | `product-7` (not preserved) | none: unmatched, in no cluster | no row | dbt falls back to `offer-42` |
+| 9 | legacy row: `product-7`, no `link_method`, no `linked_at` | `linked_product`: `product-7` | `product-7`, `product_linkage`, 2026-12-23, `false` | first run after deploy: nothing preserved, no date to keep |
+
 The previous mapping is read before the table is overwritten, for `linked_at`. Rows written before
 `linked_at` existed have no date: their first recompute sets the run date. They have no `has_product_tie` either, so
 `recompute_product_ties` skips them until their first recompute.
@@ -310,6 +332,11 @@ the `qualify` in that model kept one of them arbitrarily, before its `max(item_i
 - **A cluster with no embedding yet loses its members for one run.** Embeddings are computed by the item embedding
   DAG. A member of an `item_cluster_*` that has no embedding row yet is dropped from the candidates pool, so it has no
   link in this run's mapping and goes back to `offer-<offer_id>`. It is a candidate again on the next run.
+- **A product link that is not preserved can be lost the same way.** When a product link is recomputed
+  (`preserved_link_methods=[]`, `recompute_product_ties=true`, or a product that is no longer a source), the candidate
+  is joined to the embedding of its current `product-<product_id>`. If that product has no embedding row, the offer
+  is dropped from the pool, has no link in this run's mapping and goes back to `offer-<offer_id>`. It is a candidate
+  again on a later run, once its `offer-<offer_id>` item has an embedding.
 - **Preserved links are not matched again.** Only the offer and the product are checked. A renamed offer keeps its
   product until a run with `preserved_link_methods=[]`.
 - **Preserved links never move to a better product.** A new backend product that would match an offer better does
@@ -341,6 +368,8 @@ flowchart LR
   adds the `link_method` / `linked_at` / `has_product_tie` columns if they are missing, so the candidates query can read them on the
   first run.
 - `import_preserved_links` writes this run's preserved links to `tmp_<env>`, before `import_candidates`.
+  `import_candidates` and `export_item_mapping` both read that table. If it has expired, clearing either task alone
+  fails: clear from `import_preserved_links` instead (or the whole run).
 - `import_*` write to `tmp_<env>`.
 - `load_linked_*` write to `sandbox_<env>` (`WRITE_TRUNCATE`).
 - `export_item_mapping` writes to `ml_linkage_<env>` (`WRITE_TRUNCATE`).

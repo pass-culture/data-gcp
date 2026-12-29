@@ -8,8 +8,13 @@
 -- - its link_method is in params.preserved_link_methods;
 -- - its offer is still in global_offer, with no backend product and not in an
 -- event series (an offer that got a backend product is set by dbt instead);
--- - its item_id is still a source, i.e. a product-* item with a backend
--- product in global_offer (same rule as linkage_item_sources_data.sql);
+-- - its item_id is still a product-* item with a backend product in
+-- global_offer. This is deliberately looser than the product workflow's
+-- sources, which also need an embedding (linkage_item_sources_data.sql,
+-- preprocess.py) and a synchro subcategory (prepare_tables.py): a link must
+-- survive a lagging embedding DAG, or the offer, joined to that same missing
+-- embedding as a candidate, would lose its link for a run. Neither the
+-- offer's nor the product's subcategory is checked either;
 -- - it was not a tie between several products, when
 -- params.recompute_product_ties is true (to apply a new tie-break rule to the
 -- tied offers only, without recomputing every link).

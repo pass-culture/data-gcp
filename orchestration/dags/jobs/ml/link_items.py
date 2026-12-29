@@ -1,8 +1,10 @@
 import os
 from datetime import datetime, timedelta
+from typing import NamedTuple
 
 from airflow import DAG
 from airflow.models import Param
+from airflow.models.baseoperator import chain
 from airflow.operators.empty import EmptyOperator
 from airflow.providers.google.cloud.operators.bigquery import (
     BigQueryInsertJobOperator,
@@ -53,18 +55,13 @@ DAG_CONFIG = {
         "BASE": "data-gcp/jobs/ml_jobs/item_linkage/",
         "INPUT_SOURCES": "sources_data",
         "INPUT_CANDIDATES": "candidates_data",
+        # Read by every workflow's select step: same names as in
+        # jobs/ml_jobs/item_linkage/src/workflows/paths.py.
         "SOURCES_CLEAN": "sources_clean",
         "CANDIDATES_CLEAN": "candidates_clean",
-        "PRODUCT_SOURCES_READY": "product_sources_ready",
-        "PRODUCT_CANDIDATES_READY": "product_candidates_ready",
-        "OFFER_SOURCES_READY": "offer_sources_ready",
-        "OFFER_CANDIDATES_READY": "offer_candidates_ready",
-    },
-    "FILES": lambda linkage_type: {
-        "LINKAGE_CANDIDATES": f"linkage_candidates_{linkage_type}",
-        "LINKED": f"linked_{linkage_type}",
-        "UNMATCHED": f"unmatched_{linkage_type}",
-        "LINKED_W_ID": f"linked_{linkage_type}_w_id",  # for offers
+        # <run>/<workflow>/links: the output contract of a workflow, written by its
+        # assign_ids step (src/workflows/paths.py, src/common/contract.py).
+        "LINKS": "links",
     },
     "BIGQUERY": {
         "INPUT_SOURCES_TABLE": f"{DATE}_input_sources_table",
@@ -72,8 +69,8 @@ DAG_CONFIG = {
         # Written to tmp_<env> as {ts_nodash}_preserved_links. The SQL builds the
         # same name from params.preserved_links_table.
         "PRESERVED_LINKS_TABLE": "preserved_links",
-        "LINKED_PRODUCT_TABLE": "linked_product",
-        "LINKED_OFFER_TABLE": "linked_offer",
+        # sandbox_<env>.linked_<workflow>, one per entry of LINKAGE_WORKFLOWS.
+        "LINKED_TABLE_PREFIX": "linked_",
         "ITEM_MAPPING_TABLE": "item_offer_mapping",
     },
     "PARAMS": {
@@ -84,6 +81,34 @@ DAG_CONFIG = {
         "PRESERVABLE_LINK_METHODS": ["product_linkage"],
     },
 }
+
+
+class LinkageWorkflow(NamedTuple):
+    name: str
+    # Rank in build_mapping.sql: the lowest wins when an offer is linked twice.
+    # 0 is the preserved links.
+    priority: int
+    steps: list[str]
+
+
+# Run in this order: a workflow's candidates may include the offers a previous one
+# did not match (candidates.from_unmatched_of). name and steps must match
+# jobs/ml_jobs/item_linkage/configs/workflows/<name>.yaml: checked by the job's
+# tests and by .agents/skills/item-linkage-plan/scripts/check_constraints.py.
+LINKAGE_WORKFLOWS = [
+    LinkageWorkflow(
+        name="product",
+        priority=1,
+        steps=["select", "retrieve", "match", "assign_ids", "evaluate"],
+    ),
+    LinkageWorkflow(
+        name="offer_cluster",
+        priority=2,
+        steps=["select", "retrieve", "match", "cluster", "assign_ids", "evaluate"],
+    ),
+]
+# Steps that read parquet in batches.
+BATCHED_STEPS = {"select", "retrieve"}
 
 GCE_PARAMS = {
     "instance_name": f"linkage-item-{ENV_SHORT_NAME}",
@@ -107,6 +132,22 @@ DEFAULT_ARGS = {
 def build_path(base_path, sub_path):
     """Helper to build GCS/OS paths."""
     return os.path.join(base_path, sub_path)
+
+
+def step_command(step: str, workflow: str) -> str:
+    """Command of one workflow step on the VM: main.py <step> --workflow <name>."""
+    command = (
+        f"uv run python main.py {step} --workflow {workflow} "
+        f"--run-path {DAG_CONFIG['BASE_PATHS']['STORAGE']} "
+    )
+    if step in BATCHED_STEPS:
+        command += f"--batch-size {DAG_CONFIG['PARAMS']['BATCH_SIZE']} "
+    if step == "assign_ids":
+        # Used by id_from target workflows (product) only; ignored by the others.
+        command += (
+            "{{ '--recompute-product-ties' if params.recompute_product_ties else '' }}"
+        )
+    return command
 
 
 def create_ssh_task(task_id, command, instance_name, base_dir):
@@ -134,7 +175,7 @@ with DAG(
     template_searchpath=DAG_FOLDER,
     tags=[DAG_TAGS.DS.value, DAG_TAGS.VM.value],
     # Each run reads the mapping written by the previous run, and the sandbox
-    # tables linked_product / linked_offer are shared: never run two at once.
+    # tables linked_<workflow> are shared: never run two at once.
     max_active_runs=1,
     params={
         "branch": Param(
@@ -168,7 +209,7 @@ with DAG(
         ),
         # When true, preserved links flagged has_product_tie (the offer matched
         # several products with the same score) are recomputed as well, and
-        # link_items.py resolves every tie without preferring the previous
+        # assign_ids resolves every tie without preferring the previous
         # item_id. Use it after a change to the tie-break rule
         # (resolve_product_ties) instead of preserved_link_methods=[].
         "recompute_product_ties": Param(default=False, type="boolean"),
@@ -364,207 +405,46 @@ with DAG(
         )
 
     # ---------------------------------------------------------------------
-    # 5) PRODUCT WORKFLOW
+    # 5) LINKAGE WORKFLOWS: one task group per entry of LINKAGE_WORKFLOWS
     # ---------------------------------------------------------------------
-    with TaskGroup(
-        "product_workflow", tooltip="All tasks related to product linkage"
-    ) as product_workflow:
-        prepare_offer_to_product_candidates = create_ssh_task(
-            task_id="prepare_offer_to_product_candidates",
-            command="uv run python main.py prepare-tables "
-            "--linkage-type product "
-            f"--input-candidates-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['CANDIDATES_CLEAN'])}/data-*.parquet "
-            f"--output-candidates-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['PRODUCT_CANDIDATES_READY'])} "
-            f"--input-sources-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['SOURCES_CLEAN'])}/data-*.parquet "
-            f"--output-sources-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['PRODUCT_SOURCES_READY'])} "
-            f"--batch-size {DAG_CONFIG['PARAMS']['BATCH_SIZE']} ",
-            instance_name="{{ params.instance_name }}",
-            base_dir=DAG_CONFIG["DIRS"]["BASE"],
-        )
-
-        # 5.1) Build product semantic space
-        build_product_linkage_vector = create_ssh_task(
-            task_id="build_product_linkage_vector",
-            command="uv run python main.py retrieve build-index "
-            f"--input-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['PRODUCT_SOURCES_READY'])}/data-*.parquet "
-            f"--linkage-type product "
-            f"--batch-size {DAG_CONFIG['PARAMS']['BATCH_SIZE']} ",
-            instance_name="{{ params.instance_name }}",
-            base_dir=DAG_CONFIG["DIRS"]["BASE"],
-        )
-
-        # 5.2) Get product linkage candidates
-        get_product_linkage_candidates = create_ssh_task(
-            task_id="get_product_linkage_candidates",
-            command="uv run python main.py retrieve candidates "
-            f"--batch-size {DAG_CONFIG['PARAMS']['BATCH_SIZE']} "
-            f"--linkage-type product "
-            f"--input-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['PRODUCT_CANDIDATES_READY'])}/data-*.parquet "
-            f"--output-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('product')['LINKAGE_CANDIDATES'])} ",
-            instance_name="{{ params.instance_name }}",
-            base_dir=DAG_CONFIG["DIRS"]["BASE"],
-        )
-
-        # 5.3) Link products
-        link_products = create_ssh_task(
-            task_id="link_products",
-            command="uv run python main.py match "
-            "--linkage-type product "
-            f"--input-sources-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['PRODUCT_SOURCES_READY'])} "
-            f"--input-candidates-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['PRODUCT_CANDIDATES_READY'])} "
-            f"--linkage-candidates-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('product')['LINKAGE_CANDIDATES'])} "
-            f"--output-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('product')['LINKED'])} "
-            f"--unmatched-elements-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('product')['UNMATCHED'])} "
-            # On a tie, keep the oldest product instead of the previous item_id.
-            "{{ '--recompute-product-ties' if params.recompute_product_ties else '' }}",
-            instance_name="{{ params.instance_name }}",
-            base_dir=DAG_CONFIG["DIRS"]["BASE"],
-        )
-
-        # 5.4) Load linked product into BigQuery
-        load_linked_product_into_bq = GCSToBigQueryOperator(
-            project_id=GCP_PROJECT_ID,
-            task_id="load_linked_product_into_bq",
-            bucket=ML_BUCKET_TEMP,
-            source_objects=f"""{
-                build_path(
-                    DAG_CONFIG["BASE_PATHS"]["GCS_FOLDER"],
-                    DAG_CONFIG["FILES"]("product")["LINKED"],
+    workflow_groups = []
+    for workflow in LINKAGE_WORKFLOWS:
+        with TaskGroup(
+            workflow.name, tooltip=f"{workflow.name} linkage workflow"
+        ) as workflow_group:
+            tasks = []
+            for step in workflow.steps:
+                tasks.append(
+                    create_ssh_task(
+                        task_id=step,
+                        command=step_command(step, workflow.name),
+                        instance_name="{{ params.instance_name }}",
+                        base_dir=DAG_CONFIG["DIRS"]["BASE"],
+                    )
                 )
-            }/data.parquet""",
-            destination_project_dataset_table=(
-                f"{BIGQUERY_SANDBOX_DATASET}.{DAG_CONFIG['BIGQUERY']['LINKED_PRODUCT_TABLE']}"
-            ),
-            source_format="PARQUET",
-            write_disposition="WRITE_TRUNCATE",
-            autodetect=True,
-        )
+                if step == "assign_ids":
+                    # The output contract goes to BigQuery before evaluate runs.
+                    tasks.append(
+                        GCSToBigQueryOperator(
+                            project_id=GCP_PROJECT_ID,
+                            task_id="load_links_into_bq",
+                            bucket=ML_BUCKET_TEMP,
+                            source_objects=build_path(
+                                DAG_CONFIG["BASE_PATHS"]["GCS_FOLDER"],
+                                f"{workflow.name}/{DAG_CONFIG['DIRS']['LINKS']}/data.parquet",
+                            ),
+                            destination_project_dataset_table=(
+                                f"{BIGQUERY_SANDBOX_DATASET}."
+                                f"{DAG_CONFIG['BIGQUERY']['LINKED_TABLE_PREFIX']}{workflow.name}"
+                            ),
+                            source_format="PARQUET",
+                            write_disposition="WRITE_TRUNCATE",
+                            autodetect=True,
+                        )
+                    )
+            chain(*tasks)
+        workflow_groups.append(workflow_group)
 
-        # 5.5) Evaluate product linkage (optional, if you want it in the same group)
-        evaluate_product = create_ssh_task(
-            task_id="evaluate_product_linkage",
-            command="uv run python main.py evaluate "
-            f"--input-candidates-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['PRODUCT_CANDIDATES_READY'])} "
-            f"--linkage-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('product')['LINKED'])} "
-            "--linkage-type product ",
-            instance_name="{{ params.instance_name }}",
-            base_dir=DAG_CONFIG["DIRS"]["BASE"],
-        )
-
-        # Set product-workflow sequence
-        (
-            prepare_offer_to_product_candidates
-            >> build_product_linkage_vector
-            >> get_product_linkage_candidates
-            >> link_products
-            >> load_linked_product_into_bq
-            >> evaluate_product
-        )
-
-    # ---------------------------------------------------------------------
-    # 6) OFFER WORKFLOW
-    # ---------------------------------------------------------------------
-    with TaskGroup(
-        "offer_workflow", tooltip="All tasks related to offer linkage"
-    ) as offer_workflow:
-        prepare_offer_to_offer_candidates = create_ssh_task(
-            task_id="prepare_offer_to_offer_candidates",
-            command="uv run python main.py prepare-tables "
-            "--linkage-type offer "
-            f"--input-candidates-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['CANDIDATES_CLEAN'])}/data-*.parquet "
-            f"--output-candidates-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['OFFER_CANDIDATES_READY'])} "
-            f"--batch-size {DAG_CONFIG['PARAMS']['BATCH_SIZE']} "
-            f"--unmatched-elements-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('product')['UNMATCHED'])} ",
-            instance_name="{{ params.instance_name }}",
-            base_dir=DAG_CONFIG["DIRS"]["BASE"],
-        )
-        # 6.1) Build offer semantic space
-        build_offer_linkage_vector = create_ssh_task(
-            task_id="build_offer_linkage_vector",
-            command="uv run python main.py retrieve build-index "
-            f"--input-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['OFFER_CANDIDATES_READY'])}/data-*.parquet "
-            f"--linkage-type offer "
-            f"--batch-size {DAG_CONFIG['PARAMS']['BATCH_SIZE']} ",
-            instance_name="{{ params.instance_name }}",
-            base_dir=DAG_CONFIG["DIRS"]["BASE"],
-        )
-
-        # 6.2) Get offer linkage candidates
-        get_offer_linkage_candidates = create_ssh_task(
-            task_id="get_offer_linkage_candidates",
-            command="uv run python main.py retrieve candidates "
-            f"--batch-size {DAG_CONFIG['PARAMS']['BATCH_SIZE']} "
-            f"--linkage-type offer "
-            f"--input-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['OFFER_CANDIDATES_READY'])}/data-*.parquet "
-            f"--output-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('offer')['LINKAGE_CANDIDATES'])} ",
-            instance_name="{{ params.instance_name }}",
-            base_dir=DAG_CONFIG["DIRS"]["BASE"],
-        )
-
-        # 6.3) Link offers
-        link_offers = create_ssh_task(
-            task_id="link_offers",
-            command="uv run python main.py match "
-            "--linkage-type offer "
-            f"--input-sources-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['OFFER_CANDIDATES_READY'])} "
-            f"--input-candidates-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['OFFER_CANDIDATES_READY'])} "
-            f"--linkage-candidates-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('offer')['LINKAGE_CANDIDATES'])} "
-            f"--output-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('offer')['LINKED'])} "
-            f"--unmatched-elements-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('offer')['UNMATCHED'])} ",
-            instance_name="{{ params.instance_name }}",
-            base_dir=DAG_CONFIG["DIRS"]["BASE"],
-        )
-
-        # 6.4) Assign IDs to newly linked offers
-        assign_linked_ids = create_ssh_task(
-            task_id="assign_linked_ids",
-            command="uv run python main.py cluster "
-            f"--input-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('offer')['LINKED'])} "
-            f"--output-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('offer')['LINKED_W_ID'])} ",
-            instance_name="{{ params.instance_name }}",
-            base_dir=DAG_CONFIG["DIRS"]["BASE"],
-        )
-
-        # 6.5) Load linked offers into BigQuery
-        load_linked_offer_into_bq = GCSToBigQueryOperator(
-            project_id=GCP_PROJECT_ID,
-            task_id="load_linked_offer_into_bq",
-            bucket=ML_BUCKET_TEMP,
-            source_objects=f"""{
-                build_path(
-                    DAG_CONFIG["BASE_PATHS"]["GCS_FOLDER"],
-                    DAG_CONFIG["FILES"]("offer")["LINKED_W_ID"],
-                )
-            }/data.parquet""",
-            destination_project_dataset_table=(
-                f"{BIGQUERY_SANDBOX_DATASET}.{DAG_CONFIG['BIGQUERY']['LINKED_OFFER_TABLE']}"
-            ),
-            source_format="PARQUET",
-            write_disposition="WRITE_TRUNCATE",
-            autodetect=True,
-        )
-
-        # 6.6) Evaluate offer linkage (optional, if you want it in the same group)
-        evaluate_offer = create_ssh_task(
-            task_id="evaluate_offer_linkage",
-            command="uv run python main.py evaluate "
-            f"--input-candidates-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['OFFER_CANDIDATES_READY'])} "
-            f"--linkage-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('offer')['LINKED_W_ID'])} "
-            "--linkage-type offer ",
-            instance_name="{{ params.instance_name }}",
-            base_dir=DAG_CONFIG["DIRS"]["BASE"],
-        )
-
-        # Set offer-workflow sequence
-        (
-            prepare_offer_to_offer_candidates
-            >> build_offer_linkage_vector
-            >> get_offer_linkage_candidates
-            >> link_offers
-            >> assign_linked_ids
-            >> load_linked_offer_into_bq
-            >> evaluate_offer
-        )
     # - ---------------------------------------------------------------------
     #  7) Export item mapping to BigQuery
     # ---------------------------------------------------------------------
@@ -585,6 +465,11 @@ with DAG(
         params={
             "ml_linkage_dataset": BIGQUERY_ML_LINKAGE_DATASET,
             "preserved_links_table": DAG_CONFIG["BIGQUERY"]["PRESERVED_LINKS_TABLE"],
+            "linked_table_prefix": DAG_CONFIG["BIGQUERY"]["LINKED_TABLE_PREFIX"],
+            "linkage_workflows": [
+                {"name": workflow.name, "priority": workflow.priority}
+                for workflow in LINKAGE_WORKFLOWS
+            ],
         },
     )
 
@@ -609,12 +494,9 @@ with DAG(
         >> process_data_group
     )
 
-    # product_workflow starts after we process data
-    process_data_group >> product_workflow
-
-    # offer_workflow also depends on the product workflow’s “link_products”
-    # to have the unmatched product ready. We can chain them here:
-    product_workflow >> offer_workflow
+    # Workflows run one after the other, in LINKAGE_WORKFLOWS order: a workflow may
+    # read the unmatched offers of the previous one (candidates.from_unmatched_of).
+    chain(process_data_group, *workflow_groups, export_item_mapping)
 
     # then stop GCE and end
-    offer_workflow >> export_item_mapping >> gce_instance_stop >> end
+    export_item_mapping >> gce_instance_stop >> end

@@ -1,14 +1,19 @@
 -- One row per offer: the link kept is the one with the lowest link_priority.
 -- link_method records the heuristic that produced the link; the item_id prefix
 -- records the target type (product-*, item_cluster_*, ...).
--- | link_method      | heuristic                                  | priority |
--- | (carried over)   | this run's preserved links                 | 0        |
--- | product_linkage  | ML product workflow (linked_product)       | 1        |
--- | offer_clustering | ML offer workflow (linked_offer)           | 2        |
+-- | link_method      | heuristic                                    | priority |
+-- | (carried over)   | this run's preserved links                   | 0        |
+-- | product_linkage  | product workflow (linked_product)            | 1        |
+-- | offer_clustering | offer_cluster workflow (linked_offer_cluster) | 2        |
+-- Workflow rows come from sandbox.linked_<workflow>, one table per entry of the
+-- DAG's LINKAGE_WORKFLOWS (params.linkage_workflows: name and priority). Each
+-- table holds the workflow's output contract (offer_id, item_id, link_method,
+-- has_product_tie: jobs/ml_jobs/item_linkage/src/common/contract.py), and
+-- link_method is set by the workflow config.
 -- Priority 0 is a safety net: preserved offers were left out of the candidates
 -- pool, so in practice they never appear in this run's links.
--- Each branch has one row per offer: product ties are resolved by
--- link_items.py (resolve_product_ties: previous item_id, then the oldest
+-- Each branch has one row per offer: product ties are resolved by the
+-- assign_ids step (resolve_product_ties: previous item_id, then the oldest
 -- product), and clusters give one cluster per offer. The final order by
 -- l.item_id only keeps the query deterministic.
 -- linked_at is the date the offer was first linked to its item_id: carried
@@ -20,7 +25,7 @@
 -- last completed one, so it uses logical_date, its trigger time. max picks the
 -- right one in both cases (same pattern as artist_wikidata_dump.py).
 -- has_product_tie flags an offer matched to several products with the same
--- score, i.e. a link picked by the tie-break: set by link_items.py, carried
+-- score, i.e. a link picked by the tie-break: set by assign_ids, carried
 -- over for preserved links, false for clusters. The DAG param
 -- recompute_product_ties recomputes only these offers.
 -- prev is the previous run's mapping, read for linked_at before this query
@@ -38,24 +43,18 @@ with
             has_product_tie
         from
             `{{ bigquery_tmp_dataset }}.{{ ts_nodash }}_{{ params.preserved_links_table }}`
-        union all
-        select
-            item_id_synchro as item_id,
-            replace(item_id_candidate, 'offer-', '') as offer_id,
-            'product_linkage' as link_method,
-            1 as link_priority,
-            cast(null as date) as linked_at,
-            has_product_tie
-        from `{{ bigquery_sandbox_dataset }}.linked_product`
-        union all
-        select
-            new_item_id as item_id,
-            replace(item_id_candidate, 'offer-', '') as offer_id,
-            'offer_clustering' as link_method,
-            2 as link_priority,
-            cast(null as date) as linked_at,
-            false as has_product_tie
-        from `{{ bigquery_sandbox_dataset }}.linked_offer`
+        {% for workflow in params.linkage_workflows %}
+            union all
+            select
+                item_id,
+                offer_id,
+                link_method,
+                {{ workflow.priority }} as link_priority,
+                cast(null as date) as linked_at,
+                has_product_tie
+            from
+                `{{ bigquery_sandbox_dataset }}.{{ params.linked_table_prefix }}{{ workflow.name }}`
+        {% endfor %}
     ),
     previous_mapping as (
         select offer_id, item_id, linked_at

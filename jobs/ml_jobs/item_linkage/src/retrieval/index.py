@@ -90,7 +90,18 @@ def run(
     linkage_type: str,
     batch_size: int,
 ) -> None:
-    """Run the retrieve build-index step. Options and their defaults: cli/retrieve.py."""
+    """
+    Create the LanceDB table
+
+    This function:
+      1) Downloads and prepares the table from the specified input path.
+      2) Creates the LanceDB table with the specified linkage type.
+
+    Args:
+        input_path (str): The GCS path to the parquet file.
+        linkage_type (str): The type of linkage to perform.
+        batch_size (int): The batch size for reading the parquet file.
+    """
     logger.info("Download and prepare table...")
     total_count = 0
     for chunk in read_parquet_in_batches_gcs(input_path, batch_size):

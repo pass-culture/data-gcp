@@ -49,7 +49,18 @@ def run(
     input_path: str,
     output_path: str,
 ) -> None:
-    """Run the cluster step. Options and their defaults: cli/cluster.py."""
+    """
+    Build a graph, assign IDs, and post-process the results.
+
+    This function:
+      1) Builds a graph and assigns IDs to the linked offers.
+      3) Post-processes the graph matching results.
+      4) Saves the cleaned results to the specified output path.
+
+    Args:
+        input_path (str): The GCS path to the input parquet file containing linked offers.
+        output_path (str): The GCS path to save the output parquet file with processed results.
+    """
     linked_offers = read_parquet_files_from_gcs_directory(input_path)
     logger.info(f"linked_offers: {linked_offers.columns}")
 

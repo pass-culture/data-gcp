@@ -117,7 +117,21 @@ def run(
     input_path: str,
     output_path: str,
 ) -> None:
-    """Run the retrieve candidates step. Options and their defaults: cli/retrieve.py."""
+    """
+    Generate semantic candidates for linkage,
+
+    This function:
+      1) Loads a semantic model based on the specified linkage type.
+      2) Reads the input data in chunks of size batch_size.
+      3) Generates semantic candidates using the model.
+      4) Saves or uploads the resulting data to the specified output path.
+
+    Args:
+        batch_size (int): The size of each batch for reading the input data.
+        linkage_type (str): The type of linkage (e.g., for different model behaviors).
+        input_path (str): The path to the table or file containing input data.
+        output_path (str): The path where the output table will be saved.
+    """
     model = load_model(MODEL_PATH, linkage_type)
 
     tqdm.pandas()

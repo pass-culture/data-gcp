@@ -139,7 +139,13 @@ def run(
     output_path: str,
     batch_size: int,
 ):
-    """Run the preprocess step. Options and their defaults: cli/preprocess.py."""
+    """
+    Process the input catalog in batches: clean the tables and L2-normalize the embeddings.
+    Args:
+        input_path (str): Path to the input catalog.
+        output_path (str): Path to save the processed catalog.
+        batch_size (int): Number of rows to process per chunk when reading the Parquet file.
+    """
     for i, chunk in enumerate(read_parquet_in_batches_gcs(input_path, batch_size)):
         logger.info(f"Processing chunk {i + 1}...")
         clean_catalog = preprocess_catalog(chunk)

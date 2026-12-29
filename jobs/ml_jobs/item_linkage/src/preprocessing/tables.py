@@ -75,7 +75,26 @@ def run(
     batch_size: int,
     unmatched_elements_path: Optional[str],
 ):
-    """Run the prepare-tables step. Options and their defaults: cli/prepare_tables.py."""
+    """
+    Prepare tables for the specified linkage type by reading input data,
+    processing offers and sources, and optionally merging unmatched elements.
+
+    This function:
+      1) Reads the necessary Parquet data from the given input paths.
+      2) Processes or transforms the data as needed for the specified linkage type.
+      3) Saves or returns the resulting tables in the specified output paths.
+      4) Optionally handles unmatched elements if provided.
+
+    Args:
+        linkage_type (str): The type of linkage to prepare tables for.
+        input_offers_path (str, optional): Path to the input offers catalog.
+        output_offers_path (str, optional): Path where processed offers are saved.
+        input_sources_path (str, optional): Path to the input catalog.
+        output_sources_path (str, optional): Path to save the processed catalog.
+        batch_size (int): The number of rows to read per batch from Parquet.
+        unmatched_elements_path (str, optional): Path to any unmatched elements to be handled.
+
+    """
     logger.info(f"Preparing tables for {linkage_type} linkage...")
 
     logger.info("Processing candidates...")

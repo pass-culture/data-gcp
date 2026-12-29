@@ -141,6 +141,23 @@ class MetabaseClient:
         return str(result.get("error") or result.get("status"))
 
     @_RETRY
+    def run_query(self, dataset_query: dict) -> str | None:
+        """Execute a query without saving it in any card.
+
+        Args:
+            dataset_query: The query, in the format of a card's ``dataset_query``.
+
+        Returns:
+            None when the query completes, otherwise the error message.
+        """
+        response = self.session.post(f"{self.host}/api/dataset", json=dataset_query)
+        response.raise_for_status()
+        result = response.json()
+        if result.get("status") == "completed":
+            return None
+        return str(result.get("error") or result.get("status"))
+
+    @_RETRY
     def get_table_metadata(self, table_id: int) -> Table:
         """Fetch table metadata including fields.
 

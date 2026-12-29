@@ -373,6 +373,33 @@ def migrate(
         raise typer.Exit(code=1)
 
 
+def _find_broken_rewrites(client: MetabaseClient, cards: dict[int, Card]) -> list[int]:
+    """Run each rewritten query through Metabase, nothing saved. Return the IDs of the cards that fail.
+
+    A card that already fails in its current version is reported as such and not counted.
+    """
+    broken: list[int] = []
+    for card_id, card in cards.items():
+        if card.dataset_query is None:
+            continue
+        try:
+            error = client.run_query(card.dataset_query.model_dump(mode="json", by_alias=True))
+            if error is None:
+                logger.info("✓ Card %d: rewritten query runs", card_id)
+            elif client.run_card(card_id) is not None:
+                logger.warning("Card %d already fails before migration: %s", card_id, error)
+            else:
+                logger.error("✗ Card %d: rewritten query fails: %s", card_id, error)
+                broken.append(card_id)
+        except Exception as e:
+            logger.error("✗ Card %d: could not be checked: %s", card_id, e)
+            broken.append(card_id)
+
+    if cards:
+        logger.info("Query check: %d rewritten cards, %d broken %s", len(cards), len(broken), broken)
+    return broken
+
+
 def _load_tables_to_migrate(tables_file: str) -> TablesToMigrate:
     """Load, validate and resolve ``{env}`` in the tables-to-migrate JSON."""
     tables_path = Path(tables_file)

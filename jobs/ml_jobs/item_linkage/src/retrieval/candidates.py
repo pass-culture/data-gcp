@@ -12,7 +12,6 @@ from src.common.io import (
 from src.constants import (
     BATCH_SIZE_RETRIEVAL,
     MODEL_PATH,
-    RETRIEVAL_FILTERS,
     SEMAPHORE_RETRIEVAL,
 )
 from src.retrieval.semantic_space import SemanticSpace
@@ -20,19 +19,22 @@ from src.retrieval.semantic_space import SemanticSpace
 search_semaphore = asyncio.Semaphore(SEMAPHORE_RETRIEVAL)
 
 
-def load_model(model_path: str, linkage_type: str) -> SemanticSpace:
+def load_model(
+    model_path: str, table_name: str, distance_upper_bound: float
+) -> SemanticSpace:
     """
     Load the SemanticSpace model from the given path.
 
     Args:
         model_path (str): Path to the model.
-        linkage_type (str): Type of linkage to perform.
+        table_name (str): The LanceDB table, named after the workflow.
+        distance_upper_bound (float): Cosine-distance ceiling of the search.
 
     Returns:
         SemanticSpace: The loaded model.
     """
     logger.info("Loading model...")
-    model = SemanticSpace(model_path, linkage_type)
+    model = SemanticSpace(model_path, table_name, distance_upper_bound)
     logger.info("Model loaded.")
     return model
 
@@ -62,7 +64,7 @@ async def limited_search(model, vector, filters):
 
 
 async def generate_semantic_candidates(
-    model: SemanticSpace, data: pd.DataFrame
+    model: SemanticSpace, data: pd.DataFrame, filters: list[str]
 ) -> pd.DataFrame:
     """
     Generate semantic candidates for the given data using the SemanticSpace model.
@@ -70,6 +72,7 @@ async def generate_semantic_candidates(
     Args:
         model (SemanticSpace): The model to use for generating semantic candidates.
         data (pd.DataFrame): The data to generate semantic candidates for.
+        filters (list[str]): The retrieval filters, matched exactly.
 
     Returns:
         pd.DataFrame: The semantic candidates.
@@ -85,7 +88,7 @@ async def generate_semantic_candidates(
             limited_search(
                 model=model,
                 vector=row.vector,
-                filters=build_filter_dict(row, RETRIEVAL_FILTERS),
+                filters=build_filter_dict(row, filters),
             )
         )
 
@@ -110,10 +113,12 @@ async def generate_semantic_candidates(
     return pd.concat(linkage)
 
 
-def run(
+def search_candidates(
     *,
     batch_size: int,
-    linkage_type: str,
+    table_name: str,
+    filters: list[str],
+    distance_upper_bound: float,
     input_path: str,
     output_path: str,
 ) -> None:
@@ -121,18 +126,20 @@ def run(
     Generate semantic candidates for linkage,
 
     This function:
-      1) Loads a semantic model based on the specified linkage type.
+      1) Loads the semantic model: the LanceDB table of the workflow.
       2) Reads the input data in chunks of size batch_size.
       3) Generates semantic candidates using the model.
       4) Saves or uploads the resulting data to the specified output path.
 
     Args:
         batch_size (int): The size of each batch for reading the input data.
-        linkage_type (str): The type of linkage (e.g., for different model behaviors).
+        table_name (str): The LanceDB table, named after the workflow.
+        filters (list[str]): The retrieval filters, matched exactly.
+        distance_upper_bound (float): Cosine-distance ceiling of the search.
         input_path (str): The path to the table or file containing input data.
         output_path (str): The path where the output table will be saved.
     """
-    model = load_model(MODEL_PATH, linkage_type)
+    model = load_model(MODEL_PATH, table_name, distance_upper_bound)
 
     tqdm.pandas()
     linkage_by_chunk = []
@@ -140,7 +147,9 @@ def run(
     async def process_chunks():
         for chunk in tqdm(read_parquet_in_batches_gcs(input_path, batch_size)):
             logger.info(f"chunk length: {len(chunk)} ")
-            linkage_candidates_chunk = await generate_semantic_candidates(model, chunk)
+            linkage_candidates_chunk = await generate_semantic_candidates(
+                model, chunk, filters
+            )
             logger.info(
                 f"linkage_candidates_chunk length: {len(linkage_candidates_chunk)} "
             )

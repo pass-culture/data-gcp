@@ -1,25 +1,29 @@
 import random
 from unittest.mock import patch
 
+import networkx as nx
 import pandas as pd
 
 from src.clustering.graph import (
-    build_graph_and_assign_ids,
+    COMPONENT_COLUMN,
+    build_clusters,
+    label_components,
     post_process_graph_matching,
 )
-from src.identity.ids import assign_cluster_id
+from src.identity.ids import assign_cluster_id, assign_cluster_ids
+
+MIN_EDGES = 2  # clustering.min_edges of configs/workflows/offer_cluster.yaml
 
 
 def _cluster_ids(edges: list[tuple[str, str]]) -> dict[str, str]:
-    """Run the clustering on edges and return {item_id: cluster_id} for all members."""
+    """Run cluster then assign_ids on edges and return {item_id: cluster_id} for all members."""
     linked_offers = pd.DataFrame(
         edges, columns=["item_id_synchro", "item_id_candidate"]
     )
-    result = build_graph_and_assign_ids(linked_offers)
-    return {
-        **dict(zip(result["item_id_synchro"], result["new_item_id"])),
-        **dict(zip(result["item_id_candidate"], result["new_item_id"])),
-    }
+    result = assign_cluster_ids(
+        build_clusters(linked_offers, MIN_EDGES), COMPONENT_COLUMN
+    )
+    return dict(zip(result["item_id_candidate"], result["new_item_id"]))
 
 
 class TestAssignClusterId:
@@ -79,8 +83,8 @@ class TestDeterministicClusterIds:
         assert set(ids.values()) == {"item_cluster_o10"}
 
 
-class TestBuildGraphAndAssignIds:
-    def test_connected_items_share_a_cluster_id(self):
+class TestLabelComponents:
+    def test_connected_items_share_a_component(self):
         # s1-c1 and s2-c1 are connected through c1 -> same cluster.
         linked_offers = pd.DataFrame(
             {
@@ -88,9 +92,8 @@ class TestBuildGraphAndAssignIds:
                 "item_id_candidate": ["c1", "c1"],
             }
         )
-        result = build_graph_and_assign_ids(linked_offers)
-        assert result["new_item_id"].nunique() == 1
-        assert result["new_item_id"].iloc[0].startswith("item_cluster_")
+        result = label_components(linked_offers, MIN_EDGES)
+        assert result[COMPONENT_COLUMN].nunique() == 1
 
     def test_singleton_clusters_are_dropped(self):
         # s3-c3 forms an isolated pair whose cluster only spans one synchro row.
@@ -100,7 +103,7 @@ class TestBuildGraphAndAssignIds:
                 "item_id_candidate": ["c1", "c1", "c3"],
             }
         )
-        result = build_graph_and_assign_ids(linked_offers)
+        result = label_components(linked_offers, MIN_EDGES)
         assert result["item_id_synchro"].tolist() == ["s1", "s2"]
 
     def test_self_links_are_dropped(self):
@@ -110,7 +113,7 @@ class TestBuildGraphAndAssignIds:
                 "item_id_candidate": ["c1", "c1", "x1"],
             }
         )
-        result = build_graph_and_assign_ids(linked_offers)
+        result = label_components(linked_offers, MIN_EDGES)
         assert "x1" not in result["item_id_synchro"].tolist()
 
 
@@ -123,7 +126,7 @@ class TestPostProcessGraphMatching:
                 "new_item_id": ["item_cluster_0", "item_cluster_1"],
             }
         )
-        result = post_process_graph_matching(linked)
+        result = post_process_graph_matching(linked, "new_item_id")
         assert "x1" not in result["item_id_candidate"].tolist()
 
     def test_melts_synchro_and_candidate_into_single_column(self):
@@ -134,8 +137,57 @@ class TestPostProcessGraphMatching:
                 "new_item_id": ["item_cluster_0", "item_cluster_0"],
             }
         )
-        result = post_process_graph_matching(linked)
+        result = post_process_graph_matching(linked, "new_item_id")
         assert set(result.columns) == {"item_id_candidate", "new_item_id"}
         # s1, s2 (synchro side) + c1 (candidate side, deduplicated).
         assert sorted(result["item_id_candidate"].tolist()) == ["c1", "s1", "s2"]
         assert result["new_item_id"].nunique() == 1
+
+
+def _pre_split_clustering(linked_offers: pd.DataFrame) -> pd.DataFrame:
+    """The cluster step as it was before the cluster / assign_ids split (reference)."""
+    G = nx.Graph()
+    G.add_edges_from(
+        linked_offers[["item_id_synchro", "item_id_candidate"]].values.tolist()
+    )
+    offer_id_mapping = {}
+    for component in nx.connected_components(G):
+        cluster_id = assign_cluster_id(component)
+        for offer_id in component:
+            offer_id_mapping[offer_id] = cluster_id
+    with_id = linked_offers.assign(
+        new_item_id=linked_offers["item_id_synchro"].map(offer_id_mapping)
+    )
+    counts = with_id.groupby("new_item_id")["new_item_id"].transform("size")
+    clean = post_process_graph_matching(with_id[counts > 1], "new_item_id")
+    return clean.merge(
+        linked_offers[[c for c in linked_offers.columns if c.endswith("candidate")]],
+        on=["item_id_candidate"],
+        how="left",
+    ).drop_duplicates()
+
+
+class TestSplitMatchesPreSplitClustering:
+    @staticmethod
+    def _random_pairs(seed: int) -> pd.DataFrame:
+        rng = random.Random(seed)
+        offers = [f"offer-{n}" for n in rng.sample(range(1, 400), 60)]
+        pairs = [(o, o) for o in offers]  # each candidate finds itself
+        pairs += [(rng.choice(offers), rng.choice(offers)) for _ in range(70)]
+        pairs = list(dict.fromkeys(pairs))  # match drops duplicate pairs
+        rng.shuffle(pairs)
+        frame = pd.DataFrame(pairs, columns=["item_id_synchro", "item_id_candidate"])
+        return frame.assign(
+            offer_subcategory_id_candidate=frame["item_id_candidate"].map(
+                lambda o: f"SUBCAT_{int(o.split('-')[1]) % 3}"
+            )
+        )
+
+    def test_same_rows_on_random_graphs(self):
+        for seed in range(25):
+            pairs = self._random_pairs(seed)
+            expected = _pre_split_clustering(pairs).reset_index(drop=True)
+            result = assign_cluster_ids(
+                build_clusters(pairs, MIN_EDGES), COMPONENT_COLUMN
+            ).reset_index(drop=True)
+            pd.testing.assert_frame_equal(result, expected)

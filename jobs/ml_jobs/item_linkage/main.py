@@ -1,24 +1,27 @@
 """Entry point of the item_linkage job: python main.py <command> [options].
 
-Each command is the typer app of one cli/<module>.py, with the options of the
-script it replaces. Only the requested module is imported, so a command does not
-load the heavy dependencies of the others (LanceDB, MLflow, matplotlib...).
+`preprocess` runs once for every workflow. Every other command is a workflow step,
+named as in the `steps` of configs/workflows/*.yaml and of the DAG's
+LINKAGE_WORKFLOWS: python main.py <step> --workflow <name> --run-path <gs://...>.
+Each command is the typer app of one cli/<module>.py. Only the requested module is
+imported, so a command does not load the heavy dependencies of the others
+(LanceDB, MLflow, matplotlib...).
 """
 
 import importlib
 import sys
 from pathlib import Path
 
-# command -> loader of its cli module, one per pipeline step (plan section 5).
+# command -> loader of its cli module, one per pipeline step (src.config.STEPS).
 # Each loader imports a literal module name, so the import stays lazy and no user
-# input ever reaches import_module. `retrieve` has two subcommands: build-index and
-# candidates.
+# input ever reaches import_module.
 COMMANDS = {
     "preprocess": lambda: importlib.import_module("cli.preprocess"),
-    "prepare-tables": lambda: importlib.import_module("cli.prepare_tables"),
+    "select": lambda: importlib.import_module("cli.select"),
     "retrieve": lambda: importlib.import_module("cli.retrieve"),
     "match": lambda: importlib.import_module("cli.match"),
     "cluster": lambda: importlib.import_module("cli.cluster"),
+    "assign_ids": lambda: importlib.import_module("cli.assign_ids"),
     "evaluate": lambda: importlib.import_module("cli.evaluate"),
 }
 

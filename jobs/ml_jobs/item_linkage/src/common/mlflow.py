@@ -6,7 +6,13 @@ import google.auth
 import mlflow
 from google.cloud import iam_credentials_v1
 
-from src.constants import MLFLOW_URI, SA_ACCOUNT
+from src.constants import (
+    EXPERIMENT_NAME,
+    MLFLOW_RUN_ID_FILENAME,
+    MLFLOW_URI,
+    RUN_NAME,
+    SA_ACCOUNT,
+)
 
 
 def generate_jwt_payload(service_account_email: str, resource_url: str) -> str:
@@ -88,3 +94,26 @@ def get_mlflow_experiment(experiment_name: str):
         mlflow.create_experiment(name=experiment_name)
         experiment = mlflow.get_experiment_by_name(experiment_name)
     return experiment
+
+
+def log_params_to_run(params: dict) -> None:
+    """Log params to the run's MLflow run, creating it on the first call.
+
+    The steps of one DAG run share an MLflow run: its id is kept in <MLFLOW_RUN_ID_FILENAME>.txt on the VM,
+    written by the first step that logs and read by the next ones (and by evaluate).
+    """
+    connect_remote_mlflow()
+    experiment = get_mlflow_experiment(EXPERIMENT_NAME)
+    run_id_file = f"{MLFLOW_RUN_ID_FILENAME}.txt"
+    if os.path.exists(run_id_file):
+        with open(run_id_file, mode="r") as file:
+            run_id = file.read()
+    else:
+        run_id = None
+    with mlflow.start_run(
+        experiment_id=experiment.experiment_id, run_name=RUN_NAME, run_id=run_id
+    ):
+        run_id = mlflow.active_run().info.run_id
+        with open(run_id_file, mode="w") as file:
+            file.write(run_id)
+        mlflow.log_params(params=params)

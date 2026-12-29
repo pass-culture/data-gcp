@@ -1,48 +1,23 @@
-"""Retrieval commands: build-index (LanceDB index of the targets) and candidates (ANN search)."""
-
 import typer
 
+from cli.workflow import RUN_PATH_OPTION, WORKFLOW_OPTION, load
 from src.constants import PARQUET_BATCH_SIZE
-from src.retrieval.candidates import run as run_candidates
-from src.retrieval.index import run as run_build_index
+from src.workflows.retrieve import run
 
 app = typer.Typer()
 
 
-@app.command("build-index", help=run_build_index.__doc__)
-def build_index(
-    input_path: str = typer.Option(
-        default=...,
-        help="GCS parquet path",
-    ),
-    linkage_type: str = typer.Option(
-        default="product", help="Type of linkage to perform"
-    ),
+@app.command(help=run.__doc__)
+def main(
+    workflow: str = WORKFLOW_OPTION,
+    run_path: str = RUN_PATH_OPTION,
     batch_size: int = typer.Option(
         default=PARQUET_BATCH_SIZE,
-        help="Batch size for reading the parquet file",
+        help="Batch size for reading the parquet files",
     ),
 ) -> None:
-    run_build_index(
-        input_path=input_path,
-        linkage_type=linkage_type,
-        batch_size=batch_size,
-    )
-
-
-@app.command("candidates", help=run_candidates.__doc__)
-def candidates(
-    batch_size: int = typer.Option(default=..., help="Batch size"),
-    linkage_type: str = typer.Option(default=..., help="Linkage type"),
-    input_path: str = typer.Option(default=..., help="Input table path"),
-    output_path: str = typer.Option(default=..., help="Output table path"),
-) -> None:
-    run_candidates(
-        batch_size=batch_size,
-        linkage_type=linkage_type,
-        input_path=input_path,
-        output_path=output_path,
-    )
+    config, paths = load(workflow, run_path)
+    run(config=config, paths=paths, batch_size=batch_size)
 
 
 if __name__ == "__main__":

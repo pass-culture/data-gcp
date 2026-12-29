@@ -7,17 +7,19 @@ from src.constants import (
     DETAIL_COLUMNS,
     N_PROBES,
     REFINE_FACTOR,
-    SEMANTIC_RETRIEVAL_UPPER_BOUND,
 )
 
 DEFAULTS = ["_distance"]
 
 
 class SemanticSpace:
-    def __init__(self, model_path: str, linkage_type: str) -> None:
+    def __init__(
+        self, model_path: str, table_name: str, distance_upper_bound: float
+    ) -> None:
         self.uri = model_path
+        self.distance_upper_bound = distance_upper_bound
         self.db = asyncio.run(self.connect_db())
-        self.table = asyncio.run(self.open_table(linkage_type))
+        self.table = asyncio.run(self.open_table(table_name))
         # LanceDB caps ANN queries at 10 results by default; use the table size as
         # the limit so only the distance upper bound filters the neighbors.
         self.row_count = asyncio.run(self.table.count_rows())
@@ -25,8 +27,8 @@ class SemanticSpace:
     async def connect_db(self):
         return await connect_async(self.uri)
 
-    async def open_table(self, linkage_type: str):
-        return await self.db.open_table(linkage_type)
+    async def open_table(self, table_name: str):
+        return await self.db.open_table(table_name)
 
     def build_filter(self, filters: dict) -> str:
         def predicate(k, v):
@@ -54,7 +56,7 @@ class SemanticSpace:
             .nprobes(N_PROBES)
             .refine_factor(REFINE_FACTOR)
             .select(columns=DETAIL_COLUMNS + DEFAULTS)
-            .distance_range(upper_bound=SEMANTIC_RETRIEVAL_UPPER_BOUND)
+            .distance_range(upper_bound=self.distance_upper_bound)
             .limit(self.row_count)
         )
         results = await query.to_pandas(flatten=True)

@@ -18,13 +18,9 @@ MLFLOW_RUN_ID_FILENAME = "mlflow_run_id"
 
 
 ## Item Linkage Constants
+# Infra and shared formats only: what a workflow does (subcategories, retrieval
+# filters and bound, matching features and thresholds) is in configs/workflows/*.yaml.
 DETAIL_COLUMNS = ["item_id"]
-SYNCHRO_SUBCATEGORIES = [
-    "SUPPORT_PHYSIQUE_MUSIQUE_VINYLE",
-    "LIVRE_PAPIER",
-    "SUPPORT_PHYSIQUE_MUSIQUE_CD",
-    "SEANCE_CINE",
-]
 METADATA_FEATURES = [
     "item_id",
     "performer",
@@ -35,7 +31,6 @@ METADATA_FEATURES = [
     "offer_subcategory_id",
 ]
 EVALUATION_FEATURES = ["item_id", "offer_subcategory_id", "booking_count"]
-RETRIEVAL_FILTERS = ["edition", "offer_subcategory_id"]
 BATCH_SIZE_RETRIEVAL = 10_000
 # Cap concurrent LanceDB queries at 90% of available CPUs. Concurrency above the
 # core count yields no throughput gain and leads to resource exhaustion.
@@ -51,21 +46,11 @@ NUM_SUB_VECTORS = (
     16  # 128 dims / 16 sub-vectors = 8 dims per sub-vector (optimal PQ tradeoff)
 )
 MODEL_PATH = "metadata/vector"
-SEMANTIC_RETRIEVAL_UPPER_BOUND = 0.1
 LOGGING_INTERVAL = 50_000  # Interval for logging progress
 
 N_PROBES = 5
 REFINE_FACTOR = 10
 
-MATCHING_FEATURES = {
-    "product": {
-        "oeuvre": {"method": "jarowinkler", "threshold": 0.90, "missing_value": 0},
-    },
-    "offer": {
-        "oeuvre": {"method": "jarowinkler", "threshold": 0.95, "missing_value": 0},
-    },
-}
-MATCHES_REQUIRED = 1
 UNKNOWN_PERFORMER = "unkn"
 UNKNOWN_NAME = "no_name"
 UNKNOWN_DESCRIPTION = "no_des"

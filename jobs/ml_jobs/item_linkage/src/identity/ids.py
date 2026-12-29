@@ -54,6 +54,22 @@ def assign_cluster_id(component: set[str]) -> str:
     return cluster_id
 
 
+def assign_cluster_ids(clusters: pd.DataFrame, group_column: str) -> pd.DataFrame:
+    """Replace each cluster's group label with its id (assign_cluster_id of its members), in new_item_id.
+
+    >>> clusters = pd.DataFrame({"item_id_candidate": ["offer-7", "offer-3"], "component": [0, 0]})
+    >>> assign_cluster_ids(clusters, "component")["new_item_id"].tolist()
+    ['item_cluster_o3', 'item_cluster_o3']
+    """
+    members = clusters.groupby(group_column)["item_id_candidate"].agg(set)
+    cluster_ids = members.map(assign_cluster_id)
+    position = clusters.columns.get_loc(group_column)
+    new_item_id = clusters[group_column].map(cluster_ids)
+    assigned = clusters.drop(columns=[group_column])
+    assigned.insert(position, "new_item_id", new_item_id)
+    return assigned
+
+
 def resolve_product_ties(
     linkage: pd.DataFrame,
     previous_item_ids: pd.DataFrame,

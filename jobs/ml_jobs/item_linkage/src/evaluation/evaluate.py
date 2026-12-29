@@ -1,20 +1,10 @@
 import os
 
 import matplotlib.pyplot as plt
-import mlflow
 import pandas as pd
 import seaborn as sns
 from loguru import logger
 from matplotlib.backends.backend_pdf import PdfPages
-
-from src.common.io import read_parquet_files_from_gcs_directory
-from src.common.mlflow import connect_remote_mlflow, get_mlflow_experiment
-from src.constants import (
-    EVALUATION_FEATURES,
-    EXPERIMENT_NAME,
-    MLFLOW_RUN_ID_FILENAME,
-    RUN_NAME,
-)
 
 MATCHED_OFFERS = "Matched Offers"
 SUBCATEGORY_LABEL = "Offer Subcategory ID"
@@ -327,18 +317,18 @@ def evaluate_matching_by_subcategory(
     plot_subcat_graphs(linkage_candidates, output_file, merged_df, subcat_metrics)
 
 
-def build_evaluation_paths(linkage_type: str) -> dict:
+def build_evaluation_paths(workflow: str) -> dict:
     """
     Build evaluation paths for storing evaluation plots.
 
     Args:
-        linkage_type (str): Type of linkage (product/offer).
+        workflow (str): The workflow name.
 
     Returns:
         dict: Paths for overall and subcategory evaluation plots.
     """
     BASE_DIR = "plots"
-    evaluation_dir = os.path.join(BASE_DIR, linkage_type)
+    evaluation_dir = os.path.join(BASE_DIR, workflow)
     os.makedirs(evaluation_dir, exist_ok=True)
     return {
         "evaluation_plots": os.path.join(evaluation_dir, "evaluation_plots.pdf"),
@@ -346,62 +336,3 @@ def build_evaluation_paths(linkage_type: str) -> dict:
             evaluation_dir, "subcategory_evaluation_plots.pdf"
         ),
     }
-
-
-def run(
-    *,
-    linkage_type: str,
-    input_candidates_path: str,
-    linkage_path: str,
-) -> None:
-    """
-    Evaluation of linkage results.
-
-    This function:
-      1) Reads the candidates from the specified path.
-      2) Reads the final linkage output from another path.
-      3) Renames columns as needed for consistency.
-      4) Delegates to an evaluation function for further analysis.
-
-    Args:
-        linkage_type (str): The type of linkage to evaluate.
-        input_candidates_path (str): The GCS path where linkage candidates are found.
-        linkage_path (str): The GCS path where the final linkage output is found.
-    """
-    candidates_clean = read_parquet_files_from_gcs_directory(
-        input_candidates_path, columns=EVALUATION_FEATURES
-    )
-    candidates_clean = candidates_clean.rename(
-        columns={
-            "item_id": "item_id_candidate",
-            "offer_subcategory_id": "offer_subcategory_id_candidate",
-        }
-    )
-
-    linkage = read_parquet_files_from_gcs_directory(linkage_path)
-    logger.info(f"linkage: {linkage.columns}")
-    logger.info(f"candidates_clean: {candidates_clean.columns}")
-    paths = build_evaluation_paths(linkage_type)
-    logger.info(f"paths: {paths}")
-    evaluate_matching(
-        candidates_clean,
-        linkage,
-        output_file=paths["evaluation_plots"],
-    )
-    evaluate_matching_by_subcategory(
-        candidates_clean,
-        linkage,
-        output_file=paths["subcategory_evaluation_plots"],
-    )
-
-    connect_remote_mlflow()
-    experiment = get_mlflow_experiment(EXPERIMENT_NAME)
-    with open(f"{MLFLOW_RUN_ID_FILENAME}.txt", mode="r") as file:
-        run_id = file.read()
-    with mlflow.start_run(
-        experiment_id=experiment.experiment_id, run_id=run_id, run_name=RUN_NAME
-    ):
-        mlflow.log_artifact(
-            "plots",
-            artifact_path="",
-        )

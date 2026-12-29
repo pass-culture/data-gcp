@@ -15,9 +15,20 @@ session.mount("http://", adapter)
 session.mount("https://", adapter)
 
 
+class BatchAPIError(Exception):
+    """Raised when a Batch API route does not return the expected payload."""
+
+
+def describe_error(route, response):
+    """Describes a failed call. `route` must not contain the API key."""
+    return (
+        f"Batch API error on GET {route}: "
+        f"HTTP {response.status_code} - {response.text[:500]}"
+    )
+
+
 class BatchClient:
     def __init__(self, api_key, rest_api_key, operating_system):
-        print(api_key, rest_api_key)
         self.api_key = api_key
         self.rest_api_key = rest_api_key
         self.headers = {
@@ -27,28 +38,28 @@ class BatchClient:
         self.base_url = "https://api.batch.com/1.1/"
         self.operating_system = operating_system
 
+    def _get(self, route, expected_type):
+        """Calls a Batch route and returns its JSON, or raises with Batch's message."""
+        response = session.get(
+            f"{self.base_url}{self.api_key}/{route}", headers=self.headers
+        )
+        if response.status_code != 200 or not isinstance(
+            response.json(), expected_type
+        ):
+            raise BatchAPIError(describe_error(route, response))
+        return response.json()
+
     def get_campaigns_metadata(self):
         """Returns a dataframe with the list of Batch campaigns with their metadata."""
 
         offset = 0
-        url = f"{self.base_url}{self.api_key}/campaigns/list?limit=100&from={offset}"
-        api_responses = []
-        print("Request...")
-        response = session.get(url, headers=self.headers)
-        api_responses.append(response.json())
-        print("Loop...")
-        while response is not None and len(response.json()) == 100:
-            offset = offset + 100
-            url = (
-                f"{self.base_url}{self.api_key}/campaigns/list?limit=100&from={offset}"
-            )
-            response = session.get(url, headers=self.headers)
-            api_responses.append(response.json())
-
         campaigns_list = []
-        for response in api_responses:
-            for campaign in response:
-                campaigns_list.append(campaign)
+        while True:
+            page = self._get(f"campaigns/list?limit=100&from={offset}", list)
+            campaigns_list.extend(page)
+            if len(page) < 100:
+                break
+            offset += 100
 
         campaigns_df = pd.DataFrame.from_records(campaigns_list).assign(
             created_date=lambda _df: pd.to_datetime(_df["created_date"]),
@@ -102,6 +113,8 @@ class BatchClient:
                 tags_dict.pop("deeplink", None)
                 tags_dict.pop("messages", None)
                 tags_list.append(tags_dict)
+            else:
+                print(describe_error(f"campaigns/{campaign}", response))
 
         campaigns_with_tag_df = (
             pd.DataFrame(tags_list)
@@ -148,7 +161,9 @@ class BatchClient:
             )
             response = session.get(f"{url}/{campaign_token}", headers=self.headers)
             i += 1
-            if response.status_code == 200 and len(response.json()["detail"]) > 0:
+            if response.status_code != 200:
+                print(describe_error(f"campaigns/stats/{campaign_token}", response))
+            elif len(response.json()["detail"]) > 0:
                 response_df = pd.DataFrame.from_records(response.json()["detail"])
                 response_df["campaign_token"] = response.json()["campaign_token"]
                 dfs_list.append(response_df)
@@ -210,13 +225,11 @@ class BatchClient:
         return final_df
 
     def get_transactional_stats(self, group_id, start_date, end_date):
-        url = f"{self.base_url}{self.api_key}/transactional/stats"
-        response = session.get(
-            f"{url}/{group_id}?since={start_date}&until={end_date}",
-            headers=self.headers,
+        stats = self._get(
+            f"transactional/stats/{group_id}?since={start_date}&until={end_date}", dict
         )
-        print("response: ", response.json())
-        stats_df = pd.DataFrame.from_records(response.json()["detail"]).assign(
+        print("response: ", stats)
+        stats_df = pd.DataFrame.from_records(stats["detail"]).assign(
             group_id=group_id, update_date=pd.to_datetime("today")
         )
 

@@ -69,12 +69,19 @@ DAG_CONFIG = {
     "BIGQUERY": {
         "INPUT_SOURCES_TABLE": f"{DATE}_input_sources_table",
         "INPUT_CANDIDATES_TABLE": f"{DATE}_input_candidates_data",
+        # Written to tmp_<env> as {ts_nodash}_preserved_links. The SQL builds the
+        # same name from params.preserved_links_table.
+        "PRESERVED_LINKS_TABLE": "preserved_links",
         "LINKED_PRODUCT_TABLE": "linked_product",
         "LINKED_OFFER_TABLE": "linked_offer",
         "ITEM_MAPPING_TABLE": "item_offer_mapping",
     },
     "PARAMS": {
         "BATCH_SIZE": 100000,
+        # link_method values a run may preserve. offer_clustering is deliberately
+        # absent: the offer workflow only compares candidates with each other, so
+        # preserved clusters could not take in new copies of the same work.
+        "PRESERVABLE_LINK_METHODS": ["product_linkage"],
     },
 }
 
@@ -126,6 +133,9 @@ with DAG(
     user_defined_macros=macros.default,
     template_searchpath=DAG_FOLDER,
     tags=[DAG_TAGS.DS.value, DAG_TAGS.VM.value],
+    # Each run reads the mapping written by the previous run, and the sandbox
+    # tables linked_product / linked_offer are shared: never run two at once.
+    max_active_runs=1,
     params={
         "branch": Param(
             default="production" if ENV_SHORT_NAME == "prod" else "master",
@@ -143,6 +153,25 @@ with DAG(
             default=DAG_CONFIG["PARAMS"]["BATCH_SIZE"],
             type="integer",
         ),
+        # link_method values NOT recomputed by this run: their offers keep their
+        # link and stay out of the candidates pool. Every other method is relinked.
+        # Only PRESERVABLE_LINK_METHODS are accepted (validated at trigger time).
+        # Default: product links are kept; pass [] to recompute them as well.
+        "preserved_link_methods": Param(
+            default=DAG_CONFIG["PARAMS"]["PRESERVABLE_LINK_METHODS"],
+            type="array",
+            items={
+                "type": "string",
+                "enum": DAG_CONFIG["PARAMS"]["PRESERVABLE_LINK_METHODS"],
+            },
+            uniqueItems=True,
+        ),
+        # When true, preserved links flagged has_product_tie (the offer matched
+        # several products with the same score) are recomputed as well, and
+        # link_items.py resolves every tie without preferring the previous
+        # item_id. Use it after a change to the tie-break rule
+        # (resolve_product_ties) instead of preserved_link_methods=[].
+        "recompute_product_ties": Param(default=False, type="boolean"),
     },
 ) as dag:
     # ---------------------------------------------------------------------
@@ -152,11 +181,49 @@ with DAG(
     end = EmptyOperator(task_id="end")
 
     # ---------------------------------------------------------------------
+    # 0) PREPARE TABLES READ BACK BY THE LINKAGE QUERIES
+    # ---------------------------------------------------------------------
+    prepare_linkage_tables = BigQueryInsertJobOperator(
+        project_id=GCP_PROJECT_ID,
+        task_id="prepare_linkage_tables",
+        configuration={
+            "query": {
+                "query": (
+                    IMPORT_LINKAGE_SQL_PATH / "prepare_linkage_tables.sql"
+                ).as_posix(),
+                "useLegacySql": False,
+            }
+        },
+        params={"ml_linkage_dataset": BIGQUERY_ML_LINKAGE_DATASET},
+    )
+
+    # ---------------------------------------------------------------------
     # 1) IMPORT DATA
     # ---------------------------------------------------------------------
     with TaskGroup(
         "import_data", tooltip="Import data from SQL to BQ"
     ) as import_data_group:
+        import_preserved_links = BigQueryInsertJobOperator(
+            project_id=GCP_PROJECT_ID,
+            task_id="import_preserved_links",
+            configuration={
+                "query": {
+                    "query": (
+                        IMPORT_LINKAGE_SQL_PATH / "linkage_preserved_links.sql"
+                    ).as_posix(),
+                    "useLegacySql": False,
+                    "destinationTable": {
+                        "projectId": GCP_PROJECT_ID,
+                        "datasetId": BIGQUERY_TMP_DATASET,
+                        "tableId": f"{DATE}_"
+                        + DAG_CONFIG["BIGQUERY"]["PRESERVED_LINKS_TABLE"],
+                    },
+                    "writeDisposition": "WRITE_TRUNCATE",
+                }
+            },
+            params={"ml_linkage_dataset": BIGQUERY_ML_LINKAGE_DATASET},
+        )
+
         import_sources = BigQueryInsertJobOperator(
             project_id=GCP_PROJECT_ID,
             task_id="import_sources",
@@ -193,7 +260,13 @@ with DAG(
                     "writeDisposition": "WRITE_TRUNCATE",
                 }
             },
+            params={
+                "preserved_links_table": DAG_CONFIG["BIGQUERY"]["PRESERVED_LINKS_TABLE"]
+            },
         )
+
+        # Candidates leave out the offers whose link this run preserves.
+        import_preserved_links >> import_candidates
 
     # ---------------------------------------------------------------------
     # 2) EXPORT DATA (FROM BQ TO GCS)
@@ -341,7 +414,9 @@ with DAG(
             f"--input-candidates-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['PRODUCT_CANDIDATES_READY'])} "
             f"--linkage-candidates-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('product')['LINKAGE_CANDIDATES'])} "
             f"--output-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('product')['LINKED'])} "
-            f"--unmatched-elements-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('product')['UNMATCHED'])} ",
+            f"--unmatched-elements-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('product')['UNMATCHED'])} "
+            # On a tie, keep the oldest product instead of the previous item_id.
+            "{{ '--recompute-product-ties' if params.recompute_product_ties else '' }}",
             instance_name="{{ params.instance_name }}",
             base_dir=DAG_CONFIG["DIRS"]["BASE"],
         )
@@ -507,6 +582,10 @@ with DAG(
                 "writeDisposition": "WRITE_TRUNCATE",
             }
         },
+        params={
+            "ml_linkage_dataset": BIGQUERY_ML_LINKAGE_DATASET,
+            "preserved_links_table": DAG_CONFIG["BIGQUERY"]["PRESERVED_LINKS_TABLE"],
+        },
     )
 
     gce_instance_stop = DeleteGCEOperator(
@@ -516,7 +595,13 @@ with DAG(
     # ---------------------------------------------------------------------
     # DAG SEQUENCE
     # ---------------------------------------------------------------------
-    start >> import_data_group >> export_data_group >> gce_instance_start
+    (
+        start
+        >> prepare_linkage_tables
+        >> import_data_group
+        >> export_data_group
+        >> gce_instance_start
+    )
     (
         gce_instance_start
         >> fetch_install_code

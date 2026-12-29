@@ -4,23 +4,15 @@ import typer
 from loguru import logger
 
 from constants import CLUSTER_ID_PREFIX, OFFER_ID_PREFIX
-from utils.common import read_parquet_files_from_gcs_directory
+from utils.common import numeric_id_sort_key, read_parquet_files_from_gcs_directory
 from utils.gcs_utils import upload_parquet
 
 app = typer.Typer()
 
 
 def _anchor_sort_key(item_id: str) -> tuple[int, int, str]:
-    """Order item ids by numeric offer_id (oldest first).
-
-    Numeric "offer-<n>" ids always sort before any other id, and are compared as
-    integers ("offer-9" < "offer-10"). Unexpected ids fall back to string order so
-    the result stays deterministic instead of failing.
-    """
-    raw_id = str(item_id).removeprefix(OFFER_ID_PREFIX)
-    if raw_id.isdecimal():
-        return (0, int(raw_id), "")
-    return (1, 0, str(item_id))
+    """Order offer item ids by numeric offer_id (oldest first)."""
+    return numeric_id_sort_key(item_id, OFFER_ID_PREFIX)
 
 
 def assign_cluster_id(component: set[str]) -> str:

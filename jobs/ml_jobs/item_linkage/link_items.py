@@ -14,9 +14,11 @@ from constants import (
     MATCHING_FEATURES,
     METADATA_FEATURES,
     MLFLOW_RUN_ID_FILENAME,
+    PREVIOUS_ITEM_ID_COLUMN,
+    PRODUCT_ID_PREFIX,
     RUN_NAME,
 )
-from utils.common import read_parquet_files_from_gcs_directory
+from utils.common import numeric_id_sort_key, read_parquet_files_from_gcs_directory
 from utils.gcs_utils import upload_parquet
 from utils.mlflow_tools import connect_remote_mlflow, get_mlflow_experiment
 
@@ -241,6 +243,64 @@ def postprocess_matching(matches, item_singletons_clean, sources_clean):
     return linkage_final, num_duplicate_matches
 
 
+def resolve_product_ties(
+    linkage: pd.DataFrame,
+    previous_item_ids: pd.DataFrame,
+    keep_previous_link: bool = True,
+) -> pd.DataFrame:
+    """
+    Keep one product per candidate and flag the candidates that had a tie.
+
+    A tie is a candidate matched to several products with the same best score
+    (postprocess_matching keeps all of them). The product kept is:
+      1) the candidate's previous item_id, when it is among the tied products and
+         keep_previous_link is true, so the link is stable from run to run;
+      2) otherwise the oldest product, i.e. the smallest numeric product id, the
+         same rule as the cluster anchors of assign_linked_ids.py.
+    Pass keep_previous_link=False to apply rule 2 to every tie, e.g. after a
+    change to it (DAG param recompute_product_ties).
+
+    Args:
+        linkage (pd.DataFrame): Product matches, with item_id_candidate and
+            item_id_synchro, possibly several rows per candidate.
+        previous_item_ids (pd.DataFrame): item_id and PREVIOUS_ITEM_ID_COLUMN of
+            the candidates.
+        keep_previous_link (bool): Prefer the previous item_id on a tie.
+
+    Returns:
+        pd.DataFrame: One row per candidate, with a boolean has_product_tie column.
+    """
+    tie_counts = linkage.groupby("item_id_candidate")["item_id_synchro"].transform(
+        "nunique"
+    )
+    previous = (
+        previous_item_ids[["item_id", PREVIOUS_ITEM_ID_COLUMN]]
+        .drop_duplicates(subset="item_id")
+        .set_index("item_id")[PREVIOUS_ITEM_ID_COLUMN]
+    )
+    is_previous = linkage["item_id_synchro"] == linkage["item_id_candidate"].map(
+        previous
+    )
+    product_keys = [
+        numeric_id_sort_key(item_id, PRODUCT_ID_PREFIX)
+        for item_id in linkage["item_id_synchro"]
+    ]
+    # Positional assignment, row by row: no index alignment, so no join needed.
+    ranked = linkage.assign(
+        has_product_tie=tie_counts > 1,
+        _is_not_previous=~is_previous if keep_previous_link else False,
+        _id_group=[key[0] for key in product_keys],
+        _id_number=[key[1] for key in product_keys],
+        _id_text=[key[2] for key in product_keys],
+    )
+    sort_columns = ["_is_not_previous", "_id_group", "_id_number", "_id_text"]
+    return (
+        ranked.sort_values(["item_id_candidate", *sort_columns], kind="stable")
+        .drop_duplicates(subset="item_id_candidate", keep="first")
+        .drop(columns=sort_columns)
+    )
+
+
 def extract_unmatched_elements(
     candidates: pd.DataFrame, output: pd.DataFrame
 ) -> pd.DataFrame:
@@ -282,6 +342,11 @@ def main(
     unmatched_elements_path: Optional[str] = typer.Option(
         default=None, help="Output GCS path for unmatched elements"
     ),
+    recompute_product_ties: bool = typer.Option(
+        default=False,
+        help="On a product tie, ignore the previous item_id and keep the oldest "
+        "product (product linkage only)",
+    ),
 ) -> None:
     """
     Perform record linkage and upload the results to GCS.
@@ -301,6 +366,8 @@ def main(
         linkage_candidates_path (str): Path to the linkage candidates data.
         output_path (str): The GCS path to save the final linkage results.
         unmatched_elements_path (Optional[str]): Optional path to save the unmatched elements.
+        recompute_product_ties (bool): Product linkage only: resolve ties without
+            preferring the previous item_id (see resolve_product_ties).
     """
     logger.info("Starting item linkage job")
     indexer_per_candidates = recordlinkage.index.Block(on="candidates_id")
@@ -310,8 +377,10 @@ def main(
     )
     logger.info(f"Loaded {len(sources)} items from sources")
     candidates = read_parquet_files_from_gcs_directory(
-        input_candidates_path, columns=METADATA_FEATURES
+        input_candidates_path, columns=METADATA_FEATURES + [PREVIOUS_ITEM_ID_COLUMN]
     )
+    previous_item_ids = candidates[["item_id", PREVIOUS_ITEM_ID_COLUMN]]
+    candidates = candidates[METADATA_FEATURES]
     logger.info(f"Loaded {len(candidates)} items from candidates")
     catalog = pd.concat([sources, candidates]).drop_duplicates(subset="item_id")
     logger.info(f"catalog: {len(catalog)} items")
@@ -353,6 +422,18 @@ def main(
     linkage_final, num_duplicate_matches = postprocess_matching(
         matches, candidates_linked_clean, sources_retrived_clean
     )
+    if linkage_type == "product":
+        # One product per candidate. Offer linkage keeps every pair: they are
+        # the edges of the clustering graph (assign_linked_ids.py).
+        linkage_final = resolve_product_ties(
+            linkage_final,
+            previous_item_ids,
+            keep_previous_link=not recompute_product_ties,
+        )
+        logger.info(
+            f"Resolved product ties: {int(linkage_final['has_product_tie'].sum())} "
+            "candidates had several products with the same score"
+        )
     logger.info(f"Final linkage: {len(linkage_final)} linked items ")
     unmatched_elements = extract_unmatched_elements(candidates, linkage_final)
     logger.info(f"Unmatched elements: {len(unmatched_elements)}")

@@ -75,4 +75,8 @@ INITIAL_LINK_ID = "NC"
 # distinct from the legacy positional ids "item_cluster_<N>".
 CLUSTER_ID_PREFIX = "item_cluster_o"
 OFFER_ID_PREFIX = "offer-"
+PRODUCT_ID_PREFIX = "product-"
+# Candidates column: the item_id the offer had before this run (product-*,
+# item_cluster_*, offer-*), from global_offer. Used by the product tie-break.
+PREVIOUS_ITEM_ID_COLUMN = "previous_item_id"
 MODELS_RESULTS_TABLE_NAME = "mlflow_training_results"

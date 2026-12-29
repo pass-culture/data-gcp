@@ -6,6 +6,7 @@ from link_items import (
     extract_unmatched_elements,
     get_links,
     postprocess_matching,
+    resolve_product_ties,
     setup_matching,
 )
 
@@ -170,3 +171,73 @@ class TestExtractUnmatchedElements:
         unmatched = extract_unmatched_elements(candidates, output)
 
         assert unmatched.empty
+
+
+class TestResolveProductTies:
+    @staticmethod
+    def _run(pairs, previous, keep_previous_link=True):
+        linkage = pd.DataFrame(pairs, columns=["item_id_candidate", "item_id_synchro"])
+        previous_item_ids = pd.DataFrame(
+            list(previous.items()), columns=["item_id", "previous_item_id"]
+        )
+        result = resolve_product_ties(linkage, previous_item_ids, keep_previous_link)
+        return result.set_index("item_id_candidate")
+
+    def test_single_match_is_kept_without_tie(self):
+        result = self._run([("offer-1", "product-5")], {"offer-1": "offer-1"})
+        assert result.loc["offer-1", "item_id_synchro"] == "product-5"
+        assert not result.loc["offer-1", "has_product_tie"]
+
+    def test_tie_keeps_oldest_product_compared_numerically(self):
+        result = self._run(
+            [("offer-1", "product-99"), ("offer-1", "product-100")],
+            {"offer-1": "offer-1"},
+        )
+        assert result.loc["offer-1", "item_id_synchro"] == "product-99"
+        assert result.loc["offer-1", "has_product_tie"]
+
+    def test_tie_keeps_previous_item_id(self):
+        result = self._run(
+            [("offer-1", "product-99"), ("offer-1", "product-100")],
+            {"offer-1": "product-100"},
+        )
+        assert result.loc["offer-1", "item_id_synchro"] == "product-100"
+        assert result.loc["offer-1", "has_product_tie"]
+
+    def test_recompute_ignores_previous_item_id(self):
+        result = self._run(
+            [("offer-1", "product-99"), ("offer-1", "product-100")],
+            {"offer-1": "product-100"},
+            keep_previous_link=False,
+        )
+        assert result.loc["offer-1", "item_id_synchro"] == "product-99"
+
+    def test_numeric_product_wins_over_unexpected_ids(self):
+        result = self._run(
+            [("offer-1", "link-abc"), ("offer-1", "product-7")],
+            {"offer-1": "offer-1"},
+        )
+        assert result.loc["offer-1", "item_id_synchro"] == "product-7"
+
+    def test_one_row_per_candidate_whatever_the_row_order(self):
+        pairs = [
+            ("offer-2", "product-3"),
+            ("offer-1", "product-20"),
+            ("offer-2", "product-1"),
+            ("offer-1", "product-10"),
+        ]
+        previous = {"offer-1": "offer-1", "offer-2": "offer-2"}
+        result = self._run(pairs, previous)
+        reversed_result = self._run(pairs[::-1], previous)
+        assert result["item_id_synchro"].to_dict() == {
+            "offer-1": "product-10",
+            "offer-2": "product-1",
+        }
+        assert reversed_result["item_id_synchro"].to_dict() == (
+            result["item_id_synchro"].to_dict()
+        )
+
+    def test_empty_linkage(self):
+        result = self._run([], {})
+        assert result.empty
+        assert "has_product_tie" in result.columns

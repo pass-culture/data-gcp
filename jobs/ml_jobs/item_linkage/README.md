@@ -4,6 +4,9 @@ This directory contains the code and scripts for linking items (products and off
 
 [Detailed documentation is available on Notion](https://www.notion.so/passcultureapp/Items-Linkage-913d770e69b64f2880c98f51af447a65).
 
+The end-to-end flow (inputs, preserved links, mapping rules, DAG params and limitations) is described in
+[docs/linkage_flow.md](docs/linkage_flow.md).
+
 ## Overview
 
 The workflow is managed by the Airflow DAG `link_items.py`, which automates the following steps:
@@ -11,7 +14,8 @@ The workflow is managed by the Airflow DAG `link_items.py`, which automates the 
 1. **Import Data**
    - SQL queries are run to import sources and candidates data into BigQuery temporary tables. SQL queries are in `data-gcp/orchestration/dags/dependencies/ml/linkage/sql`
    - Sources are canonical `product-*` item_ids imported from backend database AND that have offer_product_id not null.
-   - Candidates are all offers that are not linked to a canonical "product-*" item_id (thus excludes sources and offers that were previously linked to a canonical `product-*` item_id though this link_items job).
+   - Preserved links are the previous links kept by this run (DAG param `preserved_link_methods`, default `["product_linkage"]`), as long as their offer and product are still valid.
+   - Candidates are all offers without a backend product, not in an event series, and not in this run's preserved links. Every candidate is sent as `offer-<offer_id>`.
 
 2. **Export Data to GCS**
    - Data from BigQuery tables is exported as Parquet files to Google Cloud Storage.
@@ -29,7 +33,7 @@ The workflow is managed by the Airflow DAG `link_items.py`, which automates the 
    - Each result is loaded into BigQuery and scored with `evaluate.py`.
 
 6. **Export Item Mapping**
-   - Run SQL to build and export item-offer mapping to BigQuery.
+   - Run `build_mapping.sql`: one row per offer (preserved links, then product links, then clusters), with `link_method`, `linked_at` and `has_product_tie`, written to `ml_linkage_<env>.item_offer_mapping`.
 
 7. **Stop GCE Instance**
 

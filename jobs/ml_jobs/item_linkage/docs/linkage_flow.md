@@ -376,7 +376,7 @@ flowchart LR
 - `export_item_mapping` writes to `ml_linkage_<env>` (`WRITE_TRUNCATE`).
 
 **Everything else** runs on the VM `linkage-item-<env>`, reading and writing parquet under
-`gs://<ml temp bucket>/linkage_item_<env>/linkage_<ts>/`. Each VM task runs `python main.py <command>` from
+`gs://<ml temp bucket>/linkage_item_<env>/linkage_<ts>/`. Each VM task runs `uv run python main.py <command>` from
 `jobs/ml_jobs/item_linkage` (`main.py` → `cli/<command>.py` → `src/`):
 
 | Command | Tasks | Code |

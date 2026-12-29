@@ -38,9 +38,9 @@ The workflow is managed by the Airflow DAG `link_items.py`, which automates the 
 ## How to Run
 
 The recommended way to run the workflow is via Airflow, which will handle all orchestration and dependencies.
-To run a step manually, call `python main.py <command>` from this folder, in the order above and with the same
-arguments as in the DAG. `python main.py` with no command lists the commands, and `python main.py <command> --help`
-lists its options.
+To run a step manually, call `uv run python main.py <command>` from this folder, in the order above and with the
+same arguments as in the DAG. `uv run python main.py` with no command lists the commands, and
+`uv run python main.py <command> --help` lists its options.
 
 Code layout: `main.py` dispatches to one typer command per step in `cli/`, which calls the logic in `src/`
 (`preprocessing/`, `retrieval/`, `matching/`, `clustering/`, `identity/`, `evaluation/`, `common/`, `constants.py`).
@@ -49,37 +49,37 @@ Code layout: `main.py` dispatches to one typer command per step in `cli/`, which
 
 - Preprocess data:
   ```bash
-  python main.py preprocess --input-path <input_parquet> --output-path <output_dir> --batch-size 100000
+  uv run python main.py preprocess --input-path <input_parquet> --output-path <output_dir> --batch-size 100000
   ```
 
 - Prepare tables:
   ```bash
-  python main.py prepare-tables --linkage-type product --input-candidates-path <candidates_parquet> --output-candidates-path <output_dir> --input-sources-path <sources_parquet> --output-sources-path <output_dir> --batch-size 100000
+  uv run python main.py prepare-tables --linkage-type product --input-candidates-path <candidates_parquet> --output-candidates-path <output_dir> --input-sources-path <sources_parquet> --output-sources-path <output_dir> --batch-size 100000
   ```
 
 - Build semantic space:
   ```bash
-  python main.py retrieve build-index --input-path <input_parquet> --linkage-type product --batch-size 100000
+  uv run python main.py retrieve build-index --input-path <input_parquet> --linkage-type product --batch-size 100000
   ```
 
 - Generate linkage candidates:
   ```bash
-  python main.py retrieve candidates --batch-size 100000 --linkage-type product --input-path <input_parquet> --output-path <output_dir>
+  uv run python main.py retrieve candidates --batch-size 100000 --linkage-type product --input-path <input_parquet> --output-path <output_dir>
   ```
 
 - Link items:
   ```bash
-  python main.py match --linkage-type product --input-sources-path <sources_dir> --input-candidates-path <candidates_dir> --linkage-candidates-path <candidates_dir> --output-path <output_dir> --unmatched-elements-path <unmatched_dir>
+  uv run python main.py match --linkage-type product --input-sources-path <sources_dir> --input-candidates-path <candidates_dir> --linkage-candidates-path <candidates_dir> --output-path <output_dir> --unmatched-elements-path <unmatched_dir>
   ```
 
 - Assign linked IDs (for offers):
   ```bash
-  python main.py cluster --input-path <linked_offers_dir> --output-path <linked_w_id_dir>
+  uv run python main.py cluster --input-path <linked_offers_dir> --output-path <linked_w_id_dir>
   ```
 
 - Evaluate linkage:
   ```bash
-  python main.py evaluate --input-candidates-path <candidates_dir> --linkage-path <linked_dir> --linkage-type product
+  uv run python main.py evaluate --input-candidates-path <candidates_dir> --linkage-path <linked_dir> --linkage-type product
   ```
 
 ## Embedding Specification

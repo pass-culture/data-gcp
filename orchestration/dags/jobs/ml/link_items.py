@@ -166,6 +166,10 @@ with DAG(
             },
             uniqueItems=True,
         ),
+        # When true, preserved links flagged has_product_tie (the offer matched
+        # several products with the same score) are recomputed as well. Use it
+        # after a change to the tie-break rule instead of preserved_link_methods=[].
+        "recompute_product_ties": Param(default=False, type="boolean"),
     },
 ) as dag:
     # ---------------------------------------------------------------------

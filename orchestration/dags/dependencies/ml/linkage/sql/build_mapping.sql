@@ -13,12 +13,22 @@
 -- linked_at is the date the offer was first linked to its item_id: carried
 -- over for preserved links, and for recomputed links that keep the previous
 -- item_id; the run date otherwise.
+-- has_product_tie flags an offer matched to several products with the same
+-- score, i.e. a link picked by the tie-break: carried over for preserved
+-- links, false for clusters. The DAG param recompute_product_ties recomputes
+-- only these offers.
 -- prev is the previous run's mapping: this query reads it before overwriting it.
 -- With one row per offer, dbt int_applicative__offer_item_id reads the link as
 -- is (it used to pick arbitrarily between duplicate rows of the same offer).
 with
     links as (
-        select item_id, offer_id, link_method, 0 as link_priority, linked_at
+        select
+            item_id,
+            offer_id,
+            link_method,
+            0 as link_priority,
+            linked_at,
+            has_product_tie
         from
             `{{ bigquery_tmp_dataset }}.{{ ts_nodash }}_{{ params.preserved_links_table }}`
         union all
@@ -27,7 +37,9 @@ with
             replace(item_id_candidate, 'offer-', '') as offer_id,
             'product_linkage' as link_method,
             1 as link_priority,
-            cast(null as date) as linked_at
+            cast(null as date) as linked_at,
+            count(distinct item_id_synchro) over (partition by item_id_candidate)
+            > 1 as has_product_tie
         from `{{ bigquery_sandbox_dataset }}.linked_product`
         union all
         select
@@ -35,7 +47,8 @@ with
             replace(item_id_candidate, 'offer-', '') as offer_id,
             'offer_clustering' as link_method,
             2 as link_priority,
-            cast(null as date) as linked_at
+            cast(null as date) as linked_at,
+            false as has_product_tie
         from `{{ bigquery_sandbox_dataset }}.linked_offer`
     ),
     previous_mapping as (
@@ -57,7 +70,8 @@ select
         when l.item_id = prev.item_id and prev.linked_at is not null
         then prev.linked_at
         else current_date()
-    end as linked_at
+    end as linked_at,
+    l.has_product_tie
 from links l
 left join previous_mapping prev on prev.offer_id = l.offer_id
 qualify

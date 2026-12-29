@@ -134,7 +134,8 @@ of the previous `item_offer_mapping` is kept when all of these hold:
 - its `link_method` is in the DAG param `preserved_link_methods`;
 - its offer is still in `global_offer`, with no backend product and not in an event series;
 - its `item_id` is still a **source**: a `product-*` item with a backend product in `global_offer`, the same rule as
-  the sources query.
+  the sources query;
+- when the DAG param `recompute_product_ties` is true: it is not flagged `has_product_tie`.
 
 Any other previous link is dropped, and its offer goes back into the candidates pool in the same run. When the offer
 now has a backend product, it is not a candidate either, and dbt gives it its own product.
@@ -218,22 +219,26 @@ The offer workflow groups candidates that have no product into clusters.
 | `item_id` | `product-<product_id>` or `item_cluster_o<offer_id>` |
 | `link_method` | the heuristic that made the link |
 | `linked_at` | date the offer was first linked to this `item_id` |
+| `has_product_tie` | the offer was matched to several products with the same score: its `item_id` was picked by the tie-break |
 
 Rows come from three branches. When an offer appears in more than one, the lowest `link_priority` wins. Priority 0 is
 a safety net: preserved offers are not candidates, so in practice they never appear in this run's links.
 
 Remaining ties happen when a candidate is matched to several products with the same oeuvre score (`link_items.py`
 keeps them all and logs `num_duplicate_matches`). The offer keeps its **previous `item_id`** if it is one of them,
-otherwise the highest `item_id`. The pick is deterministic and stable from run to run.
+otherwise the highest `item_id`. The pick is deterministic and stable from run to run. These offers get
+`has_product_tie = true`, so that a change to the tie-break rule can be applied to them only (see
+[Params](#params)).
 
-| Branch | `link_method` | `link_priority` | `linked_at` |
-|---|---|---|---|
-| `tmp.<ts>_preserved_links` | unchanged | 0 | unchanged |
-| `sandbox.linked_product` | `product_linkage` | 1 | previous `linked_at` if the `item_id` is unchanged, else run date |
-| `sandbox.linked_offer` | `offer_clustering` | 2 | previous `linked_at` if the `item_id` is unchanged, else run date |
+| Branch | `link_method` | `link_priority` | `linked_at` | `has_product_tie` |
+|---|---|---|---|---|
+| `tmp.<ts>_preserved_links` | unchanged | 0 | unchanged | unchanged |
+| `sandbox.linked_product` | `product_linkage` | 1 | previous `linked_at` if the `item_id` is unchanged, else run date | several products for the offer in `linked_product` |
+| `sandbox.linked_offer` | `offer_clustering` | 2 | previous `linked_at` if the `item_id` is unchanged, else run date | `false` |
 
 The previous mapping is read before the table is overwritten, for the tie-break and `linked_at`. Rows written before
-`linked_at` existed have no date: their first recompute sets the run date.
+`linked_at` existed have no date: their first recompute sets the run date. They have no `has_product_tie` either, so
+`recompute_product_ties` skips them until their first recompute.
 
 The table is fully rewritten at each run (`WRITE_TRUNCATE`), and each run writes the complete set of links: new links,
 plus the links that were carried over.
@@ -327,7 +332,7 @@ flowchart LR
 
 **Tasks that run in BigQuery**
 - `prepare_linkage_tables` runs `prepare_linkage_tables.sql`. It creates `item_offer_mapping` if it is missing and
-  adds the `link_method` / `linked_at` columns if they are missing, so the candidates query can read them on the
+  adds the `link_method` / `linked_at` / `has_product_tie` columns if they are missing, so the candidates query can read them on the
   first run.
 - `import_preserved_links` writes this run's preserved links to `tmp_<env>`, before `import_candidates`.
 - `import_*` write to `tmp_<env>`.
@@ -349,12 +354,17 @@ The DAG has `max_active_runs=1`: each run reads the mapping written by the previ
 | `instance_name` | `linkage-item-<env>` | VM name |
 | `batch_size` | `100000` | rows per batch in the Python steps |
 | `preserved_link_methods` | `["product_linkage"]` | heuristics whose links the run keeps instead of recomputing; accepted values: `product_linkage` (see [Mapping](#mapping)) |
+| `recompute_product_ties` | `false` | also recompute the preserved links flagged `has_product_tie`, and only those |
 
 **Examples**
 - `preserved_link_methods=["product_linkage"]` (default) keeps the existing product links and recomputes the clusters.
 - `preserved_link_methods=[]` recomputes every link. Use it to re-run the product linkage on every offer, for example after
   a change to the product matching or to correct existing links.
 - `preserved_link_methods=["offer_clustering"]` is rejected when the run is triggered.
+- `recompute_product_ties=true` relinks only the offers whose product was picked by the tie-break. Use it after a
+  change to the tie-break rule in `build_mapping.sql`, instead of recomputing every link with `[]`. With the current
+  rule, the previous `item_id` wins the tie again, so the run changes nothing: a new rule must not put the previous
+  `item_id` first.
 
 ---
 
@@ -365,6 +375,6 @@ The DAG has `max_active_runs=1`: each run reads the mapping written by the previ
 | `tmp.<ts>_preserved_links` | previous links kept by this run | candidates query, `build_mapping.sql` |
 | `sandbox.linked_product` | offer → product pairs from the product workflow | `build_mapping.sql` |
 | `sandbox.linked_offer` | offer → cluster rows from the offer workflow | `build_mapping.sql` |
-| `ml_linkage.item_offer_mapping` | one row per linked offer: `offer_id`, `item_id`, `link_method`, `linked_at` | dbt `int_applicative__offer_item_id`, then the next linkage run |
+| `ml_linkage.item_offer_mapping` | one row per linked offer: `offer_id`, `item_id`, `link_method`, `linked_at`, `has_product_tie` | dbt `int_applicative__offer_item_id`, then the next linkage run |
 | `global_offer.item_id` | final item of every offer | recommendation, analytics, exports |
 | MLflow `item_linkage_v2.0_<env>` | counts and evaluation of both workflows | data science |

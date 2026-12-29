@@ -9,15 +9,21 @@
 -- - its offer is still in global_offer, with no backend product and not in an
 -- event series (an offer that got a backend product is set by dbt instead);
 -- - its item_id is still a source, i.e. a product-* item with a backend
--- product in global_offer (same rule as linkage_item_sources_data.sql).
+-- product in global_offer (same rule as linkage_item_sources_data.sql);
+-- - it was not a tie between several products, when
+-- params.recompute_product_ties is true (to apply a new tie-break rule to the
+-- tied offers only, without recomputing every link).
 -- Any other previous link is dropped, and its offer is a candidate again.
 with
     previous_links as (
-        select item_id, offer_id, link_method, linked_at
+        select item_id, offer_id, link_method, linked_at, has_product_tie
         from `{{ params.ml_linkage_dataset }}.item_offer_mapping`
         where
             link_method
             in unnest(array<string> {{ params.preserved_link_methods | tojson }})
+            {% if params.recompute_product_ties %}
+                and not coalesce(has_product_tie, false)
+            {% endif %}
         qualify row_number() over (partition by offer_id order by item_id desc) = 1
     ),
     linkable_offers as (
@@ -30,7 +36,7 @@ with
         from `{{ bigquery_analytics_dataset }}.global_offer`
         where offer_product_id is not null
     )
-select pl.item_id, pl.offer_id, pl.link_method, pl.linked_at
+select pl.item_id, pl.offer_id, pl.link_method, pl.linked_at, pl.has_product_tie
 from previous_links pl
 inner join linkable_offers lo on lo.offer_id = pl.offer_id
 inner join source_items si on si.item_id = pl.item_id

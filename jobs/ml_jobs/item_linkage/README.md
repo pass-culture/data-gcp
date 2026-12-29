@@ -33,7 +33,7 @@ The workflow is managed by the Airflow DAG `link_items.py`, which automates the 
    - Each result is loaded into BigQuery and scored with `evaluate.py`.
 
 6. **Export Item Mapping**
-   - Run `build_mapping.sql`: one row per offer (preserved links, then product links, then clusters), with `link_method` and `linked_at`, written to `ml_linkage_<env>.item_offer_mapping`.
+   - Run `build_mapping.sql`: one row per offer (preserved links, then product links, then clusters), with `link_method`, `linked_at` and `has_product_tie`, written to `ml_linkage_<env>.item_offer_mapping`.
 
 7. **Stop GCE Instance**
 

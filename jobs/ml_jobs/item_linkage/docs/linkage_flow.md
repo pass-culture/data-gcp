@@ -21,15 +21,19 @@ flowchart TD
     end
 
     PREP["prepare_linkage_tables<br/>create mapping table / columns if missing"]
+    PL["import_preserved_links<br/>previous links kept by this run"]
     SRC["import_sources<br/>sources: offers with a backend product"]
     CAND["import_candidates<br/>candidates: offers without a backend product"]
 
     PREP --> PREV
+    PREV --> PL
+    GO --> PL
+    PL --> PLT[("tmp.&lt;ts&gt;_preserved_links")]
     GO --> SRC
     EMB --> SRC
     GO --> CAND
     EMB --> CAND
-    PREV --> CAND
+    PLT --> CAND
 
     SRC --> GCS[("GCS parquet")]
     CAND --> GCS
@@ -60,7 +64,8 @@ flowchart TD
 
     LP --> MAP["build_mapping.sql<br/>one row per offer"]
     LO --> MAP
-    PREV --> MAP
+    PLT --> MAP
+    PREV -- "tie-break · linked_at" --> MAP
     MAP --> IOM[("ml_linkage.item_offer_mapping")]
     IOM --> DBT["dbt int_applicative__offer_item_id"]
     DBT --> GO
@@ -91,6 +96,7 @@ The prefix gives the **target** of the link. The heuristic that made it is in `l
 |---|---|---|
 | `tmp.<ts>_input_sources_table` | `item_id` | `product-<product_id>` |
 | `tmp.<ts>_input_candidates_data` | `item_id` | always `offer-<offer_id>` |
+| `tmp.<ts>_preserved_links` | `offer_id`, `item_id` | same as `item_offer_mapping` |
 | `sandbox.linked_product` | `item_id_candidate` → `item_id_synchro` | `offer-<offer_id>` → `product-<product_id>` |
 | `sandbox.linked_offer` | `item_id_candidate` → `new_item_id` | `offer-<offer_id>` → `item_cluster_o<offer_id>` |
 | `ml_linkage.item_offer_mapping` | `offer_id`, `item_id` | raw offer id (STRING, no prefix), `product-*` or `item_cluster_o*` |
@@ -112,13 +118,30 @@ The prefix gives the **target** of the link. The heuristic that made it is in `l
 An offer from `global_offer` is a candidate when all of these hold:
 - it has **no backend product**: `offer_product_id is null`;
 - it is **not in an event series**: `item_id not like 'event-%'`;
-- its link in the previous mapping is **not preserved**: it has no `link_method` (never linked), or its `link_method`
-  is not in the DAG param `preserved_link_methods`. With the default (`["product_linkage"]`), offers linked to a product
-  keep their link and are not candidates; clustered offers are candidates again.
+- it is **not in this run's preserved links** (`tmp.<ts>_preserved_links`, see below). With the default
+  (`["product_linkage"]`), offers still validly linked to a product keep their link and are not candidates; clustered
+  offers are candidates again.
 
 Every candidate is sent as `offer-<offer_id>`, whatever its current `item_id`. The embedding is joined on the
-offer's current `item_id`, and candidates without an embedding are dropped. The `booking_count` column (from
+offer's **current** `item_id`, and candidates without an embedding are dropped. An offer already linked therefore
+starts its search from its current item's embedding (see [Limitations](#limitations)). The `booking_count` column (from
 `global_booking`) is only used for evaluation.
+
+### Preserved links: `linkage_preserved_links.sql`
+
+The task `import_preserved_links` runs first and writes the links this run keeps to `tmp.<ts>_preserved_links`. A row
+of the previous `item_offer_mapping` is kept when all of these hold:
+- its `link_method` is in the DAG param `preserved_link_methods`;
+- its offer is still in `global_offer`, with no backend product and not in an event series;
+- its `item_id` is still a **source**: a `product-*` item with a backend product in `global_offer`, the same rule as
+  the sources query.
+
+Any other previous link is dropped, and its offer goes back into the candidates pool in the same run. When the offer
+now has a backend product, it is not a candidate either, and dbt gives it its own product.
+
+The candidates query and `build_mapping.sql` both read this table instead of checking the previous mapping on their
+own. `global_offer` can be rebuilt by dbt during the hours a run takes, and two separate checks could leave an offer
+neither a candidate nor carried over, so it would lose its link for one run.
 
 ---
 
@@ -194,16 +217,23 @@ The offer workflow groups candidates that have no product into clusters.
 | `offer_id` | raw offer id (STRING, no prefix) |
 | `item_id` | `product-<product_id>` or `item_cluster_o<offer_id>` |
 | `link_method` | the heuristic that made the link |
-| `linked_at` | date of the run that made the link |
+| `linked_at` | date the offer was first linked to this `item_id` |
 
-Rows come from three branches. When an offer appears in more than one, the lowest `link_priority` wins. Remaining ties
-are broken on the highest `item_id`.
+Rows come from three branches. When an offer appears in more than one, the lowest `link_priority` wins. Priority 0 is
+a safety net: preserved offers are not candidates, so in practice they never appear in this run's links.
+
+Remaining ties happen when a candidate is matched to several products with the same oeuvre score (`link_items.py`
+keeps them all and logs `num_duplicate_matches`). The offer keeps its **previous `item_id`** if it is one of them,
+otherwise the highest `item_id`. The pick is deterministic and stable from run to run.
 
 | Branch | `link_method` | `link_priority` | `linked_at` |
 |---|---|---|---|
-| previous mapping rows whose `link_method` is in `preserved_link_methods` | unchanged | 0 | unchanged |
-| `sandbox.linked_product` | `product_linkage` | 1 | run date |
-| `sandbox.linked_offer` | `offer_clustering` | 2 | run date |
+| `tmp.<ts>_preserved_links` | unchanged | 0 | unchanged |
+| `sandbox.linked_product` | `product_linkage` | 1 | previous `linked_at` if the `item_id` is unchanged, else run date |
+| `sandbox.linked_offer` | `offer_clustering` | 2 | previous `linked_at` if the `item_id` is unchanged, else run date |
+
+The previous mapping is read before the table is overwritten, for the tie-break and `linked_at`. Rows written before
+`linked_at` existed have no date: their first recompute sets the run date.
 
 The table is fully rewritten at each run (`WRITE_TRUNCATE`), and each run writes the complete set of links: new links,
 plus the links that were carried over.
@@ -218,8 +248,10 @@ Pass `[]` to recompute the product links as well.
   `offer-<offer_id>` and are matched again. If nothing about the offer or its match has changed, it gets the same
   `item_id` as before. The result is idempotent, and a link that is no longer valid can be corrected.
 - **Preserved** (methods in `preserved_link_methods`): their offers are not candidates. Their previous row is copied unchanged,
-  including `linked_at`. A preserved link is not re-checked, so a wrong link, or one whose offer was renamed, stays until
-  a run with `preserved_link_methods=[]`. Run one after any change to the product matching, and from time to time.
+  including `linked_at`. A preserved link is dropped, and its offer relinked, when the offer or the product is no
+  longer valid (see [Preserved links](#preserved-links-linkage_preserved_linkssql)). The match itself is not re-checked,
+  so a wrong link, or one whose offer was renamed, stays until a run with `preserved_link_methods=[]`. Run one after
+  any change to the product matching, and from time to time.
 - **Only `product_linkage` can be preserved.** The param accepts only the values in `PRESERVABLE_LINK_METHODS`
   (`link_items.py`), and Airflow rejects any other value when the run is triggered. `offer_clustering` is
   deliberately not in that list: the offer workflow only compares candidates with each other, so offers left out of
@@ -229,7 +261,7 @@ Pass `[]` to recompute the product links as well.
 ```mermaid
 flowchart TD
     A["Offer: no backend product, not an event"] --> K{"Previous link_method<br/>in preserved_link_methods?"}
-    K -- yes --> R0["previous row kept<br/>same item_id, link_method, linked_at"]
+    K -- "yes, offer and product still valid" --> R0["previous row kept<br/>same item_id, link_method, linked_at"]
     K -- "no / never linked" --> C["candidate as offer-&lt;offer_id&gt;"]
     C --> D{"Synchro subcategory and<br/>matched to a product?"}
     D -- yes --> R1["product-&lt;product_id&gt;<br/>product_linkage"]
@@ -253,6 +285,25 @@ For each offer, the first rule that applies sets the `item_id`:
 
 The result reaches `global_offer.item_id`. The next run of the linkage DAG reads it from there.
 
+The mapping has one row per offer, so dbt reads the link as is. Before, an offer could have several mapping rows, and
+the `qualify` in that model kept one of them arbitrarily, before its `max(item_id)`.
+
+---
+
+## Limitations
+
+- **Recomputing with `[]` leans toward the current link.** A candidate's embedding is its current item's embedding (for
+  an offer linked to `product-P`, the embedding of `product-P`), so the nearest-neighbour search finds the current
+  product first. Only the Jaro-Winkler check on the oeuvre can undo a wrong link. There is no embedding per offer to
+  use instead.
+- **A cluster with no embedding yet loses its members for one run.** Embeddings are computed by the item embedding
+  DAG. A member of an `item_cluster_*` that has no embedding row yet is dropped from the candidates pool, so it has no
+  link in this run's mapping and goes back to `offer-<offer_id>`. It is a candidate again on the next run.
+- **Preserved links are not matched again.** Only the offer and the product are checked. A renamed offer keeps its
+  product until a run with `preserved_link_methods=[]`.
+- **Preserved links never move to a better product.** A new backend product that would match an offer better does
+  not take it over while the link is preserved.
+
 ---
 
 ## DAG `link_items`
@@ -260,8 +311,9 @@ The result reaches `global_offer.item_id`. The next run of the linkage DAG reads
 ```mermaid
 flowchart LR
     S["start"] --> PT["prepare_linkage_tables"]
+    PT --> IP["import_preserved_links"]
     PT --> IS["import_sources"]
-    PT --> IC["import_candidates"]
+    IP --> IC["import_candidates"]
     IS --> ES["export_sources_bq"]
     IC --> EC["export_candidates_bq"]
     ES --> VM["gce_start_task → fetch_install_code"]
@@ -277,12 +329,16 @@ flowchart LR
 - `prepare_linkage_tables` runs `prepare_linkage_tables.sql`. It creates `item_offer_mapping` if it is missing and
   adds the `link_method` / `linked_at` columns if they are missing, so the candidates query can read them on the
   first run.
+- `import_preserved_links` writes this run's preserved links to `tmp_<env>`, before `import_candidates`.
 - `import_*` write to `tmp_<env>`.
 - `load_linked_*` write to `sandbox_<env>` (`WRITE_TRUNCATE`).
 - `export_item_mapping` writes to `ml_linkage_<env>` (`WRITE_TRUNCATE`).
 
 **Everything else** runs on the VM `linkage-item-<env>`, reading and writing parquet under
 `gs://<ml temp bucket>/linkage_item_<env>/linkage_<ts>/`.
+
+The DAG has `max_active_runs=1`: each run reads the mapping written by the previous one, and the sandbox tables
+`linked_product` / `linked_offer` are shared, so a manual run waits for the scheduled one to finish.
 
 ### Params
 
@@ -306,6 +362,7 @@ flowchart LR
 
 | Output | Content | Consumer |
 |---|---|---|
+| `tmp.<ts>_preserved_links` | previous links kept by this run | candidates query, `build_mapping.sql` |
 | `sandbox.linked_product` | offer → product pairs from the product workflow | `build_mapping.sql` |
 | `sandbox.linked_offer` | offer → cluster rows from the offer workflow | `build_mapping.sql` |
 | `ml_linkage.item_offer_mapping` | one row per linked offer: `offer_id`, `item_id`, `link_method`, `linked_at` | dbt `int_applicative__offer_item_id`, then the next linkage run |

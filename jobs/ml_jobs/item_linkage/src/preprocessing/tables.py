@@ -1,7 +1,6 @@
 from typing import Optional
 
 import pandas as pd
-import typer
 from loguru import logger
 
 from src.common.gcs import upload_parquet
@@ -11,9 +10,7 @@ from src.common.io import (
 )
 
 # Constants
-from src.constants import PARQUET_BATCH_SIZE, SYNCHRO_SUBCATEGORIES
-
-app = typer.Typer()
+from src.constants import SYNCHRO_SUBCATEGORIES
 
 
 def filter_candidates(
@@ -68,46 +65,17 @@ def process_in_batches(
         upload_parquet(dataframe=chunk_ready, gcs_path=chunk_output_path)
 
 
-@app.command()
-def main(
-    linkage_type: str = typer.Option("true", help="Type of linkage to perform"),
-    input_candidates_path: str = typer.Option(..., help="Path to the input catalog"),
-    output_candidates_path: str = typer.Option(
-        ..., help="Path to save the processed catalog"
-    ),
-    input_sources_path: Optional[str] = typer.Option(
-        None, help="Path to the input catalog"
-    ),
-    output_sources_path: Optional[str] = typer.Option(
-        None, help="Path to save the processed catalog"
-    ),
-    batch_size: int = typer.Option(
-        PARQUET_BATCH_SIZE, help="Batch size for reading the parquet file"
-    ),
-    unmatched_elements_path: Optional[str] = typer.Option(
-        None, help="Unmatched elements"
-    ),
+def run(
+    *,
+    linkage_type: str,
+    input_candidates_path: str,
+    output_candidates_path: str,
+    input_sources_path: Optional[str],
+    output_sources_path: Optional[str],
+    batch_size: int,
+    unmatched_elements_path: Optional[str],
 ):
-    """
-    Prepare tables for the specified linkage type by reading input data,
-    processing offers and sources, and optionally merging unmatched elements.
-
-    This function:
-      1) Reads the necessary Parquet data from the given input paths.
-      2) Processes or transforms the data as needed for the specified linkage type.
-      3) Saves or returns the resulting tables in the specified output paths.
-      4) Optionally handles unmatched elements if provided.
-
-    Args:
-        linkage_type (str): The type of linkage to prepare tables for.
-        input_offers_path (str, optional): Path to the input offers catalog.
-        output_offers_path (str, optional): Path where processed offers are saved.
-        input_sources_path (str, optional): Path to the input catalog.
-        output_sources_path (str, optional): Path to save the processed catalog.
-        batch_size (int): The number of rows to read per batch from Parquet.
-        unmatched_elements_path (str, optional): Path to any unmatched elements to be handled.
-
-    """
+    """Run the prepare-tables step. Options and their defaults: cli/prepare_tables.py."""
     logger.info(f"Preparing tables for {linkage_type} linkage...")
 
     logger.info("Processing candidates...")
@@ -130,7 +98,3 @@ def main(
             batch_size=batch_size,
             unmatched_elements_path=None,
         )
-
-
-if __name__ == "__main__":
-    app()

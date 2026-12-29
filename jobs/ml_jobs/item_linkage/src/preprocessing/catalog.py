@@ -4,7 +4,6 @@ import unicodedata
 
 import numpy as np
 import pandas as pd
-import typer
 from loguru import logger
 from sklearn.preprocessing import normalize
 
@@ -15,7 +14,6 @@ from src.common.io import (
 )
 from src.constants import (
     MODEL_TYPE,
-    PARQUET_BATCH_SIZE,
     UNKNOWN_PERFORMER,
 )
 
@@ -25,8 +23,6 @@ EXTRACT_EDITION_PATTERN = (
 REMOVE_EDITION_PATTERN = (
     r"\b(?:tome|t|vol|episode|n)\s*\d+\b|\b(?:tome|t|vol|episode|n)\d+\b|\d+$"
 )
-
-app = typer.Typer()
 
 
 def remove_accents(input_str):
@@ -137,22 +133,13 @@ def preprocess_embeddings(chunk: pd.DataFrame) -> pd.DataFrame:
 
 
 # Main Typer Command
-@app.command()
-def main(
-    input_path: str = typer.Option(..., help="Path to the input catalog"),
-    output_path: str = typer.Option(..., help="Path to save the processed catalog"),
-    batch_size: int = typer.Option(
-        default=PARQUET_BATCH_SIZE,
-        help="Batch size for reading the parquet file",
-    ),
+def run(
+    *,
+    input_path: str,
+    output_path: str,
+    batch_size: int,
 ):
-    """
-    Process the input catalog in batches: clean the tables and L2-normalize the embeddings.
-    Args:
-        input_path (str): Path to the input catalog.
-        output_path (str): Path to save the processed catalog.
-        batch_size (int): Number of rows to process per chunk when reading the Parquet file.
-    """
+    """Run the preprocess step. Options and their defaults: cli/preprocess.py."""
     for i, chunk in enumerate(read_parquet_in_batches_gcs(input_path, batch_size)):
         logger.info(f"Processing chunk {i + 1}...")
         clean_catalog = preprocess_catalog(chunk)
@@ -164,7 +151,3 @@ def main(
             gcs_path=chunk_output_path,
         )
         logger.info(f"Chunk {i + 1} processed and saved.")
-
-
-if __name__ == "__main__":
-    app()

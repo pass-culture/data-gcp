@@ -2,7 +2,6 @@ from typing import Optional
 
 import lancedb
 import pandas as pd
-import typer
 from lancedb.pydantic import LanceModel, Vector
 from loguru import logger
 
@@ -15,7 +14,6 @@ from src.constants import (
     MODEL_TYPE,
     NUM_PARTITIONS,
     NUM_SUB_VECTORS,
-    PARQUET_BATCH_SIZE,
     RETRIEVAL_FILTERS,
 )
 
@@ -86,31 +84,13 @@ def create_index_on_items_table(linkage_type: str) -> None:
     logger.info("Table compaction complete.")
 
 
-def main(
-    input_path: str = typer.Option(
-        default=...,
-        help="GCS parquet path",
-    ),
-    linkage_type: str = typer.Option(
-        default="product", help="Type of linkage to perform"
-    ),
-    batch_size: int = typer.Option(
-        default=PARQUET_BATCH_SIZE,
-        help="Batch size for reading the parquet file",
-    ),
+def run(
+    *,
+    input_path: str,
+    linkage_type: str,
+    batch_size: int,
 ) -> None:
-    """
-    Create the LanceDB table
-
-    This function:
-      1) Downloads and prepares the table from the specified input path.
-      2) Creates the LanceDB table with the specified linkage type.
-
-    Args:
-        input_path (str): The GCS path to the parquet file.
-        linkage_type (str): The type of linkage to perform.
-        batch_size (int): The batch size for reading the parquet file.
-    """
+    """Run the build-semantic-space step. Options and their defaults: cli/build_semantic_space.py."""
     logger.info("Download and prepare table...")
     total_count = 0
     for chunk in read_parquet_in_batches_gcs(input_path, batch_size):
@@ -122,7 +102,3 @@ def main(
     logger.info(f"Total rows processed: {total_count}")
     create_index_on_items_table(linkage_type)
     logger.info("LanceDB table and index created!")
-
-
-if __name__ == "__main__":
-    typer.run(main)

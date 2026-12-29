@@ -2,7 +2,6 @@ import asyncio
 import uuid
 
 import pandas as pd
-import typer
 from loguru import logger
 from tqdm import tqdm
 
@@ -18,7 +17,6 @@ from src.constants import (
 )
 from src.retrieval.semantic_space import SemanticSpace
 
-app = typer.Typer()
 search_semaphore = asyncio.Semaphore(SEMAPHORE_RETRIEVAL)
 
 
@@ -112,28 +110,14 @@ async def generate_semantic_candidates(
     return pd.concat(linkage)
 
 
-@app.command()
-def main(
-    batch_size: int = typer.Option(default=..., help="Batch size"),
-    linkage_type: str = typer.Option(default=..., help="Linkage type"),
-    input_path: str = typer.Option(default=..., help="Input table path"),
-    output_path: str = typer.Option(default=..., help="Output table path"),
+def run(
+    *,
+    batch_size: int,
+    linkage_type: str,
+    input_path: str,
+    output_path: str,
 ) -> None:
-    """
-    Generate semantic candidates for linkage,
-
-    This function:
-      1) Loads a semantic model based on the specified linkage type.
-      2) Reads the input data in chunks of size batch_size.
-      3) Generates semantic candidates using the model.
-      4) Saves or uploads the resulting data to the specified output path.
-
-    Args:
-        batch_size (int): The size of each batch for reading the input data.
-        linkage_type (str): The type of linkage (e.g., for different model behaviors).
-        input_path (str): The path to the table or file containing input data.
-        output_path (str): The path where the output table will be saved.
-    """
+    """Run the linkage-candidates step. Options and their defaults: cli/linkage_candidates.py."""
     model = load_model(MODEL_PATH, linkage_type)
 
     tqdm.pandas()
@@ -154,7 +138,3 @@ def main(
     logger.info(f"linkage_candidates length: {len(linkage_candidates)} ")
     logger.info("Uploading linkage output..")
     upload_parquet(dataframe=linkage_candidates, gcs_path=f"{output_path}/data.parquet")
-
-
-if __name__ == "__main__":
-    app()

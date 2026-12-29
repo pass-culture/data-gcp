@@ -25,12 +25,12 @@ The workflow is managed by the Airflow DAG `link_items.py`, which automates the 
    - The codebase is fetched and Python dependencies are installed.
 
 4. **Preprocess Data**
-   - Run `preprocess.py` to clean and batch sources and candidates data.
+   - Run `main.py preprocess` to clean and batch sources and candidates data.
 
 5. **Linkage Workflow** (per `--linkage-type`; see the flow diagram under [Mental Model](#mental-model) for the per-script sequence)
-   - Both `product` and `offer` run `prepare_tables.py` → `build_semantic_space.py` → `linkage_candidates.py` → `link_items.py`.
-   - `offer` additionally runs `assign_linked_ids.py` (graph clustering into `item_cluster_*`).
-   - Each result is loaded into BigQuery and scored with `evaluate.py`.
+   - Both `product` and `offer` run `prepare-tables` → `build-semantic-space` → `linkage-candidates` → `link-items`.
+   - `offer` additionally runs `assign-linked-ids` (graph clustering into `item_cluster_*`).
+   - Each result is loaded into BigQuery and scored with `evaluate`.
 
 6. **Export Item Mapping**
    - Run `build_mapping.sql`: one row per offer (preserved links, then product links, then clusters), with `link_method`, `linked_at` and `has_product_tie`, written to `ml_linkage_<env>.item_offer_mapping`.
@@ -40,43 +40,48 @@ The workflow is managed by the Airflow DAG `link_items.py`, which automates the 
 ## How to Run
 
 The recommended way to run the workflow is via Airflow, which will handle all orchestration and dependencies.
-If you want to run individual scripts manually, follow the order above and use the same arguments as in the DAG.
+To run a step manually, call `python main.py <command>` from this folder, in the order above and with the same
+arguments as in the DAG. `python main.py` with no command lists the commands, and `python main.py <command> --help`
+lists its options.
+
+Code layout: `main.py` dispatches to one typer command per step in `cli/`, which calls the logic in `src/`
+(`preprocessing/`, `retrieval/`, `matching/`, `clustering/`, `identity/`, `evaluation/`, `common/`, `constants.py`).
 
 ### Example Commands
 
 - Preprocess data:
   ```bash
-  python preprocess.py --input-path <input_parquet> --output-path <output_dir> --batch-size 100000
+  python main.py preprocess --input-path <input_parquet> --output-path <output_dir> --batch-size 100000
   ```
 
 - Prepare tables:
   ```bash
-  python prepare_tables.py --linkage-type product --input-candidates-path <candidates_parquet> --output-candidates-path <output_dir> --input-sources-path <sources_parquet> --output-sources-path <output_dir> --batch-size 100000
+  python main.py prepare-tables --linkage-type product --input-candidates-path <candidates_parquet> --output-candidates-path <output_dir> --input-sources-path <sources_parquet> --output-sources-path <output_dir> --batch-size 100000
   ```
 
 - Build semantic space:
   ```bash
-  python build_semantic_space.py --input-path <input_parquet> --linkage-type product --batch-size 100000
+  python main.py build-semantic-space --input-path <input_parquet> --linkage-type product --batch-size 100000
   ```
 
 - Generate linkage candidates:
   ```bash
-  python linkage_candidates.py --batch-size 100000 --linkage-type product --input-path <input_parquet> --output-path <output_dir>
+  python main.py linkage-candidates --batch-size 100000 --linkage-type product --input-path <input_parquet> --output-path <output_dir>
   ```
 
 - Link items:
   ```bash
-  python link_items.py --linkage-type product --input-sources-path <sources_dir> --input-candidates-path <candidates_dir> --linkage-candidates-path <candidates_dir> --output-path <output_dir> --unmatched-elements-path <unmatched_dir>
+  python main.py link-items --linkage-type product --input-sources-path <sources_dir> --input-candidates-path <candidates_dir> --linkage-candidates-path <candidates_dir> --output-path <output_dir> --unmatched-elements-path <unmatched_dir>
   ```
 
 - Assign linked IDs (for offers):
   ```bash
-  python assign_linked_ids.py --input-path <linked_offers_dir> --output-path <linked_w_id_dir>
+  python main.py assign-linked-ids --input-path <linked_offers_dir> --output-path <linked_w_id_dir>
   ```
 
 - Evaluate linkage:
   ```bash
-  python evaluate.py --input-candidates-path <candidates_dir> --linkage-path <linked_dir> --linkage-type product
+  python main.py evaluate --input-candidates-path <candidates_dir> --linkage-path <linked_dir> --linkage-type product
   ```
 
 ## Embedding Specification
@@ -87,7 +92,7 @@ If you want to run individual scripts manually, follow the order above and use t
 | Model | embedding-gemma-300m |
 | Original dimension | 768 |
 | Used dimension | **128** (first 128 dims, Matryoshka truncated upstream in the dbt model `ml_semantic_embedding__all_items_offer_names_128` via `ARRAY_SLICE`) |
-| Normalization | L2 (applied in `preprocess.py`) |
+| Normalization | L2 (applied in `src/preprocessing/catalog.py`) |
 | LanceDB index | IVF_PQ, cosine distance, `Vector(128)` |
 
 ## Notes
@@ -113,18 +118,18 @@ flowchart TD
 
     subgraph P [Product workflow → product-*]
         direction TB
-        prod0["build_semantic_space.py<br/>index product sources <br/> LanceDB IVF_PQ, cosine"]
-        prod0 --> prod1["linkage_candidates.py<br/>retrieve neighbors <br/> offer → nearest products"]
-        prod1 --> prod2["link_items.py<br/>verify title <br/> Jaro-Winkler ≥ 0.90"]
+        prod0["build-semantic-space<br/>index product sources <br/> LanceDB IVF_PQ, cosine"]
+        prod0 --> prod1["linkage-candidates<br/>retrieve neighbors <br/> offer → nearest products"]
+        prod1 --> prod2["link-items<br/>verify title <br/> Jaro-Winkler ≥ 0.90"]
         prod2 --> prod3["→ linked_product<br/>offer adopts the product's <br/> item_id_synchro"]
     end
 
     subgraph O [Offer workflow → item_cluster_*]
         direction TB
-        off0["build_semantic_space.py<br/>index offers <br/> non-synchro+product leftovers"]
-        off0 --> off1["linkage_candidates.py<br/>retrieve neighbors <br/> offer ↔ offer"]
-        off1 --> off2["link_items.py<br/>verify title <br/> Jaro-Winkler ≥ 0.95"]
-        off2 --> off3["assign_linked_ids.py<br/>graph → connected components <br/> → item_cluster_o{min offer_id}"]
+        off0["build-semantic-space<br/>index offers <br/> non-synchro+product leftovers"]
+        off0 --> off1["linkage-candidates<br/>retrieve neighbors <br/> offer ↔ offer"]
+        off1 --> off2["link-items<br/>verify title <br/> Jaro-Winkler ≥ 0.95"]
+        off2 --> off3["assign-linked-ids<br/>graph → connected components <br/> → item_cluster_o{min offer_id}"]
     end
 
     prod3 --> unify["3 · Unify→item_offer_mapping <br/> (build_mapping.sql)<br/>UNION of both tables <br/> normalized to  <br/>(item_id, offer_id)"]
@@ -149,7 +154,7 @@ Priority chain in `int_applicative__offer_item_id`: we prioritize linking an off
 | `item_cluster_*` | No product, but the ML job matched it to other offers. | Inferred — semantic + fuzzy + graph. | **Mostly** — keyed on the cluster's oldest offer * |
 | `offer-*` | No product and no match — a singleton. | None — one offer, one item. | **Yes** — the offer id |
 
-> \* Clusters are recomputed from scratch at every run, but their id is deterministic: `item_cluster_o<anchor>`, where the anchor is the smallest (oldest) offer_id in the cluster (see `assign_cluster_id` in `assign_linked_ids.py`). As a result:
+> \* Clusters are recomputed from scratch at every run, but their id is deterministic: `item_cluster_o<anchor>`, where the anchor is the smallest (oldest) offer_id in the cluster (see `assign_cluster_id` in `src/identity/ids.py`). As a result:
 > - when new offers join a cluster, the id is kept (new offers have higher offer_ids);
 > - when two clusters merge, the older anchor's id wins;
 > - when a cluster splits, the part that holds the anchor keeps the id and the other part gets its own;
@@ -159,7 +164,7 @@ Priority chain in `int_applicative__offer_item_id`: we prioritize linking an off
 
 ### Thresholds & parameters
 
-All in `constants.py`. The Jaro-Winkler gate is the one that actually decides a link.
+All in `src/constants.py`. The Jaro-Winkler gate is the one that actually decides a link.
 
 | Parameter | Value | Role |
 |---|---|---|
@@ -178,4 +183,4 @@ Both live in the sandbox dataset, rebuilt every run. They are *not* the same sha
 | `linked_product` | `linked_offer` |
 |---|---|
 | **Pairwise** — one row per matched pair to a real **"product-\*"** from the catalog. | **Flattened** — one row per offer → its cluster **"item_cluster_\*"** created by this job. |
-| Direct output of `link_items.py`. | Post `assign_linked_ids.py` (graph). |
+| Direct output of `link-items`. | Post `assign-linked-ids` (graph). |

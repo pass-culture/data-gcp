@@ -1,12 +1,12 @@
 import pandas as pd
 
 from src.constants import MATCHING_FEATURES
+from src.identity.ids import resolve_product_ties
 from src.matching.link import (
     _chunkify,
     extract_unmatched_elements,
     get_links,
     postprocess_matching,
-    resolve_product_ties,
     setup_matching,
 )
 

@@ -1,36 +1,10 @@
 import networkx as nx
 import pandas as pd
-import typer
 from loguru import logger
 
 from src.common.gcs import upload_parquet
-from src.common.io import numeric_id_sort_key, read_parquet_files_from_gcs_directory
-from src.constants import CLUSTER_ID_PREFIX, OFFER_ID_PREFIX
-
-app = typer.Typer()
-
-
-def _anchor_sort_key(item_id: str) -> tuple[int, int, str]:
-    """Order offer item ids by numeric offer_id (oldest first)."""
-    return numeric_id_sort_key(item_id, OFFER_ID_PREFIX)
-
-
-def assign_cluster_id(component: set[str]) -> str:
-    """Return a deterministic cluster id anchored on the cluster's oldest offer.
-
-    The id only depends on the smallest offer_id of the cluster, so it is kept
-    across runs when newer offers join, the older anchor wins when clusters merge,
-    and the part holding the anchor keeps it when a cluster splits.
-    """
-    anchor = min(component, key=_anchor_sort_key)
-    cluster_id = f"{CLUSTER_ID_PREFIX}{str(anchor).removeprefix(OFFER_ID_PREFIX)}"
-    if _anchor_sort_key(anchor)[0] != 0:
-        # Upstream SQL always yields "offer-<n>" ids: reaching this means the input
-        # contract changed, and fallback ids may collide (e.g. "offer-abc" / "abc").
-        logger.warning(
-            f"Cluster without numeric offer id, anchored on {anchor!r} -> {cluster_id}"
-        )
-    return cluster_id
+from src.common.io import read_parquet_files_from_gcs_directory
+from src.identity.ids import assign_cluster_id
 
 
 def build_graph_and_assign_ids(linked_offers: pd.DataFrame) -> pd.DataFrame:
@@ -70,23 +44,12 @@ def post_process_graph_matching(linked_offers_w_id: pd.DataFrame) -> pd.DataFram
     return linked_offers_w_id_clean
 
 
-@app.command()
-def main(
-    input_path: str = typer.Option(default=..., help="GCS parquet path"),
-    output_path: str = typer.Option(default=..., help="GCS parquet output path"),
+def run(
+    *,
+    input_path: str,
+    output_path: str,
 ) -> None:
-    """
-    Build a graph, assign IDs, and post-process the results.
-
-    This function:
-      1) Builds a graph and assigns IDs to the linked offers.
-      3) Post-processes the graph matching results.
-      4) Saves the cleaned results to the specified output path.
-
-    Args:
-        input_path (str): The GCS path to the input parquet file containing linked offers.
-        output_path (str): The GCS path to save the output parquet file with processed results.
-    """
+    """Run the assign-linked-ids step. Options and their defaults: cli/assign_linked_ids.py."""
     linked_offers = read_parquet_files_from_gcs_directory(input_path)
     logger.info(f"linked_offers: {linked_offers.columns}")
 
@@ -107,7 +70,3 @@ def main(
         gcs_path=f"{output_path}/data.parquet",
     )
     return
-
-
-if __name__ == "__main__":
-    app()

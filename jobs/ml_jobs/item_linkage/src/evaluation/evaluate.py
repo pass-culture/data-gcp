@@ -4,7 +4,6 @@ import matplotlib.pyplot as plt
 import mlflow
 import pandas as pd
 import seaborn as sns
-import typer
 from loguru import logger
 from matplotlib.backends.backend_pdf import PdfPages
 
@@ -16,8 +15,6 @@ from src.constants import (
     MLFLOW_RUN_ID_FILENAME,
     RUN_NAME,
 )
-
-app = typer.Typer()
 
 
 def plot_graphs(
@@ -348,29 +345,13 @@ def build_evaluation_paths(linkage_type: str) -> dict:
     }
 
 
-@app.command()
-def main(
-    linkage_type: str = typer.Option(default=..., help="Type of linkage to evaluate"),
-    input_candidates_path: str = typer.Option(
-        default=..., help="Path to linkage candidates"
-    ),
-    linkage_path: str = typer.Option(default=..., help="Path to linkage output"),
+def run(
+    *,
+    linkage_type: str,
+    input_candidates_path: str,
+    linkage_path: str,
 ) -> None:
-    """
-    Evaluation of linkage results.
-
-    This function:
-      1) Reads the candidates from the specified path.
-      2) Reads the final linkage output from another path.
-      3) Renames columns as needed for consistency.
-      4) Delegates to an evaluation function for further analysis.
-
-    Args:
-        linkage_type (str): The type of linkage to evaluate.
-        input_candidates_path (str): The GCS path where linkage candidates are found.
-        linkage_path (str): The GCS path where the final linkage output is found.
-    """
-    # Increase plot size and resolution
+    """Run the evaluate step. Options and their defaults: cli/evaluate.py."""
     candidates_clean = read_parquet_files_from_gcs_directory(
         input_candidates_path, columns=EVALUATION_FEATURES
     )
@@ -410,7 +391,3 @@ def main(
         )
 
     return
-
-
-if __name__ == "__main__":
-    app()

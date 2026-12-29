@@ -94,23 +94,3 @@ def preprocess_embeddings_by_chunk(
     data_pl = pl.from_pandas(chunk)
     embedding = np.asarray(data_pl["embedding"].to_list(), dtype=np.float32)
     return embedding
-
-
-def numeric_id_sort_key(item_id: str, prefix: str) -> tuple[int, int, str]:
-    """Order "<prefix><n>" ids by their numeric part (oldest first).
-
-    Numeric "<prefix><n>" ids always sort before any other id, and are compared
-    as integers ("offer-9" < "offer-10"). Unexpected ids fall back to string
-    order so the result stays deterministic instead of failing.
-
-    >>> numeric_id_sort_key("offer-9", "offer-") < numeric_id_sort_key("offer-10", "offer-")
-    True
-    >>> numeric_id_sort_key("product-99", "product-")
-    (0, 99, '')
-    >>> numeric_id_sort_key("link-abc", "product-")
-    (1, 0, 'link-abc')
-    """
-    raw_id = str(item_id).removeprefix(prefix)
-    if raw_id.isdecimal():
-        return (0, int(raw_id), "")
-    return (1, 0, str(item_id))

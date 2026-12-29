@@ -34,4 +34,14 @@ models:
         description: Raw user ID, device ID or IP address, to display.
       - name: is_flagged
         data_type: BOOL
-        description: True when the device was tagged as fraudulent by the Fraud team.
+        description: '{{ doc("column__is_flagged_device") }}'
+      - name: flag_status
+        data_type: STRING
+        description: '{{ doc("column__flag_status") }}'
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["suspected", "confirmed", "cleared"]
+      - name: flag_reason
+        data_type: STRING
+        description: '{{ doc("column__flag_reason") }}'

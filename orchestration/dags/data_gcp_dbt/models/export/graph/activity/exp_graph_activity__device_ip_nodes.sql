@@ -3,10 +3,29 @@
 with
     edges as (select * from {{ ref("exp_graph_activity__device_ip_edges") }}),
 
-    fraudulent_devices as (
-        select distinct concat('device_', trim(fraudulent_device_id)) as node_id
+    -- One row per device. When it is listed twice, a decision wins over a suspicion.
+    listed_devices as (
+        select
+            fraudulent_device_status as flag_status,
+            fraudulent_device_reason as flag_reason,
+            concat('device_', fraudulent_device_id) as node_id
         from {{ ref("int_gsheet__fraudulent_device") }}
-        where fraudulent_device_id is not null
+        qualify
+            row_number() over (
+                partition by fraudulent_device_id
+                order by
+                    case
+                        fraudulent_device_status
+                        when 'confirmed'
+                        then 1
+                        when 'cleared'
+                        then 2
+                        else 3
+                    end asc,
+                    fraudulent_device_tagged_date desc,
+                    fraudulent_device_reason asc
+            )
+            = 1
     ),
 
     nodes as (
@@ -44,7 +63,11 @@ select
     nodes.total_links,
     nodes.first_seen_date,
     nodes.last_seen_date,
+    listed_devices.flag_status,
+    listed_devices.flag_reason,
     regexp_replace(nodes.node_id, r'^[a-z]+_', '') as node_label,
-    fraudulent_devices.node_id is not null as is_flagged
+    coalesce(
+        listed_devices.flag_status in ('suspected', 'confirmed'), false
+    ) as is_flagged
 from nodes
-left join fraudulent_devices on nodes.node_id = fraudulent_devices.node_id
+left join listed_devices on nodes.node_id = listed_devices.node_id

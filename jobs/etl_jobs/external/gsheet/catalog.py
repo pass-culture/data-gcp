@@ -131,10 +131,13 @@ SHEETS = {
         },
     },
     "gsheet_fraudulent_device": {
-        "spreadsheet_ids": ["1sGddi6t73_JbwN6QE9_IiZxJbWkNuXsNU-EBtLmAfjs"],
+        "spreadsheet_ids": ["14XW6VccP7SCAC-tXhPrN7ThYDBp2X7Js9emTM9k9kqE"],
         "expected_headers_dict": {
-            "fraudulent_device_id": "fraudulent_device_id",
-            "fraudulent_device_tagged_date": "fraudulent_device_tagged_date",
+            "ID appareil": "fraudulent_device_id",
+            "Date de signalement": "fraudulent_device_tagged_date",
+            "Motif": "fraudulent_device_reason",
+            "Commentaire": "fraudulent_device_comment",
+            "Source": "fraudulent_device_source",
         },
     },
     "gsheet_backoffice_log_reference": {

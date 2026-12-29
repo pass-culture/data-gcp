@@ -21,18 +21,16 @@ WORKFLOWS_PATH = pathlib.Path(__file__).parent.parent / "configs" / "workflows"
 STEPS = ("select", "retrieve", "match", "cluster", "assign_ids", "evaluate")
 REQUIRED_STEPS = ("select", "match", "assign_ids")
 
-# String comparisons supported by recordlinkage.Compare.string, plus exact equality.
-MATCHING_METHODS = Literal[
-    "exact",
-    "jaro",
-    "jarowinkler",
-    "levenshtein",
-    "damerau_levenshtein",
-    "qgram",
-    "cosine",
-    "smith_waterman",
-    "lcs",
-]
+# Matching methods a config may use: exact equality, or a recordlinkage string
+# similarity in [0, 1]. jarowinkler is the one both workflows use; adding another
+# needs its evaluation, since thresholds do not carry over between methods.
+MATCHING_METHODS = Literal["exact", "jarowinkler", "levenshtein"]
+
+
+# Placeholders: some fields accept a single value and no code reads them yet
+# (level, candidates.type, candidates.scope, retrieval.method, clustering.method,
+# identity.resolve_reference, identity.id_prefix). They mark where a later plan step
+# adds a value, and a config that sets another value fails instead of being ignored.
 
 
 class _Section(BaseModel):
@@ -43,11 +41,11 @@ class _Section(BaseModel):
 class Candidates(_Section):
     """What the workflow links. Exactly one of subcategories / exclude_subcategories_of."""
 
-    type: Literal["offers"]
+    type: Literal["offers"]  # placeholder: items at step 6
     subcategories: Optional[list[str]] = None
     exclude_subcategories_of: Optional[str] = None
     from_unmatched_of: Optional[str] = None
-    scope: Literal["all"] = "all"
+    scope: Literal["all"] = "all"  # placeholder: delta at step 5
 
     @model_validator(mode="after")
     def _one_subcategory_rule(self) -> "Candidates":
@@ -72,7 +70,7 @@ class Targets(_Section):
 
 
 class Retrieval(_Section):
-    method: Literal["ann"]
+    method: Literal["ann"]  # placeholder: exact key blocking at step 4
     filters: list[str] = Field(min_length=1)
     distance_upper_bound: float = Field(gt=0)
 
@@ -99,7 +97,7 @@ class Matching(_Section):
 
 
 class Clustering(_Section):
-    method: Literal["connected_components"]
+    method: Literal["connected_components"]  # placeholder
     # A component is kept when it has at least this many matched pairs, self-pairs included.
     min_edges: int = Field(ge=1)
 
@@ -108,6 +106,7 @@ class Identity(_Section):
     """How a linked offer gets its item_id. The id formats are fixed (plan invariant 1)."""
 
     id_from: Literal["target", "anchor"]
+    # Placeholders: validated below to the one rule the code implements.
     resolve_reference: Optional[list[Literal["previous_id", "oldest_id"]]] = None
     id_prefix: Optional[str] = None
 
@@ -128,7 +127,7 @@ class Identity(_Section):
 
 class WorkflowConfig(_Section):
     name: str
-    level: Literal["item"]
+    level: Literal["item"]  # placeholder: work at step 6
     # Stored in item_offer_mapping: the values never change (plan invariant 2).
     link_method: Literal["product_linkage", "offer_clustering"]
     steps: list[str]

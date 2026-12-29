@@ -1,0 +1,37 @@
+version: 2
+
+models:
+  - name: exp_graph_activity__device_ip_nodes
+    description: "{{ doc('description__exp_graph_activity__device_ip_nodes') }}"
+    columns:
+      - name: node_id
+        data_type: STRING
+        description: Unique node ID, `user_<id>`, `device_<id>` or `ip_<address>`.
+        data_tests:
+          - not_null
+          - unique
+      - name: node_type
+        data_type: STRING
+        description: Type of node, `user`, `device` or `ip`.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["user", "device", "ip"]
+      - name: user_activity
+        data_type: STRING
+        description: For users, where they connected (`app`, `pro` or `app_and_pro`). Null for devices and IPs.
+      - name: total_links
+        data_type: INT64
+        description: Number of links of the node. For a device or an IP, its number of users.
+      - name: first_seen_date
+        data_type: DATE
+        description: First day the node was seen within the window.
+      - name: last_seen_date
+        data_type: DATE
+        description: Last day the node was seen within the window.
+      - name: node_label
+        data_type: STRING
+        description: Raw user ID, device ID or IP address, to display.
+      - name: is_flagged
+        data_type: BOOL
+        description: True when the device was tagged as fraudulent by the Fraud team.

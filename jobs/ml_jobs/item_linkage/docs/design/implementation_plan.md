@@ -192,6 +192,25 @@ encore graphe + ids : la séparation en `cluster` + `assign-ids` attend l'étape
 **Objectif :** supprimer les branches `if linkage_type == ...`. Chaque workflow devient une config YAML plus une
 composition d'étapes.
 
+**État : code et docs faits, une seule PR en commits ordonnés** (docs déplacées, configs, job, DAG, docs mises à jour).
+Il reste le run A/B en dev (`item-linkage-mapping-check`, attendu : mapping identique) et le suivi `validate`.
+Écarts avec ce qui suit, décidés pendant l'implémentation ([décisions](decisions.md)) :
+- **Sélection dans le job :** une étape générique `select` applique les sections `candidates` et `targets` du YAML
+  sur la VM, avec les règles de l'ancien `filter_candidates`. Le SQL par workflow (`candidates_offers.sql`,
+  `targets_products.sql`) passe à l'étape 5, avec le delta.
+- **CLI :** `main.py <step> --workflow <name> --run-path <run>`, sans `--input-path` / `--output-path` : les dossiers
+  viennent de `src/workflows/paths.py` (`<run>/<workflow>/<step>`).
+- **Étapes :** `select` et `evaluate` sont des étapes du YAML ; `retrieve` est une seule tâche (index puis recherche) ;
+  `cluster` (composantes connexes) et `assign_ids` (ancres, départage des produits) sont séparés.
+  `product` : `[select, retrieve, match, assign_ids, evaluate]` ;
+  `offer_cluster` : `[select, retrieve, match, cluster, assign_ids, evaluate]`.
+- **Contrat :** `links` a aussi `has_product_tie` ; `unmatched` n'est écrit que par `match`.
+- **Renommages :** `sandbox.linked_offer` devient `linked_offer_cluster`, les tâches du DAG `<workflow>.<step>`, les
+  paramètres MLflow suivent le nom du workflow.
+- **Placeholders :** `level`, `candidates.type`, `candidates.scope`, `retrieval.method`, `clustering.method`,
+  `identity.resolve_reference` et `identity.id_prefix` n'acceptent qu'une valeur et ne sont pas encore lus.
+- `targets/self.py` n'existe pas : `self` n'a pas de module (pas de module vide).
+
 - Ajouter `src/workflows/`, `src/config.py` (modèles pydantic, même pattern que `item_embedding/src/config.py`) et
   `configs/workflows/{product,offer_cluster}.yaml`, remplis avec **les valeurs actuelles** de `constants.py`.
 - Ajouter `src/candidates/offers.py` et `src/targets/{products,self}.py` : le schéma et le contrat de chaque type

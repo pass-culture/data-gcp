@@ -31,9 +31,10 @@ of the previous `item_offer_mapping` is kept when all of these hold:
 - its offer is still in `global_offer`, with no backend product and not in an event series;
 - its `item_id` is still a `product-*` item with a backend product in `global_offer`. This is **deliberately looser**
   than the product workflow's sources, which also need an embedding (`linkage_item_sources_data.sql`,
-  `src/preprocessing/catalog.py`) and a synchro subcategory (`src/preprocessing/tables.py`). A preserved link must
+  `src/preprocessing/catalog.py`) and a synchro subcategory (`targets.subcategories` of `configs/workflows/product.yaml`). A preserved link must
   survive a lagging item embedding DAG: if it were dropped, its offer would be joined to that same missing embedding
-  as a candidate, would leave the pool, and would lose its link for a run. Neither the offer's nor the product's subcategory is checked either;
+  as a candidate, would leave the pool, and would lose its link for a run
+  ([Decisions](../design/decisions.md#preserved-links-are-checked-more-loosely-than-the-sources)). Neither the offer's nor the product's subcategory is checked either;
 - when the DAG param `recompute_product_ties` is true: it is not flagged `has_product_tie`.
 
 Any other previous link is dropped, and its offer goes back into the candidates pool in the same run. When the offer

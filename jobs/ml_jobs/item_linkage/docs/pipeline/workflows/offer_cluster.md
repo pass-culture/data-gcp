@@ -1,20 +1,37 @@
 # Offer workflow
 
-The offer workflow groups candidates that have no product into clusters.
+The offer workflow groups candidates that have no product into clusters: a clustered offer takes the
+`item_cluster_o<offer_id>` of its cluster. Its settings are in
+[`configs/workflows/offer_cluster.yaml`](../../../configs/workflows/offer_cluster.yaml). It runs after the
+[product workflow](product.md), with the same modules plus `cluster`:
 
-1. **Scope** (`src/preprocessing/tables.py`): candidates **outside** the synchro subcategories, plus the candidates
-   the product workflow did not match.
-2. **Index:** these candidates themselves go into a LanceDB index.
-3. **Retrieval:** each candidate is compared with the other candidates, using the same filters as the product
-   workflow (edition, subcategory, cosine distance ≤ 0.1).
-4. **Matching:** a pair matches when Jaro-Winkler on `oeuvre` is ≥ 0.95. The edition guard and the best-score rule
-   apply as in the product workflow. There is no tie-break: every matched pair is an edge of the graph.
-5. **Clustering** (`src/clustering/graph.py`, cluster ids from `src/identity/ids.py`):
+| Step | Module | What it does |
+|---|---|---|
+| `select` | `src/workflows/select.py` | selects the candidates (`src/candidates/offers.py`) |
+| `retrieve` | `src/workflows/retrieve.py` | indexes these candidates, then searches the neighbours of each one among them |
+| `match` | `src/workflows/match.py` | scores each pair and keeps the best ones per candidate |
+| `cluster` | `src/workflows/cluster.py` | builds the graph and its connected components |
+| `assign_ids` | `src/workflows/assign_ids.py` | gives each component its cluster id and writes the links |
+| `evaluate` | `src/workflows/evaluate.py` | logs counts and plots to MLflow |
+
+1. **Scope** (`candidates`): candidates **outside** the subcategories of the product workflow
+   (`exclude_subcategories_of: product`), plus the candidates the product workflow did not match
+   (`from_unmatched_of: product`).
+2. **Index** (`targets.type: self`): these candidates themselves go into the LanceDB index.
+3. **Retrieval:** each candidate is compared with the other candidates, with the `retrieval` settings of this YAML.
+4. **Matching:** a pair matches with the `matching` settings of this YAML (a stricter title threshold than the product
+   workflow). The edition guard and the best-score rule apply as in the product workflow. There is no tie-break: every
+   matched pair is an edge of the graph.
+5. **Clustering** (`clustering`, `src/clustering/graph.py`, run by `cluster`):
    - **Graph:** the matched pairs are the edges of a graph, and each connected component becomes a cluster.
-   - **Id:** a cluster's id is `item_cluster_o<offer_id>`, where `<offer_id>` is its smallest numeric offer id. The id
-     stays the same while that offer is in the cluster: when newer offers join, the oldest offer is still the anchor;
-     when clusters merge, the oldest anchor wins.
-   - **Kept:** only components with at least 2 offers. Self-pairs are removed.
-6. **Outputs:** one row per (offer, cluster) in `sandbox.linked_offer`, and evaluation results in MLflow.
+   - **Kept:** only components with at least `clustering.min_edges` matched pairs, self-pairs included; the
+     self-pairs are then removed (see [Decisions](../../design/decisions.md#clusteringmin_edges-counts-matched-pairs)).
+6. **Ids** (`identity.id_from: anchor`, `assign_cluster_ids` in `src/identity/ids.py`, run by `assign_ids`): a
+   cluster's id is `item_cluster_o<offer_id>`, where `<offer_id>` is its smallest numeric offer id. The id stays the
+   same while that offer is in the cluster: when newer offers join, the oldest offer is still the anchor; when
+   clusters merge, the oldest anchor wins. `identity.id_prefix` documents the format; it never changes.
+7. **Outputs:** `<run>/offer_cluster/links/` (one row per (offer, cluster), loaded into
+   `sandbox.linked_offer_cluster`), `<run>/offer_cluster/assigned/` for `evaluate`, and the `*_offer_cluster_count`
+   counts and evaluation plots in MLflow.
 
-Thresholds and retrieval parameters: [product workflow](product.md#thresholds--parameters).
+Shared settings (vector dimension, ANN knobs): [product workflow](product.md#settings).

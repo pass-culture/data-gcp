@@ -17,8 +17,8 @@ It runs on GCE (n1-standard-32 in prod), is tracked in MLflow (`item_linkage_v2.
 
 ### The core idea — three moves: recall, then precision, then identity
 
-1. **Recall with vector retrieval.** ANN search narrows the whole catalog to a few plausible neighbors, hard-filtered to the same `edition` + `subcategory`, and bounded by a cosine-distance ceiling (`SEMANTIC_RETRIEVAL_UPPER_BOUND`). It only shortlists.
-2. **Precision with fuzzy string matching.** Jaro-Winkler on the cleaned title (`oeuvre`) decides the link. This is the real gate a neighbor is only linked if titles are near-identical (similarity at least 0.9).
+1. **Recall with vector retrieval.** ANN search narrows the whole catalog to a few plausible neighbors, hard-filtered to the same `edition` + `subcategory`, and bounded by a cosine-distance ceiling (`retrieval.distance_upper_bound` in `configs/workflows/<name>.yaml`). It only shortlists.
+2. **Precision with fuzzy string matching.** Jaro-Winkler on the cleaned title (`oeuvre`) decides the link. This is the real gate a neighbor is only linked if titles are near-identical (similarity above the `matching.features` threshold of the workflow).
 3. **Assembling with graph clustering.** Pairwise links become graph edges; connected components give transitive groups a single shared id (offers only).
 
 ### The output vocabulary: every `item_id` is one of three things
@@ -60,6 +60,6 @@ The prefix gives the **target** of the link. The heuristic that made it is in `l
 | `tmp.<ts>_input_sources_table` | `item_id` | `product-<product_id>` |
 | `tmp.<ts>_input_candidates_data` | `item_id` | always `offer-<offer_id>` |
 | `tmp.<ts>_preserved_links` | `offer_id`, `item_id` | same as `item_offer_mapping` |
-| `sandbox.linked_product` | `item_id_candidate` → `item_id_synchro` | `offer-<offer_id>` → `product-<product_id>` |
-| `sandbox.linked_offer` | `item_id_candidate` → `new_item_id` | `offer-<offer_id>` → `item_cluster_o<offer_id>` |
+| `<run>/<workflow>/matches` (GCS) | `item_id_candidate` → `item_id_synchro` | `offer-<offer_id>` → `product-<product_id>` or `offer-<offer_id>` |
+| `sandbox.linked_<workflow>` | `offer_id`, `item_id` | raw offer id → `product-<product_id>` (product) or `item_cluster_o<offer_id>` (offer_cluster) |
 | `ml_linkage.item_offer_mapping` | `offer_id`, `item_id` | raw offer id (STRING, no prefix), `product-*` or `item_cluster_o*` |

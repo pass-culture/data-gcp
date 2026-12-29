@@ -30,27 +30,27 @@ flowchart TD
 
     subgraph VM["GCE VM: Python job"]
         PP["preprocess<br/>clean text · edition / oeuvre · L2-normalized vectors"]
-        subgraph PW["Product workflow"]
-            P1["prepare-tables --linkage-type product<br/>candidates in synchro subcategories"]
-            P2["retrieve build-index<br/>LanceDB index of the sources"]
-            P3["retrieve candidates<br/>ANN: candidate → sources"]
-            P4["match<br/>Jaro-Winkler(oeuvre) ≥ 0.90"]
+        subgraph PW["product workflow"]
+            P1["select<br/>candidates and sources in synchro subcategories"]
+            P2["retrieve<br/>LanceDB index of the sources · ANN: candidate → sources"]
+            P3["match<br/>title similarity on oeuvre"]
+            P4["assign_ids<br/>product tie-break → links"]
         end
-        subgraph OW["Offer workflow"]
-            O1["prepare-tables --linkage-type offer<br/>other subcategories + product leftovers"]
-            O2["retrieve build-index<br/>LanceDB index of these candidates"]
-            O3["retrieve candidates<br/>ANN: candidate → candidates"]
-            O4["match<br/>Jaro-Winkler(oeuvre) ≥ 0.95"]
-            O5["cluster<br/>connected components → cluster ids"]
+        subgraph OW["offer_cluster workflow"]
+            O1["select<br/>other subcategories + product unmatched"]
+            O2["retrieve<br/>LanceDB index of these candidates · ANN: candidate → candidates"]
+            O3["match<br/>title similarity on oeuvre"]
+            O4["cluster<br/>connected components"]
+            O5["assign_ids<br/>cluster ids → links"]
         end
         PP --> P1 --> P2 --> P3 --> P4
-        P4 -- "unmatched candidates" --> O1
+        P3 -- "unmatched candidates" --> O1
         PP --> O1 --> O2 --> O3 --> O4 --> O5
     end
 
     GCS --> PP
     P4 --> LP[("sandbox.linked_product")]
-    O5 --> LO[("sandbox.linked_offer")]
+    O5 --> LO[("sandbox.linked_offer_cluster")]
 
     LP --> MAP["build_mapping.sql<br/>one row per offer"]
     LO --> MAP
@@ -84,32 +84,37 @@ The workflow is managed by the Airflow DAG `link_items.py`, which automates the 
 4. **Preprocess Data**
    - Run `main.py preprocess` to clean and batch sources and candidates data.
 
-5. **Linkage Workflow** (per `--linkage-type`; see the flow diagram in the [README](../../README.md) for the per-step sequence)
-   - Both `product` and `offer` run `prepare-tables` → `retrieve build-index` → `retrieve candidates` → `match`.
-   - `offer` additionally runs `cluster` (graph clustering into `item_cluster_*`).
-   - Each result is loaded into BigQuery and scored with `evaluate`.
+5. **Linkage workflows** (one Airflow task group per entry of the DAG's `LINKAGE_WORKFLOWS`, in order; settings in
+   `configs/workflows/<name>.yaml`)
+   - `product` runs `select` → `retrieve` → `match` → `assign_ids` → `evaluate`
+     ([Product workflow](workflows/product.md)).
+   - `offer_cluster` adds `cluster` before `assign_ids` ([Offer workflow](workflows/offer_cluster.md)).
+   - After `assign_ids`, the workflow's `links` are loaded into `sandbox.linked_<workflow>`, then scored with
+     `evaluate`.
 
 6. **Export Item Mapping**
-   - Run `build_mapping.sql`: one row per offer (preserved links, then product links, then clusters), with `link_method`, `linked_at` and `has_product_tie`, written to `ml_linkage_<env>.item_offer_mapping`.
+   - Run `build_mapping.sql`: one row per offer (preserved links, then each `linked_<workflow>` by its priority in `LINKAGE_WORKFLOWS`), with `link_method`, `linked_at` and `has_product_tie`, written to `ml_linkage_<env>.item_offer_mapping`.
 
 7. **Stop GCE Instance**
 
-### The two BigQuery outputs — `linked_product` vs `linked_offer`
+### The workflow outputs: `linked_<workflow>`
 
-Both live in the sandbox dataset, rebuilt every run. They are *not* the same shape.
+Each workflow writes the same output contract (`src/common/contract.py`) to `<run>/<workflow>/links/`, loaded into
+`sandbox.linked_<workflow>` and rebuilt every run: one row per linked offer.
 
-| `linked_product` | `linked_offer` |
+| Column | Content |
 |---|---|
-| **Pairwise** — one row per matched pair to a real **"product-\*"** from the catalog. | **Flattened** — one row per offer → its cluster **"item_cluster_\*"** created by this job. |
-| Direct output of `match`. | Post `cluster` (graph). |
+| `offer_id` | raw offer id (STRING, no prefix) |
+| `item_id` | `product-<product_id>` (product) or `item_cluster_o<offer_id>` (offer_cluster) |
+| `link_method` | from the workflow config: `product_linkage` or `offer_clustering` |
+| `has_product_tie` | set by the product tie-break; always `false` for clusters |
 
 ## Outputs
 
 | Output | Content | Consumer |
 |---|---|---|
 | `tmp.<ts>_preserved_links` | previous links kept by this run | candidates query, `build_mapping.sql` |
-| `sandbox.linked_product` | offer → product pairs from the product workflow | `build_mapping.sql` |
-| `sandbox.linked_offer` | offer → cluster rows from the offer workflow | `build_mapping.sql` |
+| `sandbox.linked_<workflow>` | the links of each workflow (`linked_product`, `linked_offer_cluster`) | `build_mapping.sql` |
 | `ml_linkage.item_offer_mapping` | one row per linked offer: `offer_id`, `item_id`, `link_method`, `linked_at`, `has_product_tie` | dbt `int_applicative__offer_item_id`, then the next linkage run |
 | `global_offer.item_id` | final item of every offer | recommendation, analytics, exports |
 | MLflow `item_linkage_v2.0_<env>` | counts and evaluation of both workflows | data science |

@@ -10,7 +10,7 @@
 | `linked_at` | date the offer was first linked to this `item_id` |
 | `has_product_tie` | the offer was matched to several products with the same score: its `item_id` was picked by the tie-break |
 
-Rows come from three branches. When an offer appears in more than one, the lowest `link_priority` wins. Priority 0 is
+Rows come from the preserved links and one branch per entry of the DAG's `LINKAGE_WORKFLOWS`, each reading `sandbox.linked_<workflow>` with the workflow's `priority`. When an offer appears in more than one, the lowest `link_priority` wins. Priority 0 is
 a safety net: preserved offers are not candidates, so in practice they never appear in this run's links.
 
 Each branch has one row per offer: product ties are resolved by `resolve_product_ties` (`src/identity/ids.py`, see
@@ -20,12 +20,13 @@ so that a change to the tie-break rule can be applied to them only (see [Params]
 | Branch | `link_method` | `link_priority` | `linked_at` | `has_product_tie` |
 |---|---|---|---|---|
 | `tmp.<ts>_preserved_links` | unchanged | 0 | unchanged | unchanged |
-| `sandbox.linked_product` | `product_linkage` | 1 | previous `linked_at` if the `item_id` is unchanged, else run date | from `linked_product` (set by `match`) |
-| `sandbox.linked_offer` | `offer_clustering` | 2 | previous `linked_at` if the `item_id` is unchanged, else run date | `false` |
+| `sandbox.linked_product` | `product_linkage` | 1 | previous `linked_at` if the `item_id` is unchanged, else run date | from `linked_product` (set by `assign_ids`) |
+| `sandbox.linked_offer_cluster` | `offer_clustering` | 2 | previous `linked_at` if the `item_id` is unchanged, else run date | `false` |
 
 The **run date** is the day the run is for, not the wall clock: `max(logical_date, data_interval_end)`. A scheduled
 run's `logical_date` is the start of its interval (the previous Wednesday), so it gets `data_interval_end`; a manual
-run gets `logical_date`, its trigger time. A retry or a cleared task writes the same date.
+run gets `logical_date`, its trigger time. A retry or a cleared task writes the same date
+([Decisions](../design/decisions.md#linked_at-and-the-run-date)).
 
 **Worked examples.** One offer, `offer_id = 42`, as it goes through `build_mapping.sql`. "Previous mapping" is
 `item_offer_mapping` before this run overwrites it; the run date is 2026-12-23.
@@ -38,7 +39,7 @@ run gets `logical_date`, its trigger time. A retry or a cleared task writes the 
 | 4 | `product-7`, 2026-11-04 (not preserved) | `linked_product`: `product-9` | `product-9`, `product_linkage`, 2026-12-23, `false` | recomputed, new `item_id`: run date |
 | 5 | `product-7`, 2026-11-04, `has_product_tie = true` (not preserved, e.g. `[]`) | `linked_product`: tie `product-7` / `product-5`, previous kept | `product-7`, `product_linkage`, 2026-11-04, `true` | tie-break keeps the previous `item_id`, so the date is kept |
 | 6 | same as 5, run with `recompute_product_ties=true` | not preserved; tie resolved to the oldest | `product-5`, 2026-12-23, `true` | previous `item_id` ignored |
-| 7 | `item_cluster_o40`, `offer_clustering`, 2026-10-07 | `linked_offer`: `item_cluster_o40` | `item_cluster_o40`, `offer_clustering`, 2026-10-07, `false` | clusters always recomputed; same anchor: date kept |
+| 7 | `item_cluster_o40`, `offer_clustering`, 2026-10-07 | `linked_offer_cluster`: `item_cluster_o40` | `item_cluster_o40`, `offer_clustering`, 2026-10-07, `false` | clusters always recomputed; same anchor: date kept |
 | 8 | `product-7` (not preserved) | none: unmatched, in no cluster | no row | dbt falls back to `offer-42` |
 | 9 | legacy row: `product-7`, no `link_method`, no `linked_at` | `linked_product`: `product-7` | `product-7`, `product_linkage`, 2026-12-23, `false` | first run after deploy: nothing preserved, no date to keep |
 
@@ -67,7 +68,8 @@ Pass `[]` to recompute the product links as well.
   (DAG `orchestration/dags/jobs/ml/link_items.py`), and Airflow rejects any other value when the run is triggered.
   `offer_clustering` is deliberately not in that list: the offer workflow only compares candidates with each other, so offers left out of
   the pool could not take in new copies of the same work, and duplicate clusters would build up. Preserving
-  `product_linkage` is safe, because new copies are still matched against the backend products.
+  `product_linkage` is safe, because new copies are still matched against the backend products
+  ([Decisions](../design/decisions.md#offer_clustering-is-not-preservable)).
 
 ```mermaid
 flowchart TD

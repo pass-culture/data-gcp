@@ -13,8 +13,8 @@ flowchart LR
     ES --> VM["gce_start_task → fetch_install_code"]
     EC --> VM
     VM --> PD["process_sources · process_candidates"]
-    PD --> PW["product_workflow<br/>prepare → index → candidates → link → load → evaluate"]
-    PW --> OW["offer_workflow<br/>prepare → index → candidates → link → assign ids → load → evaluate"]
+    PD --> PW["product<br/>select → retrieve → match → assign_ids → load_links_into_bq → evaluate"]
+    PW --> OW["offer_cluster<br/>select → retrieve → match → cluster → assign_ids → load_links_into_bq → evaluate"]
     OW --> EM["export_item_mapping"]
     EM --> STOP["gce_stop_task"] --> E["end"]
 ```
@@ -27,25 +27,34 @@ flowchart LR
   `import_candidates` and `export_item_mapping` both read that table. If it has expired, clearing either task alone
   fails: clear from `import_preserved_links` instead (or the whole run).
 - `import_*` write to `tmp_<env>`.
-- `load_linked_*` write to `sandbox_<env>` (`WRITE_TRUNCATE`).
+- `<workflow>.load_links_into_bq` loads `<run>/<workflow>/links/` into `sandbox_<env>.linked_<workflow>` (`WRITE_TRUNCATE`).
 - `export_item_mapping` writes to `ml_linkage_<env>` (`WRITE_TRUNCATE`).
 
-**Everything else** runs on the VM `linkage-item-<env>`, reading and writing parquet under
-`gs://<ml temp bucket>/linkage_item_<env>/linkage_<ts>/`. Each VM task runs `uv run python main.py <command>` from
-`jobs/ml_jobs/item_linkage` (`main.py` → `cli/<command>.py` → `src/`):
+**Everything else** runs on the VM `linkage-item-<env>`, reading and writing parquet under the run folder
+`<run>` = `gs://<ml temp bucket>/linkage_item_<env>/linkage_<ts>/`. Each VM task runs `uv run python main.py <step>`
+from `jobs/ml_jobs/item_linkage` (`main.py` → `cli/<step>.py` → `src/workflows/<step>.py`).
 
-| Command | Tasks | Code |
-|---|---|---|
-| `preprocess` | `process_sources`, `process_candidates` | `src/preprocessing/catalog.py` |
-| `prepare-tables` | `prepare_offer_to_product_candidates`, `prepare_offer_to_offer_candidates` | `src/preprocessing/tables.py` |
-| `retrieve build-index` | `build_product_linkage_vector`, `build_offer_linkage_vector` | `src/retrieval/index.py` |
-| `retrieve candidates` | `get_product_linkage_candidates`, `get_offer_linkage_candidates` | `src/retrieval/candidates.py` |
-| `match` | `link_products`, `link_offers` | `src/matching/link.py`, ties in `src/identity/ids.py` |
-| `cluster` | `assign_linked_ids` | `src/clustering/graph.py`, cluster ids in `src/identity/ids.py` |
-| `evaluate` | `evaluate_product_linkage`, `evaluate_offer_linkage` | `src/evaluation/evaluate.py` |
+The DAG builds one task group per entry of `LINKAGE_WORKFLOWS` (`name`, `priority`, `steps`), in list order, and one VM
+task per step: `<workflow>.<step>` runs `main.py <step> --workflow <workflow> --run-path <run>`. `name` and `steps` must
+match `configs/workflows/<name>.yaml`: the CLI fails on an unknown workflow, `tests/test_config.py` checks the steps of
+each YAML, and `check_constraints.py` of the `item-linkage-plan` skill compares the two lists.
+
+| Step | Tasks | Reads | Writes |
+|---|---|---|---|
+| `preprocess` | `process_sources`, `process_candidates` | `<run>/sources_data`, `<run>/candidates_data` | `<run>/sources_clean`, `<run>/candidates_clean` |
+| `select` | `<workflow>.select` | `<run>/*_clean`, `<run>/<from_unmatched_of>/unmatched` | `<run>/<workflow>/candidates`, `<run>/<workflow>/targets` |
+| `retrieve` | `<workflow>.retrieve` | candidates, targets | `<run>/<workflow>/retrieval` |
+| `match` | `<workflow>.match` | candidates, targets, retrieval | `<run>/<workflow>/matches`, `<run>/<workflow>/unmatched` |
+| `cluster` | `offer_cluster.cluster` | matches | `<run>/<workflow>/clusters` |
+| `assign_ids` | `<workflow>.assign_ids` | matches or clusters | `<run>/<workflow>/assigned`, `<run>/<workflow>/links` |
+| `evaluate` | `<workflow>.evaluate` | candidates, assigned | MLflow |
+
+`--batch-size` applies to `preprocess`, `select` and `retrieve`. `--recompute-product-ties` applies to `assign_ids`;
+workflows with `identity.id_from: anchor` ignore it. The GCS layout is in `src/workflows/paths.py`; `links` follows the
+output contract of `src/common/contract.py` (`offer_id`, `item_id`, `link_method`, `has_product_tie`).
 
 The DAG has `max_active_runs=1`: each run reads the mapping written by the previous one, and the sandbox tables
-`linked_product` / `linked_offer` are shared, so a manual run waits for the scheduled one to finish.
+`linked_<workflow>` are shared, so a manual run waits for the scheduled one to finish.
 
 ### Params
 
@@ -76,40 +85,26 @@ same arguments as in the DAG. `uv run python main.py` with no command lists the 
 
 ### Example Commands
 
-- Preprocess data:
+`<run>` is any folder with the parquet exports of a run (`sources_data/`, `candidates_data/`). Each workflow step only needs
+`--workflow` and `--run-path`.
+
+- Preprocess data (sources, then candidates):
   ```bash
-  uv run python main.py preprocess --input-path <input_parquet> --output-path <output_dir> --batch-size 100000
+  uv run python main.py preprocess --input-path '<run>/sources_data/data-*.parquet' --output-path <run>/sources_clean --batch-size 100000
+  uv run python main.py preprocess --input-path '<run>/candidates_data/data-*.parquet' --output-path <run>/candidates_clean --batch-size 100000
   ```
 
-- Prepare tables:
+- Run the product workflow:
   ```bash
-  uv run python main.py prepare-tables --linkage-type product --input-candidates-path <candidates_parquet> --output-candidates-path <output_dir> --input-sources-path <sources_parquet> --output-sources-path <output_dir> --batch-size 100000
+  uv run python main.py select --workflow product --run-path <run> --batch-size 100000
+  uv run python main.py retrieve --workflow product --run-path <run> --batch-size 100000
+  uv run python main.py match --workflow product --run-path <run>
+  uv run python main.py assign_ids --workflow product --run-path <run>
+  uv run python main.py evaluate --workflow product --run-path <run>
   ```
 
-- Build semantic space:
-  ```bash
-  uv run python main.py retrieve build-index --input-path <input_parquet> --linkage-type product --batch-size 100000
-  ```
-
-- Generate linkage candidates:
-  ```bash
-  uv run python main.py retrieve candidates --batch-size 100000 --linkage-type product --input-path <input_parquet> --output-path <output_dir>
-  ```
-
-- Link items:
-  ```bash
-  uv run python main.py match --linkage-type product --input-sources-path <sources_dir> --input-candidates-path <candidates_dir> --linkage-candidates-path <candidates_dir> --output-path <output_dir> --unmatched-elements-path <unmatched_dir>
-  ```
-
-- Assign linked IDs (for offers):
-  ```bash
-  uv run python main.py cluster --input-path <linked_offers_dir> --output-path <linked_w_id_dir>
-  ```
-
-- Evaluate linkage:
-  ```bash
-  uv run python main.py evaluate --input-candidates-path <candidates_dir> --linkage-path <linked_dir> --linkage-type product
-  ```
+- Run the offer workflow: the same commands with `--workflow offer_cluster`, plus
+  `uv run python main.py cluster --workflow offer_cluster --run-path <run>` between `match` and `assign_ids`.
 
 ## Notes
 

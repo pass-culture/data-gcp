@@ -1,8 +1,6 @@
 # Item Linkage Workflow
 
-This directory contains the code and scripts for linking items (products and offers) using semantic vectors, orchestrated via Airflow and GCE.
-
-[Detailed documentation is available on Notion](https://www.notion.so/passcultureapp/Items-Linkage-913d770e69b64f2880c98f51af447a65).
+This directory contains the job that links items (products and offers) using semantic vectors, orchestrated via Airflow and GCE.
 
 The end-to-end flow (inputs, preserved links, mapping rules, DAG params and limitations) is described in
 [docs/linkage_flow.md](docs/linkage_flow.md).

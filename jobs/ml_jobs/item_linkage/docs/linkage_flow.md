@@ -376,7 +376,18 @@ flowchart LR
 - `export_item_mapping` writes to `ml_linkage_<env>` (`WRITE_TRUNCATE`).
 
 **Everything else** runs on the VM `linkage-item-<env>`, reading and writing parquet under
-`gs://<ml temp bucket>/linkage_item_<env>/linkage_<ts>/`.
+`gs://<ml temp bucket>/linkage_item_<env>/linkage_<ts>/`. Each VM task runs `python main.py <command>` from
+`jobs/ml_jobs/item_linkage` (`main.py` → `cli/<command>.py` → `src/`):
+
+| Command | Tasks | Code |
+|---|---|---|
+| `preprocess` | `process_sources`, `process_candidates` | `src/preprocessing/catalog.py` |
+| `prepare-tables` | `prepare_offer_to_product_candidates`, `prepare_offer_to_offer_candidates` | `src/preprocessing/tables.py` |
+| `retrieve build-index` | `build_product_linkage_vector`, `build_offer_linkage_vector` | `src/retrieval/index.py` |
+| `retrieve candidates` | `get_product_linkage_candidates`, `get_offer_linkage_candidates` | `src/retrieval/candidates.py` |
+| `match` | `link_products`, `link_offers` | `src/matching/link.py`, ties in `src/identity/ids.py` |
+| `cluster` | `assign_linked_ids` | `src/clustering/graph.py`, cluster ids in `src/identity/ids.py` |
+| `evaluate` | `evaluate_product_linkage`, `evaluate_offer_linkage` | `src/evaluation/evaluate.py` |
 
 The DAG has `max_active_runs=1`: each run reads the mapping written by the previous one, and the sandbox tables
 `linked_product` / `linked_offer` are shared, so a manual run waits for the scheduled one to finish.

@@ -7,7 +7,6 @@ description: Description of the `exp_graph_activity__device_ip_edges` table.
 
 The `exp_graph_activity__device_ip_edges` model holds the links between users and the devices or IP addresses they share, over the last 30 days of connection logs.
 Only devices and IPs shared by at least 2 users are kept.
-It feeds the internal graph explorer app (`data-apps`). It contains personal data: internal use only.
 
 {% enddocs %}
 

@@ -2,6 +2,10 @@
 Indicates the first day of the month the KPI refers to.
 {% enddocs %}
 
+{% docs column__partition_quarter %}
+First day of the quarter the KPI refers to (January 1st, April 1st, July 1st or October 1st).
+{% enddocs %}
+
 {% docs column__updated_at %}
 The actual date when the data refresh was executed.
 {% enddocs %}

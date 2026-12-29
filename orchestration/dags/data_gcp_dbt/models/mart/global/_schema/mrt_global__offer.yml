@@ -150,6 +150,10 @@ models:
       - name: isbn
         description: '{{ doc("column__isbn") }}'
         data_type: STRING
+        data_tests:
+          - dbt_expectations.expect_column_values_to_match_regex:
+              arguments:
+                regex: "^([0-9]{10}|[0-9]{13})$"
       - name: titelive_gtl_id
         description: '{{ doc("column__titelive_gtl_id") }}'
         data_type: STRING

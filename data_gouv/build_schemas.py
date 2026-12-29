@@ -655,6 +655,62 @@ RESOURCES = {
             ),
         ],
     },
+    "beneficiary_booking_by_isbn": {
+        "title": "Livres les plus réservés par trimestre",
+        "description": "Les 5 000 livres les plus réservés de chaque trimestre avec le "
+        "crédit individuel du passe Culture, tous lieux de vente confondus, France "
+        "entière, depuis janvier 2022. Une ligne par trimestre et ISBN (un peu plus de "
+        "5 000 lignes en cas d'ex aequo au dernier rang). Les réservations sans ISBN "
+        "valide ne sont pas prises en compte. Le total des réservations de livres est "
+        "dans le jeu « beneficiary_booking » (catégorie LIVRE).",
+        "kpi_doc": "kpis/usage/individual_bookings_beneficiary_territory/",
+        "fields": [
+            {
+                "name": "partition_quarter",
+                "title": "Trimestre",
+                "description": "Trimestre d'utilisation de la réservation. Date au "
+                "format AAAA-MM-JJ, toujours le premier jour du trimestre : 2026-04-01 "
+                "correspond au deuxième trimestre 2026 (avril à juin). Seuls les "
+                "trimestres terminés sont publiés.",
+                "type": "date",
+                "format": "%Y-%m-%d",
+                "example": "2026-04-01",
+                "constraints": {"required": True},
+            },
+            {
+                "name": "booking_rank",
+                "title": "Rang",
+                "description": "Rang du livre dans le trimestre, par nombre de "
+                "réservations utilisées décroissant (1 = le plus réservé). Les livres "
+                "ayant le même nombre de réservations ont le même rang.",
+                "type": "integer",
+                "example": "1",
+                "constraints": {"required": True, "minimum": 1, "maximum": 5000},
+            },
+            {
+                "name": "isbn",
+                "title": "ISBN",
+                "description": "ISBN du livre : 13 chiffres, sans tiret, commençant par "
+                "978 ou 979. À lire comme du texte et non comme un nombre. Chaque "
+                "édition d'une œuvre a son propre ISBN.",
+                "type": "string",
+                "example": "9782070584628",
+                "constraints": {
+                    "required": True,
+                    "pattern": "^(978[0-9]|979[1-9])[0-9]{9}$",
+                },
+            },
+            {
+                "name": "total_used_bookings",
+                "title": "Nombre de réservations utilisées",
+                "description": "Nombre de réservations individuelles du livre utilisées "
+                "dans le trimestre. Valeur non bruitée.",
+                "type": "integer",
+                "example": "1500",
+                "constraints": {"required": True, "minimum": 5},
+            },
+        ],
+    },
     "cultural_partner_activity": {
         "title": "Partenaires culturels actifs et activés",
         "description": "Nombre de partenaires culturels (lieux) actifs sur 365 jours "

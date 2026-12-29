@@ -5,6 +5,20 @@
 `main.py` dispatches to one typer command per step in `cli/`, which calls the step's entry point in `src/workflows/`.
 Each entry point only composes the domain modules:
 
+```mermaid
+flowchart LR
+    DAG["DAG task<br/>&lt;workflow&gt;.&lt;step&gt;"] --> MAIN["main.py &lt;step&gt;"]
+    MAIN --> CLI["cli/&lt;step&gt;.py<br/>--workflow · --run-path"]
+    CLI --> WF["src/workflows/&lt;step&gt;.py"]
+    WF --> DOM["domain modules<br/>candidates · targets · retrieval · matching<br/>clustering · identity · evaluation"]
+    YAML["configs/workflows/&lt;name&gt;.yaml"] -->|"src/config.py"| CLI
+    PATHS["src/workflows/paths.py"] -->|"&lt;run&gt;/&lt;workflow&gt;/&lt;step&gt;"| CLI
+```
+
+`cli/workflow.py` loads the config and the paths from `--workflow` and `--run-path`, and passes both to the step. The
+job only reads and writes GCS: the DAG exports the inputs from BigQuery and loads `<run>/<workflow>/links` into
+`sandbox.linked_<workflow>`.
+
 | Folder | Content |
 |---|---|
 | `configs/workflows/` | one YAML per workflow: what it selects, how it retrieves, matches, clusters and names |

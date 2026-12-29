@@ -1,3 +1,5 @@
+"""Retrieval command: builds the LanceDB index of the workflow's targets, then runs the ANN search of each candidate."""
+
 import typer
 
 from cli.workflow import RUN_PATH_OPTION, WORKFLOW_OPTION, load

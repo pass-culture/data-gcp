@@ -4,6 +4,29 @@ The product workflow links candidates to backend products: a linked offer takes 
 product. Its settings are in [`configs/workflows/product.yaml`](../../../configs/workflows/product.yaml); this page
 names the keys and does not copy their values.
 
+```mermaid
+flowchart TD
+    IN[("sources_clean · candidates_clean")] --> SEL["select"]
+    SEL -->|"product/candidates · product/targets"| RET["retrieve<br/>index targets · ANN search"]
+    RET -->|"product/retrieval"| MAT["match<br/>score · edition guard · best match"]
+    MAT -->|"product/matches"| AID["assign_ids<br/>product tie-break"]
+    AID -->|"product/links"| BQ[("sandbox.linked_product<br/>loaded by the DAG")]
+    AID -->|"product/assigned"| EV["evaluate"]
+    MAT -.->|"product/unmatched"| NEXT["offer_cluster select"]
+```
+
+Each arrow is the folder a step hands to the next, under the run folder `<run>` (`src/workflows/paths.py`).
+`sources_clean` and `candidates_clean` are written by `preprocess` and shared by every workflow. Steps also read
+earlier folders:
+
+| Step | Also reads |
+|---|---|
+| `match` | `product/candidates`, `product/targets` |
+| `assign_ids` | `product/candidates` (`previous_item_id`, for the tie-break) |
+| `evaluate` | `product/candidates` |
+
+`match`, `assign_ids` and `evaluate` log to MLflow.
+
 | Step | Module | What it does |
 |---|---|---|
 | `select` | `src/workflows/select.py` | keeps the candidates in `candidates.subcategories` (`src/candidates/offers.py`) and the sources in `targets.subcategories` (`src/targets/products.py`) |

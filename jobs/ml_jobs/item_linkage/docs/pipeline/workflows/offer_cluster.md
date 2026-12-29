@@ -5,6 +5,20 @@ The offer workflow groups candidates that have no product into clusters: a clust
 [`configs/workflows/offer_cluster.yaml`](../../../configs/workflows/offer_cluster.yaml). It runs after the
 [product workflow](product.md), with the same modules plus `cluster`:
 
+```mermaid
+flowchart TD
+    IN[("candidates_clean · product/unmatched")] --> SEL["select<br/>exclude product subcategories<br/>+ product unmatched"]
+    SEL -->|"offer_cluster/candidates<br/>(also the targets)"| RET["retrieve<br/>index candidates · ANN search"]
+    RET -->|"offer_cluster/retrieval"| MAT["match<br/>score · edition guard · best match"]
+    MAT -->|"offer_cluster/matches"| CL["cluster<br/>connected components · min_edges"]
+    CL -->|"offer_cluster/clusters"| AID["assign_ids<br/>item_cluster_o&lt;smallest offer_id&gt;"]
+    AID -->|"offer_cluster/links"| BQ[("sandbox.linked_offer_cluster<br/>loaded by the DAG")]
+    AID -->|"offer_cluster/assigned"| EV["evaluate"]
+```
+
+`match` and `evaluate` also read `offer_cluster/candidates`. `match` writes `offer_cluster/unmatched`, which no workflow
+reads yet.
+
 | Step | Module | What it does |
 |---|---|---|
 | `select` | `src/workflows/select.py` | selects the candidates (`src/candidates/offers.py`) |

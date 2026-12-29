@@ -27,7 +27,10 @@ def filter_candidates(
         data_offer = data[~data.offer_subcategory_id.isin(SYNCHRO_SUBCATEGORIES)]
         if unmatched_elements_ids is not None:
             unmatched_candidates = data.merge(
-                unmatched_elements_ids, on="item_id", how="inner"
+                unmatched_elements_ids,
+                on="item_id",
+                how="inner",
+                validate="many_to_many",
             )
             return pd.concat([data_offer, unmatched_candidates], ignore_index=True)
         return data_offer

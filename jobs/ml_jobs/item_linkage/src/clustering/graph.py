@@ -73,6 +73,7 @@ def run(
         ],
         on=["item_id_candidate"],
         how="left",
+        validate="one_to_many",
     ).drop_duplicates()
     logger.info(f"linked_offers_w_id_enriched: {linked_offers_w_id_enriched.columns}")
     logger.info("Uploading linkage output..")
@@ -80,4 +81,3 @@ def run(
         dataframe=linked_offers_w_id_enriched,
         gcs_path=f"{output_path}/data.parquet",
     )
-    return

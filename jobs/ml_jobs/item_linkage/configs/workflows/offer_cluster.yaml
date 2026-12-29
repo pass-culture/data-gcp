@@ -1,0 +1,31 @@
+# Offer cluster workflow: groups offers with no product (item_id item_cluster_o<anchor offer_id>).
+# Steps and name must match LINKAGE_WORKFLOWS in orchestration/dags/jobs/ml/link_items.py.
+name: offer_cluster
+level: item
+link_method: offer_clustering
+steps: [select, retrieve, match, cluster, assign_ids, evaluate]
+
+candidates:
+  type: offers
+  # Every subcategory but the product workflow's, plus the offers it did not match.
+  exclude_subcategories_of: product
+  from_unmatched_of: product
+  scope: all
+targets:
+  type: self
+
+retrieval:
+  method: ann
+  filters: [edition, offer_subcategory_id]
+  distance_upper_bound: 0.1
+matching:
+  features:
+    oeuvre: {method: jarowinkler, threshold: 0.95, missing_value: 0}
+  matches_required: 1
+  rank_by: oeuvre
+clustering:
+  method: connected_components
+  min_edges: 2
+identity:
+  id_from: anchor
+  id_prefix: item_cluster_o

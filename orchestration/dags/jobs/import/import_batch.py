@@ -16,7 +16,7 @@ from common.operators.kubernetes import (
     DEFAULT_CONTAINER_RESOURCES,
     CustomKubernetesPodOperator,
 )
-from common.utils import depends_loop, get_airflow_schedule
+from common.utils import get_airflow_schedule
 from dependencies.batch.import_batch import import_batch_tables
 
 MICROSERVICE_PATH = "jobs/etl_jobs/external/batch"
@@ -41,7 +41,10 @@ with DAG(
         "branch": Param(
             default="production" if ENV_SHORT_NAME in ("prod", "prd") else "master",
             type="string",
-        )
+        ),
+        # Stats are re-read over this window. Batch serves at most 6 months:
+        # run once with 180 to load the available history.
+        "lookback_days": Param(default=30, type="integer", minimum=1, maximum=180),
     },
     template_searchpath=DAG_FOLDER,
     user_defined_macros=macros.default,
@@ -74,28 +77,31 @@ with DAG(
         **_kpo_common,
     )
 
-    start_analytics_table_tasks = EmptyOperator(
-        task_id="start_analytics_tasks", dag=dag
+    import_orchestrations = CustomKubernetesPodOperator(
+        task_id="import_orchestrations",
+        arguments=[
+            "import_orchestrations.py",
+            GCP_PROJECT_ID,
+            ENV_SHORT_NAME,
+            "--lookback-days",
+            "{{ params.lookback_days }}",
+        ],
+        **_kpo_common,
     )
 
-    analytics_table_jobs = {}
-    for table, job_params in import_batch_tables.items():
-        job_params["destination_table"] = job_params.get("destination_table", table)
-        task = bigquery_job_task(dag=dag, table=table, job_params=job_params)
-        analytics_table_jobs[table] = {
-            "operator": task,
-            "depends": job_params.get("depends", []),
-            "dag_depends": job_params.get("dag_depends", []),
-        }
+    analytics_tasks = {
+        table: bigquery_job_task(dag=dag, table=table, job_params=job_params)
+        for table, job_params in import_batch_tables.items()
+    }
 
-    end = EmptyOperator(task_id="end", dag=dag)
+    end = EmptyOperator(task_id="end")
 
-    analytics_table_tasks = depends_loop(
-        import_batch_tables,
-        analytics_table_jobs,
-        start_analytics_table_tasks,
-        dag,
-        default_end_operator=end,
+    # Transactional and campaigns come from two Batch APIs: one can fail without
+    # blocking the other.
+    (
+        start
+        >> [import_ios, import_android]
+        >> analytics_tasks["batch_transactions"]
+        >> end
     )
-
-    start >> [import_ios, import_android] >> start_analytics_table_tasks
+    start >> import_orchestrations >> analytics_tasks["batch_campaigns"] >> end

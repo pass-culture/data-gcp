@@ -1,0 +1,82 @@
+version: 2
+
+models:
+  - name: mrt_reco__mab_reward
+    description: "{{ doc('description__mrt_reco__mab_reward') }}"
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - reco_call_id
+              - item_id
+          config:
+            severity: "{{ var('test_severity', {}).get(target.name, 'error') }}"
+            tags: ['critical']
+    columns:
+      - name: event_date
+        description: '{{ doc("column__native_daily_item_viewed_event_date") }}'
+        data_type: DATE
+      - name: reco_call_id
+        description: '{{ doc("column__reco_call_id") }}'
+        data_type: STRING
+        data_tests:
+          - not_null:
+              config:
+                severity: "{{ var('test_severity', {}).get(target.name, 'error') }}"
+                tags: ['critical']
+      - name: user_id
+        description: '{{ doc("column__user_id") }}'
+        data_type: STRING
+      - name: item_id
+        description: '{{ doc("column__item_id") }}'
+        data_type: STRING
+        data_tests:
+          - not_null:
+              config:
+                severity: "{{ var('test_severity', {}).get(target.name, 'error') }}"
+                tags: ['critical']
+      - name: offer_id
+        description: '{{ doc("column__offer_id") }}'
+        data_type: STRING
+      - name: rank_position
+        description: '{{ doc("column__mab_rank_position") }}'
+        data_type: INT64
+      - name: model_version
+        description: '{{ doc("column__mab_model_version") }}'
+        data_type: STRING
+      - name: context
+        description: '{{ doc("column__reco_context") }}'
+        data_type: STRING
+      - name: item_displayed_timestamp
+        description: '{{ doc("column__native_daily_item_viewed_item_displayed_timestamp") }}'
+        data_type: TIMESTAMP
+      - name: view_item
+        description: '{{ doc("column__mab_view_item") }}'
+        data_type: INT64
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1]
+      - name: consult_offer_timestamp
+        description: '{{ doc("column__mab_consult_offer_timestamp") }}'
+        data_type: TIMESTAMP
+      - name: consult_offer
+        description: '{{ doc("column__mab_consult_offer") }}'
+        data_type: BOOLEAN
+      - name: diversification_score
+        description: '{{ doc("column__mab_diversification_score") }}'
+        data_type: INT64
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 6
+                inclusive: true
+      - name: reward
+        description: '{{ doc("column__mab_reward") }}'
+        data_type: FLOAT64
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: true

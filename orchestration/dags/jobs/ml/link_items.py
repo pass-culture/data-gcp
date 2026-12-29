@@ -167,8 +167,10 @@ with DAG(
             uniqueItems=True,
         ),
         # When true, preserved links flagged has_product_tie (the offer matched
-        # several products with the same score) are recomputed as well. Use it
-        # after a change to the tie-break rule instead of preserved_link_methods=[].
+        # several products with the same score) are recomputed as well, and
+        # link_items.py resolves every tie without preferring the previous
+        # item_id. Use it after a change to the tie-break rule
+        # (resolve_product_ties) instead of preserved_link_methods=[].
         "recompute_product_ties": Param(default=False, type="boolean"),
     },
 ) as dag:
@@ -412,7 +414,9 @@ with DAG(
             f"--input-candidates-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['PRODUCT_CANDIDATES_READY'])} "
             f"--linkage-candidates-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('product')['LINKAGE_CANDIDATES'])} "
             f"--output-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('product')['LINKED'])} "
-            f"--unmatched-elements-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('product')['UNMATCHED'])} ",
+            f"--unmatched-elements-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('product')['UNMATCHED'])} "
+            # On a tie, keep the oldest product instead of the previous item_id.
+            "{{ '--recompute-product-ties' if params.recompute_product_ties else '' }}",
             instance_name="{{ params.instance_name }}",
             base_dir=DAG_CONFIG["DIRS"]["BASE"],
         )

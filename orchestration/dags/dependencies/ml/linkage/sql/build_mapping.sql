@@ -7,17 +7,19 @@
 -- | offer_clustering | ML offer workflow (linked_offer)           | 2        |
 -- Priority 0 is a safety net: preserved offers were left out of the candidates
 -- pool, so in practice they never appear in this run's links.
--- Ties (e.g. a candidate matched to several products with the same oeuvre
--- score) keep the offer's previous item_id, then the highest item_id, so the
--- pick is deterministic and stable from run to run.
+-- Each branch has one row per offer: product ties are resolved by
+-- link_items.py (resolve_product_ties: previous item_id, then the oldest
+-- product), and clusters give one cluster per offer. The final order by
+-- l.item_id only keeps the query deterministic.
 -- linked_at is the date the offer was first linked to its item_id: carried
 -- over for preserved links, and for recomputed links that keep the previous
 -- item_id; the run date otherwise.
 -- has_product_tie flags an offer matched to several products with the same
--- score, i.e. a link picked by the tie-break: carried over for preserved
--- links, false for clusters. The DAG param recompute_product_ties recomputes
--- only these offers.
--- prev is the previous run's mapping: this query reads it before overwriting it.
+-- score, i.e. a link picked by the tie-break: set by link_items.py, carried
+-- over for preserved links, false for clusters. The DAG param
+-- recompute_product_ties recomputes only these offers.
+-- prev is the previous run's mapping, read for linked_at before this query
+-- overwrites it.
 -- With one row per offer, dbt int_applicative__offer_item_id reads the link as
 -- is (it used to pick arbitrarily between duplicate rows of the same offer).
 with
@@ -38,8 +40,7 @@ with
             'product_linkage' as link_method,
             1 as link_priority,
             cast(null as date) as linked_at,
-            count(distinct item_id_synchro) over (partition by item_id_candidate)
-            > 1 as has_product_tie
+            has_product_tie
         from `{{ bigquery_sandbox_dataset }}.linked_product`
         union all
         select
@@ -75,11 +76,4 @@ select
 from links l
 left join previous_mapping prev on prev.offer_id = l.offer_id
 qualify
-    row_number() over (
-        partition by l.offer_id
-        order by
-            l.link_priority,
-            coalesce(l.item_id = prev.item_id, false) desc,
-            l.item_id desc
-    )
-    = 1
+    row_number() over (partition by l.offer_id order by l.link_priority, l.item_id) = 1

@@ -65,7 +65,7 @@ flowchart TD
     LP --> MAP["build_mapping.sql<br/>one row per offer"]
     LO --> MAP
     PLT --> MAP
-    PREV -- "tie-break · linked_at" --> MAP
+    PREV -- "linked_at" --> MAP
     MAP --> IOM[("ml_linkage.item_offer_mapping")]
     IOM --> DBT["dbt int_applicative__offer_item_id"]
     DBT --> GO
@@ -124,8 +124,9 @@ An offer from `global_offer` is a candidate when all of these hold:
 
 Every candidate is sent as `offer-<offer_id>`, whatever its current `item_id`. The embedding is joined on the
 offer's **current** `item_id`, and candidates without an embedding are dropped. An offer already linked therefore
-starts its search from its current item's embedding (see [Limitations](#limitations)). The `booking_count` column (from
-`global_booking`) is only used for evaluation.
+starts its search from its current item's embedding (see [Limitations](#limitations)). That current `item_id` is also
+sent as `previous_item_id`, for the product tie-break. The `booking_count` column (from `global_booking`) is only used
+for evaluation.
 
 ### Preserved links: `linkage_preserved_links.sql`
 
@@ -182,9 +183,16 @@ The product workflow links candidates to backend products.
    - **Score:** each retrieved pair gets a Jaro-Winkler score on `oeuvre`. A pair is a match when the score is
      ≥ 0.90.
    - **Edition guard:** a pair whose two editions are both known and different is dropped.
-   - **Best match:** for each candidate, only the pairs with its highest score are kept. A tie keeps several products.
+   - **Best match:** for each candidate, only the pairs with its highest score are kept.
+   - **Tie-break** (`resolve_product_ties`): a candidate matched to several products with the same score keeps one of
+     them, and gets `has_product_tie = true`:
+     1. its `previous_item_id`, if it is one of the tied products, so the link is stable from run to run;
+     2. otherwise the **oldest product**: the smallest numeric product id (`product-99` before `product-100`), the
+        same rule as the cluster anchors (`numeric_id_sort_key` in `utils/common.py`).
+
+     With `--recompute-product-ties` (DAG param `recompute_product_ties`), rule 1 is skipped.
 5. **Outputs:**
-   - the matches go to `sandbox.linked_product`;
+   - one row per candidate goes to `sandbox.linked_product`, with `has_product_tie`;
    - candidates with no match are passed to the offer workflow as "unmatched elements";
    - `evaluate.py` logs counts and evaluation plots to MLflow (`item_linkage_v2.0_<env>`).
 
@@ -198,7 +206,7 @@ The offer workflow groups candidates that have no product into clusters.
 3. **Retrieval:** each candidate is compared with the other candidates, using the same filters as the product
    workflow (edition, subcategory, cosine distance ≤ 0.1).
 4. **Matching:** a pair matches when Jaro-Winkler on `oeuvre` is ≥ 0.95. The edition guard and the best-score rule
-   apply as in the product workflow.
+   apply as in the product workflow. There is no tie-break: every matched pair is an edge of the graph.
 5. **Clustering** (`assign_linked_ids.py`):
    - **Graph:** the matched pairs are the edges of a graph, and each connected component becomes a cluster.
    - **Id:** a cluster's id is `item_cluster_o<offer_id>`, where `<offer_id>` is its smallest numeric offer id. The id
@@ -224,19 +232,17 @@ The offer workflow groups candidates that have no product into clusters.
 Rows come from three branches. When an offer appears in more than one, the lowest `link_priority` wins. Priority 0 is
 a safety net: preserved offers are not candidates, so in practice they never appear in this run's links.
 
-Remaining ties happen when a candidate is matched to several products with the same oeuvre score (`link_items.py`
-keeps them all and logs `num_duplicate_matches`). The offer keeps its **previous `item_id`** if it is one of them,
-otherwise the highest `item_id`. The pick is deterministic and stable from run to run. These offers get
-`has_product_tie = true`, so that a change to the tie-break rule can be applied to them only (see
-[Params](#params)).
+Each branch has one row per offer: product ties are resolved by `link_items.py` (see
+[Product workflow](#product-workflow)), and an offer is in one cluster only. Tied offers carry `has_product_tie = true`,
+so that a change to the tie-break rule can be applied to them only (see [Params](#params)).
 
 | Branch | `link_method` | `link_priority` | `linked_at` | `has_product_tie` |
 |---|---|---|---|---|
 | `tmp.<ts>_preserved_links` | unchanged | 0 | unchanged | unchanged |
-| `sandbox.linked_product` | `product_linkage` | 1 | previous `linked_at` if the `item_id` is unchanged, else run date | several products for the offer in `linked_product` |
+| `sandbox.linked_product` | `product_linkage` | 1 | previous `linked_at` if the `item_id` is unchanged, else run date | from `linked_product` (set by `link_items.py`) |
 | `sandbox.linked_offer` | `offer_clustering` | 2 | previous `linked_at` if the `item_id` is unchanged, else run date | `false` |
 
-The previous mapping is read before the table is overwritten, for the tie-break and `linked_at`. Rows written before
+The previous mapping is read before the table is overwritten, for `linked_at`. Rows written before
 `linked_at` existed have no date: their first recompute sets the run date. They have no `has_product_tie` either, so
 `recompute_product_ties` skips them until their first recompute.
 
@@ -354,17 +360,16 @@ The DAG has `max_active_runs=1`: each run reads the mapping written by the previ
 | `instance_name` | `linkage-item-<env>` | VM name |
 | `batch_size` | `100000` | rows per batch in the Python steps |
 | `preserved_link_methods` | `["product_linkage"]` | heuristics whose links the run keeps instead of recomputing; accepted values: `product_linkage` (see [Mapping](#mapping)) |
-| `recompute_product_ties` | `false` | also recompute the preserved links flagged `has_product_tie`, and only those |
+| `recompute_product_ties` | `false` | also recompute the preserved links flagged `has_product_tie`, and only those; ties keep the oldest product instead of the previous `item_id` |
 
 **Examples**
 - `preserved_link_methods=["product_linkage"]` (default) keeps the existing product links and recomputes the clusters.
 - `preserved_link_methods=[]` recomputes every link. Use it to re-run the product linkage on every offer, for example after
   a change to the product matching or to correct existing links.
 - `preserved_link_methods=["offer_clustering"]` is rejected when the run is triggered.
-- `recompute_product_ties=true` relinks only the offers whose product was picked by the tie-break. Use it after a
-  change to the tie-break rule in `build_mapping.sql`, instead of recomputing every link with `[]`. With the current
-  rule, the previous `item_id` wins the tie again, so the run changes nothing: a new rule must not put the previous
-  `item_id` first.
+- `recompute_product_ties=true` relinks only the offers whose product was picked by the tie-break, and resolves every
+  tie of the run with the oldest-product rule, ignoring the previous `item_id`. Use it after a change to that rule
+  (`resolve_product_ties` in `link_items.py`), instead of recomputing every link with `[]`.
 
 ---
 

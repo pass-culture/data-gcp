@@ -37,6 +37,7 @@ with
     candidates as (
         select
             o.item_id,
+            o.raw_item_id as previous_item_id,
             ie.all_items_offer_names_embedding_128 as embedding,
             o.offer_name,
             o.offer_description,

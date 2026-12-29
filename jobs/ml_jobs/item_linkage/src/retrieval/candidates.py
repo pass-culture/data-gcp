@@ -2,23 +2,21 @@ import asyncio
 import uuid
 
 import pandas as pd
-import typer
 from loguru import logger
 from tqdm import tqdm
 
-from constants import (
+from src.common.gcs import upload_parquet
+from src.common.io import (
+    read_parquet_in_batches_gcs,
+)
+from src.constants import (
     BATCH_SIZE_RETRIEVAL,
     MODEL_PATH,
     RETRIEVAL_FILTERS,
     SEMAPHORE_RETRIEVAL,
 )
-from model.semantic_space import SemanticSpace
-from utils.common import (
-    read_parquet_in_batches_gcs,
-)
-from utils.gcs_utils import upload_parquet
+from src.retrieval.semantic_space import SemanticSpace
 
-app = typer.Typer()
 search_semaphore = asyncio.Semaphore(SEMAPHORE_RETRIEVAL)
 
 
@@ -112,12 +110,12 @@ async def generate_semantic_candidates(
     return pd.concat(linkage)
 
 
-@app.command()
-def main(
-    batch_size: int = typer.Option(default=..., help="Batch size"),
-    linkage_type: str = typer.Option(default=..., help="Linkage type"),
-    input_path: str = typer.Option(default=..., help="Input table path"),
-    output_path: str = typer.Option(default=..., help="Output table path"),
+def run(
+    *,
+    batch_size: int,
+    linkage_type: str,
+    input_path: str,
+    output_path: str,
 ) -> None:
     """
     Generate semantic candidates for linkage,
@@ -154,7 +152,3 @@ def main(
     logger.info(f"linkage_candidates length: {len(linkage_candidates)} ")
     logger.info("Uploading linkage output..")
     upload_parquet(dataframe=linkage_candidates, gcs_path=f"{output_path}/data.parquet")
-
-
-if __name__ == "__main__":
-    app()

@@ -39,19 +39,19 @@ flowchart TD
     CAND --> GCS
 
     subgraph VM["GCE VM: Python job"]
-        PP["preprocess.py<br/>clean text · edition / oeuvre · L2-normalized vectors"]
+        PP["preprocess<br/>clean text · edition / oeuvre · L2-normalized vectors"]
         subgraph PW["Product workflow"]
-            P1["prepare_tables.py --linkage-type product<br/>candidates in synchro subcategories"]
-            P2["build_semantic_space.py<br/>LanceDB index of the sources"]
-            P3["linkage_candidates.py<br/>ANN: candidate → sources"]
-            P4["link_items.py<br/>Jaro-Winkler(oeuvre) ≥ 0.90"]
+            P1["prepare-tables --linkage-type product<br/>candidates in synchro subcategories"]
+            P2["retrieve build-index<br/>LanceDB index of the sources"]
+            P3["retrieve candidates<br/>ANN: candidate → sources"]
+            P4["match<br/>Jaro-Winkler(oeuvre) ≥ 0.90"]
         end
         subgraph OW["Offer workflow"]
-            O1["prepare_tables.py --linkage-type offer<br/>other subcategories + product leftovers"]
-            O2["build_semantic_space.py<br/>LanceDB index of these candidates"]
-            O3["linkage_candidates.py<br/>ANN: candidate → candidates"]
-            O4["link_items.py<br/>Jaro-Winkler(oeuvre) ≥ 0.95"]
-            O5["assign_linked_ids.py<br/>connected components → cluster ids"]
+            O1["prepare-tables --linkage-type offer<br/>other subcategories + product leftovers"]
+            O2["retrieve build-index<br/>LanceDB index of these candidates"]
+            O3["retrieve candidates<br/>ANN: candidate → candidates"]
+            O4["match<br/>Jaro-Winkler(oeuvre) ≥ 0.95"]
+            O5["cluster<br/>connected components → cluster ids"]
         end
         PP --> P1 --> P2 --> P3 --> P4
         P4 -- "unmatched candidates" --> O1
@@ -84,7 +84,7 @@ produced.
 |---|---|---|
 | `product-<product_id>` | the offer belongs to a backend product's item | dbt: from the backend `offer_product_id`, or from the mapping (product linkage) |
 | `event-<event_series_id>` | the offer belongs to an event series | dbt |
-| `item_cluster_o<offer_id>` | the offer belongs to a cluster of offers. `<offer_id>` is the smallest numeric offer id in the cluster | `assign_linked_ids.py`, through the mapping |
+| `item_cluster_o<offer_id>` | the offer belongs to a cluster of offers. `<offer_id>` is the smallest numeric offer id in the cluster | `assign_cluster_id` (`src/identity/ids.py`), through the mapping |
 | `offer-<offer_id>` | the offer is not linked: it is its own item | dbt fallback |
 
 The prefix gives the **target** of the link. The heuristic that made it is in `link_method` (see
@@ -135,10 +135,10 @@ of the previous `item_offer_mapping` is kept when all of these hold:
 - its `link_method` is in the DAG param `preserved_link_methods`;
 - its offer is still in `global_offer`, with no backend product and not in an event series;
 - its `item_id` is still a `product-*` item with a backend product in `global_offer`. This is **deliberately looser**
-  than the product workflow's sources, which also need an embedding (`linkage_item_sources_data.sql`, `preprocess.py`)
-  and a synchro subcategory (`prepare_tables.py`). A preserved link must survive a lagging item embedding DAG: if it
-  were dropped, its offer would be joined to that same missing embedding as a candidate, would leave the pool, and
-  would lose its link for a run. Neither the offer's nor the product's subcategory is checked either;
+  than the product workflow's sources, which also need an embedding (`linkage_item_sources_data.sql`,
+  `src/preprocessing/catalog.py`) and a synchro subcategory (`src/preprocessing/tables.py`). A preserved link must
+  survive a lagging item embedding DAG: if it were dropped, its offer would be joined to that same missing embedding
+  as a candidate, would leave the pool, and would lose its link for a run. Neither the offer's nor the product's subcategory is checked either;
 - when the DAG param `recompute_product_ties` is true: it is not flagged `has_product_tie`.
 
 Any other previous link is dropped, and its offer goes back into the candidates pool in the same run. When the offer
@@ -150,7 +150,7 @@ neither a candidate nor carried over, so it would lose its link for one run.
 
 ---
 
-## Preprocessing: `preprocess.py`
+## Preprocessing: `src/preprocessing/catalog.py`
 
 This step runs on both sources and candidates.
 
@@ -174,15 +174,15 @@ This step runs on both sources and candidates.
 
 The product workflow links candidates to backend products.
 
-1. **Scope** (`prepare_tables.py`): candidates whose `offer_subcategory_id` is a synchro subcategory: `LIVRE_PAPIER`,
-   `SUPPORT_PHYSIQUE_MUSIQUE_CD`, `SUPPORT_PHYSIQUE_MUSIQUE_VINYLE`, `SEANCE_CINE`.
-2. **Index** (`build_semantic_space.py`): the sources go into a LanceDB IVF-PQ index (cosine distance, 16 sub-vectors;
+1. **Scope** (`src/preprocessing/tables.py`): candidates whose `offer_subcategory_id` is a synchro subcategory:
+   `LIVRE_PAPIER`, `SUPPORT_PHYSIQUE_MUSIQUE_CD`, `SUPPORT_PHYSIQUE_MUSIQUE_VINYLE`, `SEANCE_CINE`.
+2. **Index** (`src/retrieval/index.py`): the sources go into a LanceDB IVF-PQ index (cosine distance, 16 sub-vectors;
    1,500 partitions in prod, 128 elsewhere).
-3. **Retrieval** (`linkage_candidates.py`): for each candidate, the job looks for sources:
+3. **Retrieval** (`src/retrieval/candidates.py`): for each candidate, the job looks for sources:
    - with the **same `edition`**: equal values, or both null;
    - with the **same `offer_subcategory_id`**;
    - at a **cosine distance ≤ 0.1** (`nprobes = 5`, `refine_factor = 10`, no cap on the number of neighbours).
-4. **Matching** (`link_items.py`):
+4. **Matching** (`src/matching/link.py`):
    - **Score:** each retrieved pair gets a Jaro-Winkler score on `oeuvre`. A pair is a match when the score is
      ≥ 0.90.
    - **Edition guard:** a pair whose two editions are both known and different is dropped.
@@ -191,26 +191,27 @@ The product workflow links candidates to backend products.
      them, and gets `has_product_tie = true`:
      1. its `previous_item_id`, if it is one of the tied products, so the link is stable from run to run;
      2. otherwise the **oldest product**: the smallest numeric product id (`product-99` before `product-100`), the
-        same rule as the cluster anchors (`numeric_id_sort_key` in `utils/common.py`).
+        same rule as the cluster anchors (`numeric_id_sort_key` in `src/identity/ids.py`).
 
      With `--recompute-product-ties` (DAG param `recompute_product_ties`), rule 1 is skipped.
 5. **Outputs:**
    - one row per candidate goes to `sandbox.linked_product`, with `has_product_tie`;
    - candidates with no match are passed to the offer workflow as "unmatched elements";
-   - `evaluate.py` logs counts and evaluation plots to MLflow (`item_linkage_v2.0_<env>`).
+   - `main.py evaluate` (`src/evaluation/evaluate.py`) logs counts and evaluation plots to MLflow
+     (`item_linkage_v2.0_<env>`).
 
 ## Offer workflow
 
 The offer workflow groups candidates that have no product into clusters.
 
-1. **Scope** (`prepare_tables.py`): candidates **outside** the synchro subcategories, plus the candidates the product
-   workflow did not match.
+1. **Scope** (`src/preprocessing/tables.py`): candidates **outside** the synchro subcategories, plus the candidates
+   the product workflow did not match.
 2. **Index:** these candidates themselves go into a LanceDB index.
 3. **Retrieval:** each candidate is compared with the other candidates, using the same filters as the product
    workflow (edition, subcategory, cosine distance ≤ 0.1).
 4. **Matching:** a pair matches when Jaro-Winkler on `oeuvre` is ≥ 0.95. The edition guard and the best-score rule
    apply as in the product workflow. There is no tie-break: every matched pair is an edge of the graph.
-5. **Clustering** (`assign_linked_ids.py`):
+5. **Clustering** (`src/clustering/graph.py`, cluster ids from `src/identity/ids.py`):
    - **Graph:** the matched pairs are the edges of a graph, and each connected component becomes a cluster.
    - **Id:** a cluster's id is `item_cluster_o<offer_id>`, where `<offer_id>` is its smallest numeric offer id. The id
      stays the same while that offer is in the cluster: when newer offers join, the oldest offer is still the anchor;
@@ -235,14 +236,14 @@ The offer workflow groups candidates that have no product into clusters.
 Rows come from three branches. When an offer appears in more than one, the lowest `link_priority` wins. Priority 0 is
 a safety net: preserved offers are not candidates, so in practice they never appear in this run's links.
 
-Each branch has one row per offer: product ties are resolved by `link_items.py` (see
+Each branch has one row per offer: product ties are resolved by `resolve_product_ties` (`src/identity/ids.py`, see
 [Product workflow](#product-workflow)), and an offer is in one cluster only. Tied offers carry `has_product_tie = true`,
 so that a change to the tie-break rule can be applied to them only (see [Params](#params)).
 
 | Branch | `link_method` | `link_priority` | `linked_at` | `has_product_tie` |
 |---|---|---|---|---|
 | `tmp.<ts>_preserved_links` | unchanged | 0 | unchanged | unchanged |
-| `sandbox.linked_product` | `product_linkage` | 1 | previous `linked_at` if the `item_id` is unchanged, else run date | from `linked_product` (set by `link_items.py`) |
+| `sandbox.linked_product` | `product_linkage` | 1 | previous `linked_at` if the `item_id` is unchanged, else run date | from `linked_product` (set by `match`) |
 | `sandbox.linked_offer` | `offer_clustering` | 2 | previous `linked_at` if the `item_id` is unchanged, else run date | `false` |
 
 The **run date** is the day the run is for, not the wall clock: `max(logical_date, data_interval_end)`. A scheduled
@@ -286,8 +287,8 @@ Pass `[]` to recompute the product links as well.
   so a wrong link, or one whose offer was renamed, stays until a run with `preserved_link_methods=[]`. Run one after
   any change to the product matching, and from time to time.
 - **Only `product_linkage` can be preserved.** The param accepts only the values in `PRESERVABLE_LINK_METHODS`
-  (`link_items.py`), and Airflow rejects any other value when the run is triggered. `offer_clustering` is
-  deliberately not in that list: the offer workflow only compares candidates with each other, so offers left out of
+  (DAG `orchestration/dags/jobs/ml/link_items.py`), and Airflow rejects any other value when the run is triggered.
+  `offer_clustering` is deliberately not in that list: the offer workflow only compares candidates with each other, so offers left out of
   the pool could not take in new copies of the same work, and duplicate clusters would build up. Preserving
   `product_linkage` is safe, because new copies are still matched against the backend products.
 
@@ -375,7 +376,18 @@ flowchart LR
 - `export_item_mapping` writes to `ml_linkage_<env>` (`WRITE_TRUNCATE`).
 
 **Everything else** runs on the VM `linkage-item-<env>`, reading and writing parquet under
-`gs://<ml temp bucket>/linkage_item_<env>/linkage_<ts>/`.
+`gs://<ml temp bucket>/linkage_item_<env>/linkage_<ts>/`. Each VM task runs `uv run python main.py <command>` from
+`jobs/ml_jobs/item_linkage` (`main.py` → `cli/<command>.py` → `src/`):
+
+| Command | Tasks | Code |
+|---|---|---|
+| `preprocess` | `process_sources`, `process_candidates` | `src/preprocessing/catalog.py` |
+| `prepare-tables` | `prepare_offer_to_product_candidates`, `prepare_offer_to_offer_candidates` | `src/preprocessing/tables.py` |
+| `retrieve build-index` | `build_product_linkage_vector`, `build_offer_linkage_vector` | `src/retrieval/index.py` |
+| `retrieve candidates` | `get_product_linkage_candidates`, `get_offer_linkage_candidates` | `src/retrieval/candidates.py` |
+| `match` | `link_products`, `link_offers` | `src/matching/link.py`, ties in `src/identity/ids.py` |
+| `cluster` | `assign_linked_ids` | `src/clustering/graph.py`, cluster ids in `src/identity/ids.py` |
+| `evaluate` | `evaluate_product_linkage`, `evaluate_offer_linkage` | `src/evaluation/evaluate.py` |
 
 The DAG has `max_active_runs=1`: each run reads the mapping written by the previous one, and the sandbox tables
 `linked_product` / `linked_offer` are shared, so a manual run waits for the scheduled one to finish.
@@ -398,7 +410,7 @@ The DAG has `max_active_runs=1`: each run reads the mapping written by the previ
 - `preserved_link_methods=["offer_clustering"]` is rejected when the run is triggered.
 - `recompute_product_ties=true` relinks only the offers whose product was picked by the tie-break, and resolves every
   tie of the run with the oldest-product rule, ignoring the previous `item_id`. Use it after a change to that rule
-  (`resolve_product_ties` in `link_items.py`), instead of recomputing every link with `[]`.
+  (`resolve_product_ties` in `src/identity/ids.py`), instead of recomputing every link with `[]`.
 
 ---
 

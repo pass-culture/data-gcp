@@ -1,18 +1,16 @@
 from typing import Optional
 
 import pandas as pd
-import typer
 from loguru import logger
 
-# Constants
-from constants import PARQUET_BATCH_SIZE, SYNCHRO_SUBCATEGORIES
-from utils.common import (
+from src.common.gcs import upload_parquet
+from src.common.io import (
     read_parquet_files_from_gcs_directory,
     read_parquet_in_batches_gcs,
 )
-from utils.gcs_utils import upload_parquet
 
-app = typer.Typer()
+# Constants
+from src.constants import SYNCHRO_SUBCATEGORIES
 
 
 def filter_candidates(
@@ -29,7 +27,10 @@ def filter_candidates(
         data_offer = data[~data.offer_subcategory_id.isin(SYNCHRO_SUBCATEGORIES)]
         if unmatched_elements_ids is not None:
             unmatched_candidates = data.merge(
-                unmatched_elements_ids, on="item_id", how="inner"
+                unmatched_elements_ids,
+                on="item_id",
+                how="inner",
+                validate="many_to_many",
             )
             return pd.concat([data_offer, unmatched_candidates], ignore_index=True)
         return data_offer
@@ -67,25 +68,15 @@ def process_in_batches(
         upload_parquet(dataframe=chunk_ready, gcs_path=chunk_output_path)
 
 
-@app.command()
-def main(
-    linkage_type: str = typer.Option("true", help="Type of linkage to perform"),
-    input_candidates_path: str = typer.Option(..., help="Path to the input catalog"),
-    output_candidates_path: str = typer.Option(
-        ..., help="Path to save the processed catalog"
-    ),
-    input_sources_path: Optional[str] = typer.Option(
-        None, help="Path to the input catalog"
-    ),
-    output_sources_path: Optional[str] = typer.Option(
-        None, help="Path to save the processed catalog"
-    ),
-    batch_size: int = typer.Option(
-        PARQUET_BATCH_SIZE, help="Batch size for reading the parquet file"
-    ),
-    unmatched_elements_path: Optional[str] = typer.Option(
-        None, help="Unmatched elements"
-    ),
+def run(
+    *,
+    linkage_type: str,
+    input_candidates_path: str,
+    output_candidates_path: str,
+    input_sources_path: Optional[str],
+    output_sources_path: Optional[str],
+    batch_size: int,
+    unmatched_elements_path: Optional[str],
 ):
     """
     Prepare tables for the specified linkage type by reading input data,
@@ -129,7 +120,3 @@ def main(
             batch_size=batch_size,
             unmatched_elements_path=None,
         )
-
-
-if __name__ == "__main__":
-    app()

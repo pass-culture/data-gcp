@@ -3,11 +3,11 @@ from unittest.mock import patch
 
 import pandas as pd
 
-from assign_linked_ids import (
-    assign_cluster_id,
+from src.clustering.graph import (
     build_graph_and_assign_ids,
     post_process_graph_matching,
 )
+from src.identity.ids import assign_cluster_id
 
 
 def _cluster_ids(edges: list[tuple[str, str]]) -> dict[str, str]:
@@ -36,12 +36,12 @@ class TestAssignClusterId:
         assert assign_cluster_id({"link-abc", "offer-99"}) == "item_cluster_o99"
 
     def test_unexpected_ids_fall_back_to_string_order_and_warn(self):
-        with patch("assign_linked_ids.logger") as mock_logger:
+        with patch("src.identity.ids.logger") as mock_logger:
             assert assign_cluster_id({"s2", "s1"}) == "item_cluster_os1"
         mock_logger.warning.assert_called_once()
 
     def test_numeric_anchor_does_not_warn(self):
-        with patch("assign_linked_ids.logger") as mock_logger:
+        with patch("src.identity.ids.logger") as mock_logger:
             assign_cluster_id({"link-abc", "offer-99"})
         mock_logger.warning.assert_not_called()
 

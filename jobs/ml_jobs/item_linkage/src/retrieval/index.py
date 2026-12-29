@@ -2,21 +2,19 @@ from typing import Optional
 
 import lancedb
 import pandas as pd
-import typer
 from lancedb.pydantic import LanceModel, Vector
 from loguru import logger
 
-from constants import (
+from src.common.io import (
+    read_parquet_in_batches_gcs,
+)
+from src.constants import (
     LANCEDB_BATCH_SIZE,
     MODEL_PATH,
     MODEL_TYPE,
     NUM_PARTITIONS,
     NUM_SUB_VECTORS,
-    PARQUET_BATCH_SIZE,
     RETRIEVAL_FILTERS,
-)
-from utils.common import (
-    read_parquet_in_batches_gcs,
 )
 
 
@@ -86,18 +84,11 @@ def create_index_on_items_table(linkage_type: str) -> None:
     logger.info("Table compaction complete.")
 
 
-def main(
-    input_path: str = typer.Option(
-        default=...,
-        help="GCS parquet path",
-    ),
-    linkage_type: str = typer.Option(
-        default="product", help="Type of linkage to perform"
-    ),
-    batch_size: int = typer.Option(
-        default=PARQUET_BATCH_SIZE,
-        help="Batch size for reading the parquet file",
-    ),
+def run(
+    *,
+    input_path: str,
+    linkage_type: str,
+    batch_size: int,
 ) -> None:
     """
     Create the LanceDB table
@@ -122,7 +113,3 @@ def main(
     logger.info(f"Total rows processed: {total_count}")
     create_index_on_items_table(linkage_type)
     logger.info("LanceDB table and index created!")
-
-
-if __name__ == "__main__":
-    typer.run(main)

@@ -1,6 +1,6 @@
 import pytest
 
-from utils.gcs_utils import _parse_gcs_path
+from src.common.gcs import _parse_gcs_path
 
 
 class TestParseGcsPath:

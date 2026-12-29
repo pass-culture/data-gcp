@@ -42,6 +42,10 @@
 {% docs column__booking_finance_incident_id %} Unique identifier for a booking finance incident. {% enddocs %}
 {% docs column__finance_incident_id %} Identifier of the parent finance incident. {% enddocs %}
 {% docs column__finance_incident_new_total_amount %} New total amount after incident correction. {% enddocs %}
+{% docs column__finance_incident_kind %} Type of finance incident: `OVERPAYMENT` or `COMMERCIAL_GESTURE`. {% enddocs %}
+{% docs column__finance_incident_status %} Status of the finance incident: `CREATED`, `VALIDATED`, `INVOICED` or `CANCELLED`. {% enddocs %}
+{% docs column__finance_incident_author_id %} Identifier of the user who created the finance incident. Null when the source record has no author. {% enddocs %}
+{% docs column__finance_incident_creation_date %} Date when the finance incident was created (Europe/Paris time). {% enddocs %}
 
 {% docs column__venue_pricing_point_link_id %} Unique identifier for the venue-pricing point link. {% enddocs %}
 {% docs column__pricing_point_link_beginning_date %} Start date of the venue-pricing point link. {% enddocs %}

@@ -1,0 +1,18 @@
+version: 2
+
+models:
+  - name: int_finance__incident
+    description: '{{ doc("description__int_finance__incident") }}'
+    columns:
+      - name: incident_id
+        description: '{{ doc("column__finance_incident_id") }}'
+      - name: kind
+        description: '{{ doc("column__finance_incident_kind") }}'
+      - name: status
+        description: '{{ doc("column__finance_incident_status") }}'
+      - name: finance_incident_author_id
+        description: '{{ doc("column__finance_incident_author_id") }}'
+      - name: finance_incident_creation_date
+        description: '{{ doc("column__finance_incident_creation_date") }}'
+      - name: venue_id
+        description: '{{ doc("column__venue_id") }}'

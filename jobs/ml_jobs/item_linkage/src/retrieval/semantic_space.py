@@ -3,7 +3,7 @@ import asyncio
 import pandas as pd
 from lancedb import connect_async
 
-from constants import (
+from src.constants import (
     DETAIL_COLUMNS,
     N_PROBES,
     REFINE_FACTOR,

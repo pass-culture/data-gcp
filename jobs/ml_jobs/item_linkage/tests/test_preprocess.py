@@ -2,8 +2,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from constants import MODEL_TYPE, UNKNOWN_PERFORMER
-from preprocess import (
+from src.constants import MODEL_TYPE, UNKNOWN_PERFORMER
+from src.preprocessing.catalog import (
     _digits_to_nullable_int,
     preprocess_catalog,
     preprocess_embeddings,

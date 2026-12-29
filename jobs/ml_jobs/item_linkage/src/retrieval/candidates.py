@@ -6,17 +6,17 @@ import typer
 from loguru import logger
 from tqdm import tqdm
 
-from constants import (
+from src.common.gcs import upload_parquet
+from src.common.io import (
+    read_parquet_in_batches_gcs,
+)
+from src.constants import (
     BATCH_SIZE_RETRIEVAL,
     MODEL_PATH,
     RETRIEVAL_FILTERS,
     SEMAPHORE_RETRIEVAL,
 )
-from model.semantic_space import SemanticSpace
-from utils.common import (
-    read_parquet_in_batches_gcs,
-)
-from utils.gcs_utils import upload_parquet
+from src.retrieval.semantic_space import SemanticSpace
 
 app = typer.Typer()
 search_semaphore = asyncio.Semaphore(SEMAPHORE_RETRIEVAL)

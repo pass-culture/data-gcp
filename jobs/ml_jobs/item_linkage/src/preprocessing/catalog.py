@@ -8,16 +8,16 @@ import typer
 from loguru import logger
 from sklearn.preprocessing import normalize
 
-from constants import (
+from src.common.gcs import upload_parquet
+from src.common.io import (
+    preprocess_embeddings_by_chunk,
+    read_parquet_in_batches_gcs,
+)
+from src.constants import (
     MODEL_TYPE,
     PARQUET_BATCH_SIZE,
     UNKNOWN_PERFORMER,
 )
-from utils.common import (
-    preprocess_embeddings_by_chunk,
-    read_parquet_in_batches_gcs,
-)
-from utils.gcs_utils import upload_parquet
 
 EXTRACT_EDITION_PATTERN = (
     r"\b(?:tome|t|vol|episode|n)\s*(\d+)\b|\b(?:tome|t|vol|episode|n)(\d+)\b|(\d+)$"

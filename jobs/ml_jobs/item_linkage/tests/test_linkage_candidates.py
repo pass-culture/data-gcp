@@ -1,7 +1,7 @@
 import pandas as pd
 
-from constants import RETRIEVAL_FILTERS
-from linkage_candidates import build_filter_dict
+from src.constants import RETRIEVAL_FILTERS
+from src.retrieval.candidates import build_filter_dict
 
 
 class TestBuildFilterDict:

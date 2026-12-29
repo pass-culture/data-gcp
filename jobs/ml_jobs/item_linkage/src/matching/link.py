@@ -8,7 +8,10 @@ import recordlinkage
 import typer
 from loguru import logger
 
-from constants import (
+from src.common.gcs import upload_parquet
+from src.common.io import numeric_id_sort_key, read_parquet_files_from_gcs_directory
+from src.common.mlflow import connect_remote_mlflow, get_mlflow_experiment
+from src.constants import (
     EXPERIMENT_NAME,
     MATCHES_REQUIRED,
     MATCHING_FEATURES,
@@ -18,9 +21,6 @@ from constants import (
     PRODUCT_ID_PREFIX,
     RUN_NAME,
 )
-from utils.common import numeric_id_sort_key, read_parquet_files_from_gcs_directory
-from utils.gcs_utils import upload_parquet
-from utils.mlflow_tools import connect_remote_mlflow, get_mlflow_experiment
 
 app = typer.Typer()
 

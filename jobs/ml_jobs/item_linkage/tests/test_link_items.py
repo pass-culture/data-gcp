@@ -1,7 +1,7 @@
 import pandas as pd
 
-from constants import MATCHING_FEATURES
-from link_items import (
+from src.constants import MATCHING_FEATURES
+from src.matching.link import (
     _chunkify,
     extract_unmatched_elements,
     get_links,

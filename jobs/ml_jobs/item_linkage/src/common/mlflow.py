@@ -6,7 +6,7 @@ import google.auth
 import mlflow
 from google.cloud import iam_credentials_v1
 
-from constants import MLFLOW_URI, SA_ACCOUNT
+from src.constants import MLFLOW_URI, SA_ACCOUNT
 
 
 def generate_jwt_payload(service_account_email: str, resource_url: str) -> str:

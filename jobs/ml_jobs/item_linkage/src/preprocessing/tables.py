@@ -4,13 +4,14 @@ import pandas as pd
 import typer
 from loguru import logger
 
-# Constants
-from constants import PARQUET_BATCH_SIZE, SYNCHRO_SUBCATEGORIES
-from utils.common import (
+from src.common.gcs import upload_parquet
+from src.common.io import (
     read_parquet_files_from_gcs_directory,
     read_parquet_in_batches_gcs,
 )
-from utils.gcs_utils import upload_parquet
+
+# Constants
+from src.constants import PARQUET_BATCH_SIZE, SYNCHRO_SUBCATEGORIES
 
 app = typer.Typer()
 

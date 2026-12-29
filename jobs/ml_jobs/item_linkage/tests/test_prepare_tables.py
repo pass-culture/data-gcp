@@ -1,7 +1,7 @@
 import pandas as pd
 
-from constants import SYNCHRO_SUBCATEGORIES
-from prepare_tables import filter_candidates
+from src.constants import SYNCHRO_SUBCATEGORIES
+from src.preprocessing.tables import filter_candidates
 
 
 def _sample_data():

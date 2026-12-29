@@ -8,14 +8,14 @@ import typer
 from loguru import logger
 from matplotlib.backends.backend_pdf import PdfPages
 
-from constants import (
+from src.common.io import read_parquet_files_from_gcs_directory
+from src.common.mlflow import connect_remote_mlflow, get_mlflow_experiment
+from src.constants import (
     EVALUATION_FEATURES,
     EXPERIMENT_NAME,
     MLFLOW_RUN_ID_FILENAME,
     RUN_NAME,
 )
-from utils.common import read_parquet_files_from_gcs_directory
-from utils.mlflow_tools import connect_remote_mlflow, get_mlflow_experiment
 
 app = typer.Typer()
 

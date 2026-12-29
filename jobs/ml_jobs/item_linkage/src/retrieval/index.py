@@ -6,7 +6,10 @@ import typer
 from lancedb.pydantic import LanceModel, Vector
 from loguru import logger
 
-from constants import (
+from src.common.io import (
+    read_parquet_in_batches_gcs,
+)
+from src.constants import (
     LANCEDB_BATCH_SIZE,
     MODEL_PATH,
     MODEL_TYPE,
@@ -14,9 +17,6 @@ from constants import (
     NUM_SUB_VECTORS,
     PARQUET_BATCH_SIZE,
     RETRIEVAL_FILTERS,
-)
-from utils.common import (
-    read_parquet_in_batches_gcs,
 )
 
 

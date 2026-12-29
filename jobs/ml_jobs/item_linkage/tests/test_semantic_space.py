@@ -1,6 +1,6 @@
 import numpy as np
 
-from model.semantic_space import SemanticSpace
+from src.retrieval.semantic_space import SemanticSpace
 
 
 def _build_filter(filters):

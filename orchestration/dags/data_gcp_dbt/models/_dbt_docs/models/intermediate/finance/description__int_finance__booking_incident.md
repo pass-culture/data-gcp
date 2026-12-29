@@ -9,7 +9,7 @@ The `int_finance__booking_incident` table represents the impact of a finance inc
 
 ## Data Model
 
-This table links to a parent `finance_incident` record (via `incident_id`) which contains:
+This table links to a parent record in `int_finance__incident` (via `incident_id`) which contains:
 - **kind**: Type of incident (fraud, incorrect price, etc.)
 - **status**: Status of the incident
 - **venue_id**: The venue concerned

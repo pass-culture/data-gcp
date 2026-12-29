@@ -385,7 +385,7 @@ with DAG(
         # 5.1) Build product semantic space
         build_product_linkage_vector = create_ssh_task(
             task_id="build_product_linkage_vector",
-            command="python main.py build-semantic-space "
+            command="python main.py retrieve build-index "
             f"--input-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['PRODUCT_SOURCES_READY'])}/data-*.parquet "
             f"--linkage-type product "
             f"--batch-size {DAG_CONFIG['PARAMS']['BATCH_SIZE']} ",
@@ -396,7 +396,7 @@ with DAG(
         # 5.2) Get product linkage candidates
         get_product_linkage_candidates = create_ssh_task(
             task_id="get_product_linkage_candidates",
-            command="python main.py linkage-candidates "
+            command="python main.py retrieve candidates "
             f"--batch-size {DAG_CONFIG['PARAMS']['BATCH_SIZE']} "
             f"--linkage-type product "
             f"--input-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['PRODUCT_CANDIDATES_READY'])}/data-*.parquet "
@@ -408,7 +408,7 @@ with DAG(
         # 5.3) Link products
         link_products = create_ssh_task(
             task_id="link_products",
-            command="python main.py link-items "
+            command="python main.py match "
             "--linkage-type product "
             f"--input-sources-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['PRODUCT_SOURCES_READY'])} "
             f"--input-candidates-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['PRODUCT_CANDIDATES_READY'])} "
@@ -481,7 +481,7 @@ with DAG(
         # 6.1) Build offer semantic space
         build_offer_linkage_vector = create_ssh_task(
             task_id="build_offer_linkage_vector",
-            command="python main.py build-semantic-space "
+            command="python main.py retrieve build-index "
             f"--input-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['OFFER_CANDIDATES_READY'])}/data-*.parquet "
             f"--linkage-type offer "
             f"--batch-size {DAG_CONFIG['PARAMS']['BATCH_SIZE']} ",
@@ -492,7 +492,7 @@ with DAG(
         # 6.2) Get offer linkage candidates
         get_offer_linkage_candidates = create_ssh_task(
             task_id="get_offer_linkage_candidates",
-            command="python main.py linkage-candidates "
+            command="python main.py retrieve candidates "
             f"--batch-size {DAG_CONFIG['PARAMS']['BATCH_SIZE']} "
             f"--linkage-type offer "
             f"--input-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['OFFER_CANDIDATES_READY'])}/data-*.parquet "
@@ -504,7 +504,7 @@ with DAG(
         # 6.3) Link offers
         link_offers = create_ssh_task(
             task_id="link_offers",
-            command="python main.py link-items "
+            command="python main.py match "
             "--linkage-type offer "
             f"--input-sources-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['OFFER_CANDIDATES_READY'])} "
             f"--input-candidates-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['OFFER_CANDIDATES_READY'])} "
@@ -518,7 +518,7 @@ with DAG(
         # 6.4) Assign IDs to newly linked offers
         assign_linked_ids = create_ssh_task(
             task_id="assign_linked_ids",
-            command="python main.py assign-linked-ids "
+            command="python main.py cluster "
             f"--input-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('offer')['LINKED'])} "
             f"--output-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['FILES']('offer')['LINKED_W_ID'])} ",
             instance_name="{{ params.instance_name }}",

@@ -281,7 +281,7 @@ def run(
     unmatched_elements_path: Optional[str],
     recompute_product_ties: bool,
 ) -> None:
-    """Run the link-items step. Options and their defaults: cli/link_items.py."""
+    """Run the match step. Options and their defaults: cli/match.py."""
     logger.info("Starting item linkage job")
     indexer_per_candidates = recordlinkage.index.Block(on="candidates_id")
 

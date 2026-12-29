@@ -90,7 +90,7 @@ def run(
     linkage_type: str,
     batch_size: int,
 ) -> None:
-    """Run the build-semantic-space step. Options and their defaults: cli/build_semantic_space.py."""
+    """Run the retrieve build-index step. Options and their defaults: cli/retrieve.py."""
     logger.info("Download and prepare table...")
     total_count = 0
     for chunk in read_parquet_in_batches_gcs(input_path, batch_size):

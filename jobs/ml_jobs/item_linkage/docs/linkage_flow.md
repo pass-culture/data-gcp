@@ -42,16 +42,16 @@ flowchart TD
         PP["preprocess<br/>clean text · edition / oeuvre · L2-normalized vectors"]
         subgraph PW["Product workflow"]
             P1["prepare-tables --linkage-type product<br/>candidates in synchro subcategories"]
-            P2["build-semantic-space<br/>LanceDB index of the sources"]
-            P3["linkage-candidates<br/>ANN: candidate → sources"]
-            P4["link-items<br/>Jaro-Winkler(oeuvre) ≥ 0.90"]
+            P2["retrieve build-index<br/>LanceDB index of the sources"]
+            P3["retrieve candidates<br/>ANN: candidate → sources"]
+            P4["match<br/>Jaro-Winkler(oeuvre) ≥ 0.90"]
         end
         subgraph OW["Offer workflow"]
             O1["prepare-tables --linkage-type offer<br/>other subcategories + product leftovers"]
-            O2["build-semantic-space<br/>LanceDB index of these candidates"]
-            O3["linkage-candidates<br/>ANN: candidate → candidates"]
-            O4["link-items<br/>Jaro-Winkler(oeuvre) ≥ 0.95"]
-            O5["assign-linked-ids<br/>connected components → cluster ids"]
+            O2["retrieve build-index<br/>LanceDB index of these candidates"]
+            O3["retrieve candidates<br/>ANN: candidate → candidates"]
+            O4["match<br/>Jaro-Winkler(oeuvre) ≥ 0.95"]
+            O5["cluster<br/>connected components → cluster ids"]
         end
         PP --> P1 --> P2 --> P3 --> P4
         P4 -- "unmatched candidates" --> O1
@@ -243,7 +243,7 @@ so that a change to the tie-break rule can be applied to them only (see [Params]
 | Branch | `link_method` | `link_priority` | `linked_at` | `has_product_tie` |
 |---|---|---|---|---|
 | `tmp.<ts>_preserved_links` | unchanged | 0 | unchanged | unchanged |
-| `sandbox.linked_product` | `product_linkage` | 1 | previous `linked_at` if the `item_id` is unchanged, else run date | from `linked_product` (set by `link-items`) |
+| `sandbox.linked_product` | `product_linkage` | 1 | previous `linked_at` if the `item_id` is unchanged, else run date | from `linked_product` (set by `match`) |
 | `sandbox.linked_offer` | `offer_clustering` | 2 | previous `linked_at` if the `item_id` is unchanged, else run date | `false` |
 
 The **run date** is the day the run is for, not the wall clock: `max(logical_date, data_interval_end)`. A scheduled

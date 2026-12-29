@@ -117,7 +117,7 @@ def run(
     input_path: str,
     output_path: str,
 ) -> None:
-    """Run the linkage-candidates step. Options and their defaults: cli/linkage_candidates.py."""
+    """Run the retrieve candidates step. Options and their defaults: cli/retrieve.py."""
     model = load_model(MODEL_PATH, linkage_type)
 
     tqdm.pandas()

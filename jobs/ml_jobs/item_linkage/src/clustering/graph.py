@@ -49,7 +49,7 @@ def run(
     input_path: str,
     output_path: str,
 ) -> None:
-    """Run the assign-linked-ids step. Options and their defaults: cli/assign_linked_ids.py."""
+    """Run the cluster step. Options and their defaults: cli/cluster.py."""
     linked_offers = read_parquet_files_from_gcs_directory(input_path)
     logger.info(f"linked_offers: {linked_offers.columns}")
 

@@ -27,9 +27,9 @@ The workflow is managed by the Airflow DAG `link_items.py`, which automates the 
 4. **Preprocess Data**
    - Run `main.py preprocess` to clean and batch sources and candidates data.
 
-5. **Linkage Workflow** (per `--linkage-type`; see the flow diagram under [Mental Model](#mental-model) for the per-script sequence)
-   - Both `product` and `offer` run `prepare-tables` → `build-semantic-space` → `linkage-candidates` → `link-items`.
-   - `offer` additionally runs `assign-linked-ids` (graph clustering into `item_cluster_*`).
+5. **Linkage Workflow** (per `--linkage-type`; see the flow diagram under [Mental Model](#mental-model) for the per-step sequence)
+   - Both `product` and `offer` run `prepare-tables` → `retrieve build-index` → `retrieve candidates` → `match`.
+   - `offer` additionally runs `cluster` (graph clustering into `item_cluster_*`).
    - Each result is loaded into BigQuery and scored with `evaluate`.
 
 6. **Export Item Mapping**
@@ -61,22 +61,22 @@ Code layout: `main.py` dispatches to one typer command per step in `cli/`, which
 
 - Build semantic space:
   ```bash
-  python main.py build-semantic-space --input-path <input_parquet> --linkage-type product --batch-size 100000
+  python main.py retrieve build-index --input-path <input_parquet> --linkage-type product --batch-size 100000
   ```
 
 - Generate linkage candidates:
   ```bash
-  python main.py linkage-candidates --batch-size 100000 --linkage-type product --input-path <input_parquet> --output-path <output_dir>
+  python main.py retrieve candidates --batch-size 100000 --linkage-type product --input-path <input_parquet> --output-path <output_dir>
   ```
 
 - Link items:
   ```bash
-  python main.py link-items --linkage-type product --input-sources-path <sources_dir> --input-candidates-path <candidates_dir> --linkage-candidates-path <candidates_dir> --output-path <output_dir> --unmatched-elements-path <unmatched_dir>
+  python main.py match --linkage-type product --input-sources-path <sources_dir> --input-candidates-path <candidates_dir> --linkage-candidates-path <candidates_dir> --output-path <output_dir> --unmatched-elements-path <unmatched_dir>
   ```
 
 - Assign linked IDs (for offers):
   ```bash
-  python main.py assign-linked-ids --input-path <linked_offers_dir> --output-path <linked_w_id_dir>
+  python main.py cluster --input-path <linked_offers_dir> --output-path <linked_w_id_dir>
   ```
 
 - Evaluate linkage:
@@ -118,18 +118,18 @@ flowchart TD
 
     subgraph P [Product workflow → product-*]
         direction TB
-        prod0["build-semantic-space<br/>index product sources <br/> LanceDB IVF_PQ, cosine"]
-        prod0 --> prod1["linkage-candidates<br/>retrieve neighbors <br/> offer → nearest products"]
-        prod1 --> prod2["link-items<br/>verify title <br/> Jaro-Winkler ≥ 0.90"]
+        prod0["retrieve build-index<br/>index product sources <br/> LanceDB IVF_PQ, cosine"]
+        prod0 --> prod1["retrieve candidates<br/>retrieve neighbors <br/> offer → nearest products"]
+        prod1 --> prod2["match<br/>verify title <br/> Jaro-Winkler ≥ 0.90"]
         prod2 --> prod3["→ linked_product<br/>offer adopts the product's <br/> item_id_synchro"]
     end
 
     subgraph O [Offer workflow → item_cluster_*]
         direction TB
-        off0["build-semantic-space<br/>index offers <br/> non-synchro+product leftovers"]
-        off0 --> off1["linkage-candidates<br/>retrieve neighbors <br/> offer ↔ offer"]
-        off1 --> off2["link-items<br/>verify title <br/> Jaro-Winkler ≥ 0.95"]
-        off2 --> off3["assign-linked-ids<br/>graph → connected components <br/> → item_cluster_o{min offer_id}"]
+        off0["retrieve build-index<br/>index offers <br/> non-synchro+product leftovers"]
+        off0 --> off1["retrieve candidates<br/>retrieve neighbors <br/> offer ↔ offer"]
+        off1 --> off2["match<br/>verify title <br/> Jaro-Winkler ≥ 0.95"]
+        off2 --> off3["cluster<br/>graph → connected components <br/> → item_cluster_o{min offer_id}"]
     end
 
     prod3 --> unify["3 · Unify→item_offer_mapping <br/> (build_mapping.sql)<br/>UNION of both tables <br/> normalized to  <br/>(item_id, offer_id)"]
@@ -183,4 +183,4 @@ Both live in the sandbox dataset, rebuilt every run. They are *not* the same sha
 | `linked_product` | `linked_offer` |
 |---|---|
 | **Pairwise** — one row per matched pair to a real **"product-\*"** from the catalog. | **Flattened** — one row per offer → its cluster **"item_cluster_\*"** created by this job. |
-| Direct output of `link-items`. | Post `assign-linked-ids` (graph). |
+| Direct output of `match`. | Post `cluster` (graph). |

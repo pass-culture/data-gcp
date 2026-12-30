@@ -10,8 +10,12 @@ It is designed for automated export, especially in Excel format.
 
 Collective offer and booking KPIs (`external_reporting__eac_offer_booking`) are a roll-up of the `metrics_cultural_partner__offer_collective_created*`
 and `metrics_cultural_partner__booking_collective*` models. KPIs without suffix follow the venue (cultural partner) geography; KPIs
-suffixed `_etablissements` follow the school geography. Use `aggregation` to combine months: sum `flow` KPIs, take
+containing `_etablissements` follow the school geography. Use `aggregation` to combine months: sum `flow` KPIs, take
 the last month of `stock` KPIs.
+
+`total_offres_reservables_recues_etablissements` and `total_confirmations_collectives_etablissements` are also split
+by the density of the school's municipality (`_urbain` and `_rural` suffixes). Schools with an unknown density are in
+neither split, so the two splits may not add up to the total.
 
 Domain, format, school (EPLE) participation, student coverage and credit usage KPIs (`external_reporting__eac_domain`,
 `_format`, `_institution`, `_coverage`, `_credit_usage`) are roll-ups of `metrics_institution__booking_collective_by_domain`,

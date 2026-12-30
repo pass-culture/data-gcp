@@ -68,9 +68,7 @@ with
                 scholar_year,
                 '{{ dim.name }}' as dimension_name,
                 {{ dim.value_expr }} as dimension_value,
-                sum(
-                    cumulative_total_collective_amount_spent
-                ) as cumulative_amount_engaged,
+                sum(cumulative_total_confirmation_amount) as cumulative_amount_engaged,
                 sum(
                     cumulative_total_reimbursed_collective_amount
                 ) as cumulative_reimbursed_amount,

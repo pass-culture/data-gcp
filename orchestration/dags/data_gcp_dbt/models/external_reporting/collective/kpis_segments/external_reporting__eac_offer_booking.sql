@@ -37,6 +37,8 @@
         "side": "institution",
         "kpis": {
             "total_offres_reservables_recues_etablissements": "total_created_bookable_collective_offers",
+            "total_offres_reservables_recues_etablissements_urbain": "if(institution_macro_density_label = 'urban', total_created_bookable_collective_offers, 0)",
+            "total_offres_reservables_recues_etablissements_rural": "if(institution_macro_density_label = 'rural', total_created_bookable_collective_offers, 0)",
             "total_offres_reservables_prereservees_etablissements": "total_prereserved_bookable_collective_offers",
         },
     },
@@ -57,9 +59,11 @@
         "side": "institution",
         "kpis": {
             "total_reservations_collectives_etablissements": "total_collective_bookings",
-            "total_montant_engage_etablissements": "total_collective_amount_spent",
+            "total_montant_engage_etablissements": "total_confirmation_amount",
             "total_prereservations_collectives_etablissements": "total_prereservations",
             "total_confirmations_collectives_etablissements": "total_confirmations",
+            "total_confirmations_collectives_etablissements_urbain": "if(institution_macro_density_label = 'urban', total_confirmations, 0)",
+            "total_confirmations_collectives_etablissements_rural": "if(institution_macro_density_label = 'rural', total_confirmations, 0)",
             "total_actions_collectives_etablissements": "total_actions",
             "total_montant_actions_etablissements": "total_action_amount",
         },

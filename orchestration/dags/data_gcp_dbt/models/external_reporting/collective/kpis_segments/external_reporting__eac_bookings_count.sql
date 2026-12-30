@@ -27,7 +27,7 @@ with
         select distinct kpi_name
         from {{ ref("external_reporting__eac_offer_booking") }}
         where
-            ends_with(kpi_name, '_etablissements')
+            strpos(kpi_name, '_etablissements') > 0
             and not starts_with(kpi_name, 'total_offres_')
         union distinct
         select distinct kpi_name

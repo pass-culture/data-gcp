@@ -7,7 +7,7 @@ description: How to calculate the share of the collective credit allocated to in
 
 ### Definition
 
-Share of the credit allocated to the institutions (schools) for a school year that has been engaged in collective bookings since the start of that school year. The consumed credit is the amount of the confirmed, used or reimbursed bookings (cancelled and not yet confirmed bookings excluded), counted at the booking creation month. Same definition as `taux_d_utilisation_du_credit` in `external_reporting__eac_credit_usage`.
+Share of the credit allocated to the institutions (schools) for a school year that has been engaged in collective bookings since the start of that school year. The consumed credit is the amount of the confirmed, used or reimbursed bookings (cancelled and not yet confirmed bookings excluded), counted at the booking creation month in VIDOC and the Observatory. In external reporting, `taux_d_utilisation_du_credit` (`external_reporting__eac_credit_usage`) counts it at the booking confirmation month instead, so the two series can differ within a school year.
 
 ### Published in
 

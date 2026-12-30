@@ -12,7 +12,7 @@
 
     is_secret_applicable selects the KPIs subject to the statistical secret: the
     bookings and amounts measured on the cultural partner (venue) geography. KPIs
-    measured on the school geography (suffixed `_etablissements` in
+    measured on the school geography (containing `_etablissements` in
     eac_offer_booking) and partner counts (public lists) are never masked.
 #}
 {% set models = {
@@ -29,7 +29,7 @@
     "eac_format": {"aggregation": "flow", "is_secret_applicable": "false"},
     "eac_offer_booking": {
         "aggregation": "flow",
-        "is_secret_applicable": "segment.kpi_name not like '%_etablissements'",
+        "is_secret_applicable": "strpos(segment.kpi_name, '_etablissements') = 0",
     },
     "eac_institution": {
         "aggregation": "stock",

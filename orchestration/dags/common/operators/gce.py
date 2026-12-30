@@ -540,9 +540,9 @@ class BaseSSHGCEOperator(BaseOperator):
 
     def _log_live_output_links(self, status_uri: str) -> None:
         """Where to read the output of the running job ("gcs" monitor): the VM
-        refreshes output_tail (last 1000 lines) with each heartbeat, and publishes the
+        refreshes output_tail.log (last 1000 lines) with each heartbeat, and publishes the
         full output.log when the job ends."""
-        tail_uri = f"{status_uri}/output_tail"
+        tail_uri = f"{status_uri}/output_tail.log"
         self.log.info(
             "Live job output (last 1000 lines, refreshed every minute):\n"
             f"  console: {gcs_console_url(tail_uri, GCP_PROJECT_ID)}\n"

@@ -8,14 +8,16 @@ flowchart LR
     PT --> IP["import_preserved_links"]
     PT --> IS["import_sources"]
     IP --> IC["import_candidates"]
+    IC --> IX["import_export_stats"]
     IS --> ES["export_sources_bq"]
-    IC --> EC["export_candidates_bq"]
+    IX --> EC["export_candidates_bq · export_export_stats_bq"]
     ES --> VM["gce_start_task → fetch_install_code → start_mlflow_run"]
     EC --> VM
     VM --> PD["process_sources · process_candidates"]
     PD --> PW["product<br/>select → retrieve → match → assign_ids → load_links_into_bq → evaluate"]
     PW --> OW["offer_cluster<br/>select → retrieve → match → cluster → assign_ids → load_links_into_bq → evaluate"]
-    OW --> EM["export_item_mapping"]
+    OW --> RP["report"]
+    RP --> EM["export_item_mapping"]
     EM --> STOP["gce_stop_task"] --> E["end"]
 ```
 
@@ -26,6 +28,9 @@ flowchart LR
 - `import_preserved_links` writes this run's preserved links to `tmp_<env>`, before `import_candidates`.
   `import_candidates` and `export_item_mapping` both read that table. If it has expired, clearing either task alone
   fails: clear from `import_preserved_links` instead (or the whole run).
+- `import_export_stats` runs `linkage_export_stats.sql` after `import_candidates`: the offers of the previous mapping
+  that are no longer candidates, by previous `link_method` and reason, and the new offers that did not enter (no
+  embedding yet). `export_export_stats_bq` writes it as NDJSON to `<run>/export_stats/`, read by `report`.
 - `import_*` write to `tmp_<env>`.
 - `<workflow>.load_links_into_bq` loads `<run>/<workflow>/links/` into `sandbox_<env>.linked_<workflow>` (`WRITE_TRUNCATE`).
 - `export_item_mapping` writes to `ml_linkage_<env>` (`WRITE_TRUNCATE`).
@@ -49,10 +54,11 @@ each YAML, and `check_constraints.py` of the `item-linkage-plan` skill compares 
 | `cluster` | `offer_cluster.cluster` | matches | `<run>/<workflow>/clusters` |
 | `assign_ids` | `<workflow>.assign_ids` | matches or clusters | `<run>/<workflow>/assigned`, `<run>/<workflow>/links` |
 | `evaluate` | `<workflow>.evaluate` | candidates, assigned | MLflow |
+| `report` | `report`, once after the last workflow | `<run>/candidates_clean`, each workflow's `candidates`, `retrieval`, `matches`, `links`, `<run>/export_stats` | `<run>/report/`, MLflow artifacts `report/` and metrics ([Observability](design/observability.md)) |
 
 **MLflow:** `start_mlflow_run` creates one MLflow run per DAG run in `item_linkage_v2.0_<env>`, named
 `run_<run date>` (the date of `linked_at`) and tagged with `env`, `dag_run_id`, `branch` and `git_sha`; it logs the DAG
-params as `dag_<param>`. Its id is kept in `<run>/mlflow_run_id.txt`: `match`, `assign_ids` and `evaluate` log to that
+params as `dag_<param>`. Its id is kept in `<run>/mlflow_run_id.txt`: `match`, `assign_ids`, `evaluate` and `report` log to that
 run, and fail if it is missing. A retry or a clear of the same DAG run resumes it; another DAG run never does.
 
 `--batch-size` applies to `preprocess`, `select` and `retrieve`. `--recompute-product-ties` applies to `assign_ids`;
@@ -111,6 +117,11 @@ same arguments as in the DAG. `uv run python main.py` with no command lists the 
 
 - Run the offer workflow: the same commands with `--workflow offer_cluster`, plus
   `uv run python main.py cluster --workflow offer_cluster --run-path <run>` between `match` and `assign_ids`.
+
+- Report on the run, after the last workflow (needs `<run>/mlflow_run_id.txt`, from `start_run`):
+  ```bash
+  uv run python main.py report --run-path <run> --workflow product --workflow offer_cluster --run-date 2026-12-30
+  ```
 
 ## Notes
 

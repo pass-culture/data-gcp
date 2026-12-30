@@ -169,7 +169,11 @@ def resume_run(run_path: str) -> Iterator[mlflow.ActiveRun]:
         yield run
 
 
-def log_params_to_run(run_path: str, params: dict) -> None:
-    """Log params to the MLflow run of the DAG run whose folder is `run_path`."""
+def log_metrics_to_run(run_path: str, metrics: dict[str, float]) -> None:
+    """Log metrics to the MLflow run of the DAG run whose folder is `run_path`.
+
+    Counts are metrics, not params: a metric can be plotted across runs, and logging it again (a retry) adds a
+    value instead of failing like a changed param does.
+    """
     with resume_run(run_path):
-        mlflow.log_params(params=params)
+        mlflow.log_metrics({name: float(value) for name, value in metrics.items()})

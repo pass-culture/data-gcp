@@ -32,6 +32,7 @@ class FakeMlflow:
     def __init__(self):
         self.started = []
         self.params = []
+        self.metrics = []
 
     @contextmanager
     def start_run(self, **kwargs):
@@ -41,6 +42,9 @@ class FakeMlflow:
 
     def log_params(self, params):
         self.params.append(params)
+
+    def log_metrics(self, metrics):
+        self.metrics.append(metrics)
 
 
 @pytest.fixture
@@ -86,11 +90,11 @@ def test_another_run_folder_gets_its_own_run(fake):
 
 def test_steps_log_to_the_run_of_their_run_folder(fake):
     run_id = tracking.start_run(run_path=RUN_PATH, run_name="n", tags={}, params={})
-    tracking.log_params_to_run(RUN_PATH, {"matches_product_count": 3})
+    tracking.log_metrics_to_run(RUN_PATH, {"matches_product_count": 3})
     assert fake.started[-1]["run_id"] == run_id
-    assert fake.params[-1] == {"matches_product_count": 3}
+    assert fake.metrics[-1] == {"matches_product_count": 3.0}
 
 
 def test_steps_fail_when_start_run_did_not_run(fake):
     with pytest.raises(RuntimeError, match="No MLflow run"):
-        tracking.log_params_to_run(RUN_PATH, {"a": 1})
+        tracking.log_metrics_to_run(RUN_PATH, {"a": 1})

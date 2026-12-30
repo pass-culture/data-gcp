@@ -106,7 +106,7 @@ def largest_groups(
 
     >>> frame = pd.DataFrame({"group_out": ["c1", "c1", "c2"], "workflow_out": ["w"] * 3,
     ...     "member_id": ["1", "2", "3"], "offer_name": ["a", "b", "c"]})
-    >>> largest_groups(frame, "w", ("offer_name",), "item_id").values.tolist()
+    >>> largest_groups(frame, "w", ("offer_name",), "item_id").to_numpy().tolist()
     [['c1', 2, 'a | b'], ['c2', 1, 'c']]
     """
     linked = frame[frame.workflow_out == workflow]

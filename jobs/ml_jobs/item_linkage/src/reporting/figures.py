@@ -187,11 +187,13 @@ def flows_figure(
         links["color"].append(
             colors.get(flow["source"], GREY) + ("44" if faded else "aa")
         )
-        links["customdata"].append(
-            ("same group" if flow["same_group"] else "other group")
-            if same_workflow
-            else "changed"
-        )
+        if not same_workflow:
+            change = "changed"
+        elif flow["same_group"]:
+            change = "same group"
+        else:
+            change = "other group"
+        links["customdata"].append(change)
     fig = go.Figure(
         go.Sankey(
             node={

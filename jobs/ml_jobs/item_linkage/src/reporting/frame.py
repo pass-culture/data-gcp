@@ -98,7 +98,7 @@ def build_frame(
     ...     "offer_name": ["a", "b"], "offer_subcategory_id": ["LIVRE_PAPIER"] * 2})
     >>> links = {"product": pd.DataFrame({"offer_id": ["2"], "item_id": ["product-9"]})}
     >>> frame = build_frame(candidates, links, ITEM_LEVEL, traits)
-    >>> frame[["member_id", "group_in", "workflow_in", "group_out", "workflow_out"]].values.tolist()
+    >>> frame[["member_id", "group_in", "workflow_in", "group_out", "workflow_out"]].to_numpy().tolist()
     [['1', 'product-9', 'product', 'offer-1', 'unlinked'], ['2', 'offer-2', 'unlinked', 'product-9', 'product']]
     """
     frame = candidates.drop_duplicates(level.candidate_id_column).copy()
@@ -122,7 +122,8 @@ def build_frame(
             f"{len(twice)} {level.members} are in the links of two workflows, e.g. {twice.head(3).tolist()}"
         )
 
-    frame = frame.merge(linked, on="member_id", how="left")
+    # One row per candidate on the left (deduplicated), one link per member on the right (checked above).
+    frame = frame.merge(linked, on="member_id", how="left", validate="one_to_one")
     frame["group_out"] = frame["group_out"].fillna(
         frame[level.candidate_id_column].astype(str)
     )

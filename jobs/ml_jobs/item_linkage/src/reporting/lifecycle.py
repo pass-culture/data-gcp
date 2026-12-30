@@ -93,13 +93,15 @@ def classify_groups(
         ]
         renamed = dominant.reindex(new_ids).dropna()
         renamed = renamed[
-            (renamed.n > groups.loc[renamed.index, "n_out"].values / 2)
-            & (groups.reindex(renamed.group_in).n_out.values == 0)
+            (renamed.n > groups.loc[renamed.index, "n_out"].to_numpy() / 2)
+            & (groups.reindex(renamed.group_in).n_out.to_numpy() == 0)
         ]
         renamed = renamed[~renamed.group_in.duplicated()]
         groups.loc[renamed.index, "category"] = "renamed"
-        groups.loc[renamed.index, "n_in"] = groups.loc[renamed.group_in, "n_in"].values
-        groups = groups.drop(index=renamed.group_in.values)
+        groups.loc[renamed.index, "n_in"] = groups.loc[
+            renamed.group_in, "n_in"
+        ].to_numpy()
+        groups = groups.drop(index=renamed.group_in.to_numpy())
 
     todo = groups.category.isna()
     groups.loc[todo & (groups.n_in == 0), "category"] = "created"
@@ -208,7 +210,8 @@ def size_transitions(frame: pd.DataFrame, workflow: str) -> dict:
             )
             .reindex(index=SIZE_BUCKETS, columns=SIZE_BUCKETS, fill_value=0)
             .astype(int)
-            .values.tolist()
+            .to_numpy()
+            .tolist()
         )
 
     return {"buckets": SIZE_BUCKETS, "groups": matrix("size"), "members": matrix("sum")}

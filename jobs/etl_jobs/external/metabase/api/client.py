@@ -134,6 +134,9 @@ class MetabaseClient:
             None when the query completes, otherwise the error message.
         """
         response = self.session.post(f"{self.host}/api/card/{card_id}/query")
+        # A rejected query answers 400 with the reason in the body.
+        if response.status_code == 400:
+            return response.text[:1000]
         response.raise_for_status()
         result = response.json()
         if result.get("status") == "completed":
@@ -151,6 +154,9 @@ class MetabaseClient:
             None when the query completes, otherwise the error message.
         """
         response = self.session.post(f"{self.host}/api/dataset", json=dataset_query)
+        # A rejected query answers 400 with the reason in the body.
+        if response.status_code == 400:
+            return response.text[:1000]
         response.raise_for_status()
         result = response.json()
         if result.get("status") == "completed":

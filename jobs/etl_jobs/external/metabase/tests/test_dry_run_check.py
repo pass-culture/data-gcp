@@ -4,6 +4,7 @@ from unittest.mock import MagicMock, patch
 
 from typer.testing import CliRunner
 
+from api.client import MetabaseClient
 from api.models import Card
 from main import _find_broken_rewrites, app
 
@@ -85,3 +86,15 @@ class TestMigrateDryRun:
         client.run_query.assert_called_once()
         query = client.run_query.call_args.args[0]["stages"][0]["native"]
         assert query == "SELECT * FROM `pc-data-x.raw.t` JOIN `pc-data-x.raw.u` USING (id)"
+
+
+class TestRejectedQuery:
+    def test_returns_the_reason_of_a_400(self) -> None:
+        # Given: Metabase rejects the query
+        client = MetabaseClient.__new__(MetabaseClient)
+        client.host = "http://metabase"
+        client.session = MagicMock()
+        client.session.post.return_value = MagicMock(status_code=400, text="missing value")
+        # When / Then
+        assert client.run_query({}) == "missing value"
+        assert client.run_card(1) == "missing value"

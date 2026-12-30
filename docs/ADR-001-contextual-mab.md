@@ -4,7 +4,7 @@
 - **Date:** 2026-12-28
 - **Repositories:** `data-gcp` (dbt, Airflow, training, Vertex AI export) · `api-data` (Cloud Run serving API)
 - **Orchestration:** Apache Airflow
-- **Implementation status:** Partial. `api-data` has a slot-allocation path, but the selected arms and fallback are not fully wired; the end-to-end feature, reward, training, and evaluation pipeline remains to be implemented.
+- **Implementation status:** Partial. The API has a slot-allocation path; `data-gcp` has an attribution-evidence model and a bandit library. They are not yet integrated into the agreed end-to-end feature, reward, training, evaluation, and serving pipeline.
 
 ---
 
@@ -120,15 +120,21 @@ Firebase Events (ViewItem, ConsultOffer with reco_call_id, item_id) ┘
 
 ---
 
-## 7. Resolved Decisions and Implementation Status
+## 7. Current Implementation and Remaining Gaps
 
-The product and v1 policy decisions above are resolved. The following are implementation tasks, not open policy questions.
+The decisions above are the v1 target, not a description of a deployed system. The following status reflects the `chore/mab-agent-setup` branches at `api-data` commit `b1b2914` and `data-gcp` commit `58255ad8c`; recheck both branches before implementing.
+
+- **API slot allocation:** `apps/recommendation_v2/src/controllers/pipeline_slot_allocation.py` selects sources per slot and logs the chosen scalar propensity and context through the existing sink. The active source payloads are `user_based` and `booking_trend_desc`; semantic and graph source arms are not yet wired into this path. The policy response includes a probability map, but the decision row does not persist it. The current policy fallback is configured default/uniform, not RRF.
+- **Attribution evidence:** `orchestration/dags/data_gcp_dbt/models/intermediate/pcreco/int_pcreco__mab_item_observation.sql` joins existing sink records to Firebase view and consult evidence and retains counts, timestamps, and multiplicity for diagnostics. Coverage and mapping tests exist under `orchestration/dags/data_gcp_dbt/tests/mab_*.sql`. This is not a validated attribution-window join or a training reward table. The decision timestamp, event coverage and mappings still require validation; `mrt_reco__mab_reward` is disabled.
+- **Bandit library:** `jobs/ml_jobs/contextual_bandit/` already provides a shared policy interface, Contextual Thompson Sampling and LinUCB, eligible-arm masking, incremental seen-item fitting, save/load, IPS/DR evaluation, and unit tests. Reuse and adapt it rather than implementing a second library. It does not read BigQuery or deploy models. Its policy currently accepts named numeric scalar features, so the logged snapshot's embeddings and other context need a documented, identical training/serving feature transformation. Its Monte Carlo probability approximation can yield zero probability for an eligible arm; a complete probability map helps detect overlap failures but does not itself guarantee valid IPS/DR estimates.
+- **Integration remains:** the dedicated feature build/sync, agreed three-arm serving, RRF fallback, full decision-log contract, validated reward model, production-data training/evaluation pipeline, Airflow orchestration, and Vertex AI policy serving/export remain to be completed and verified end to end.
 
 ## 8. Implementation Work Package
 
 Execute in dependency order. Keep staging-only; do not deploy to production or take over Cloud Run traffic allocation. Before editing, inspect both repositories and update this checklist if actual code paths differ.
 
 1. **Validate inputs and telemetry (`data-gcp`, `api-data`)**
+   - Reuse the evidence-only `int_pcreco__mab_item_observation` model and existing `mab_*.sql` coverage/mapping tests as diagnostics; they do not establish attribution correctness by themselves.
    - Verify access, columns, dimensions, and producer schedules for the named embedding sources and the existing diversity feature models.
    - Validate `(reco_call_id, item_id)` coverage, duplicate `ConsultOffer` handling, `ViewItem` uniqueness/coverage, legacy timestamp behavior, and sink completeness.
    - **Accept when:** findings and source freshness are documented; dbt tests can distinguish missing/duplicate event keys and incomplete decision logs.
@@ -145,12 +151,13 @@ Execute in dependency order. Keep staging-only; do not deploy to production or t
    - Mark fallback rows distinctly with source/reason and null bandit arm/probability fields; exclude them from bandit datasets and IPS/DR while retaining them for baseline metrics.
    - **Accept when:** tests cover policy timeout/invalid output, source timeout/empty output, RRF failure, and final default/uniform fallback without mislabeling fallback rows as bandit decisions.
 5. **Create decision, event, and reward models (`data-gcp`)**
-   - Build the item-level decision log and Firebase attribution join on `(reco_call_id, item_id)`, deduplicate clicks, apply the 24-hour window and strict seen-item gate, and implement the agreed v1 reward.
+   - Extend or replace the existing evidence model as appropriate to build the item-level decision log and validated Firebase attribution join on `(reco_call_id, item_id)`; deduplicate clicks, apply the 24-hour window and strict seen-item gate, and implement the agreed v1 reward.
    - Keep fallback and incomplete/unauthenticated rows out of bandit training. Enable the currently disabled reward model only after tests pass.
    - **Accept when:** dbt tests cover seen/unseen, clicked/no-click-after-window, duplicate clicks, missing dimensions, fallback rows, and incomplete logs.
 6. **Train, evaluate, orchestrate, and export (`data-gcp`)**
-   - Implement Contextual Thompson Sampling with eligibility masking, persistence, reproducible daily training, and IPS/DR offline evaluation using logged probabilities.
+   - Integrate the existing `jobs/ml_jobs/contextual_bandit/` Contextual Thompson Sampling policy, persistence, and IPS/DR evaluators with the logged decision and reward datasets. Define and version the shared snapshot-to-scalar-feature transformation for training and serving.
+   - Establish policy overlap using the logged distribution; handle zero-probability arms explicitly. Use an independently fitted or cross-fitted reward model for DR, and evaluate a policy on data not used to fit it.
    - Add Airflow dependencies so training waits for the attribution window and successful feature/decision/reward builds; export the candidate to the staging policy endpoint.
-   - **Accept when:** focused unit/integration tests pass, offline evaluation rejects invalid/missing propensity data, and a staging smoke test exercises the full daily artifact path without routing user traffic.
+   - **Accept when:** focused unit/integration tests pass; invalid/missing propensity data and lack of required overlap are surfaced; training/serving transformations match; and a staging smoke test exercises the full daily artifact path without routing user traffic.
 
 After these steps, remeasure logging coverage and review monitoring/guardrails with the user. The user owns Cloud Run load-balancer traffic splitting and rollout.

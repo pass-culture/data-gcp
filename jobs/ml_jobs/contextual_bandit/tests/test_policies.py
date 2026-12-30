@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from src.constants import ARM_IDS
 from src.policies import ContextualThompsonSampling, LinUCB, TrainingExample
 
 
@@ -110,4 +111,32 @@ def test_synthetic_contextual_regret_decreases(policy_type):
         regret.append(max(expected.values()) - expected[arm])
         reward = float(rng.random() < expected[arm])
         policy.fit([TrainingExample(snapshot, arm, reward, 1)])
+    assert np.mean(regret[-200:]) < np.mean(regret[:200]) * 0.5
+
+
+def test_v1_cts_three_arm_simulation_regret_decreases_over_time():
+    rng = np.random.default_rng(2026)
+    policy = ContextualThompsonSampling(
+        ARM_IDS,
+        ["bias", "feature"],
+        seed=17,
+        exploration=0.5,
+        n_samples=2048,
+    )
+    regret = []
+    for _ in range(1200):
+        feature = float(rng.choice([-1, 1]))
+        snapshot = {"bias": 1.0, "feature": feature}
+        expected = {
+            ARM_IDS[0]: 0.5 + 0.4 * feature,
+            ARM_IDS[1]: 0.5 - 0.4 * feature,
+            ARM_IDS[2]: 0.1,
+        }
+        selected_arm = policy.select_arm(snapshot, ARM_IDS).arm_id
+        regret.append(max(expected.values()) - expected[selected_arm])
+        observed_reward = float(rng.random() < expected[selected_arm])
+        policy.fit(
+            [TrainingExample(snapshot, selected_arm, observed_reward, ViewItem=1)]
+        )
+
     assert np.mean(regret[-200:]) < np.mean(regret[:200]) * 0.5

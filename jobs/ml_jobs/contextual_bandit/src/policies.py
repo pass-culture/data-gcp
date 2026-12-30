@@ -69,17 +69,22 @@ class LinearBandit(BanditPolicy):
         self.feature_names = tuple(feature_names)
         if (
             not self.arms
+            or any(not isinstance(arm, str) or not arm for arm in self.arms)
             or len(set(self.arms)) != len(self.arms)
-            or any(not isinstance(a, str) or not a for a in self.arms)
         ):
             raise ValueError("arms must be unique non-empty strings")
         if (
             not self.feature_names
-            or len(set(self.feature_names)) != len(self.feature_names)
             or any(not isinstance(name, str) or not name for name in self.feature_names)
+            or len(set(self.feature_names)) != len(self.feature_names)
         ):
             raise ValueError("feature_names must be unique non-empty strings")
-        if not np.isfinite(exploration) or exploration <= 0:
+        if (
+            isinstance(exploration, (bool, np.bool_))
+            or not isinstance(exploration, (int, float, np.integer, np.floating))
+            or not np.isfinite(exploration)
+            or exploration <= 0
+        ):
             raise ValueError("exploration must be finite and positive")
         self.exploration = float(exploration)
         self.seed = seed
@@ -88,27 +93,39 @@ class LinearBandit(BanditPolicy):
         self.vectors = {arm: np.zeros(len(self.feature_names)) for arm in self.arms}
 
     def _context(self, snapshot: Mapping[str, float]) -> FloatArray:
-        try:
-            context = np.asarray(
-                [snapshot[name] for name in self.feature_names], dtype=np.float64
-            )
-        except (KeyError, TypeError, ValueError) as exc:
-            raise ValueError(
-                "context_snapshot must contain all numeric features"
-            ) from exc
-        if (
-            context.shape != (len(self.feature_names),)
-            or not np.isfinite(context).all()
-        ):
-            raise ValueError("context_snapshot features must be finite scalars")
-        return context
+        if not isinstance(snapshot, Mapping):
+            raise ValueError("context_snapshot must be a mapping of numeric features")
+        values = []
+        for name in self.feature_names:
+            if name not in snapshot:
+                raise ValueError(
+                    f"context_snapshot is missing required feature {name!r}"
+                )
+            value = snapshot[name]
+            if (
+                isinstance(value, (bool, np.bool_))
+                or not isinstance(value, (int, float, np.integer, np.floating))
+                or not np.isfinite(value)
+            ):
+                raise ValueError(
+                    f"context_snapshot feature {name!r} must be a finite number"
+                )
+            values.append(float(value))
+        return np.asarray(values, dtype=np.float64)
 
     def _eligible(self, eligible_arms: Sequence[str]) -> tuple[str, ...]:
-        eligible = tuple(eligible_arms)
+        if isinstance(eligible_arms, (str, bytes)):
+            raise ValueError("eligible_arms must be a non-empty sequence of arm IDs")
+        try:
+            eligible = tuple(eligible_arms)
+        except TypeError as exc:
+            raise ValueError(
+                "eligible_arms must be a non-empty sequence of arm IDs"
+            ) from exc
         if (
             not eligible
+            or any(not isinstance(arm, str) or arm not in self.arms for arm in eligible)
             or len(set(eligible)) != len(eligible)
-            or any(arm not in self.arms for arm in eligible)
         ):
             raise ValueError("eligible_arms must be non-empty, unique, and known")
         return tuple(arm for arm in self.arms if arm in eligible)
@@ -117,14 +134,22 @@ class LinearBandit(BanditPolicy):
         # Validate the entire batch before modifying model state.
         updates = []
         for example in examples:
-            if example.ViewItem not in (0, 1):
+            if (
+                isinstance(example.ViewItem, (bool, np.bool_))
+                or not isinstance(example.ViewItem, (int, np.integer))
+                or example.ViewItem not in (0, 1)
+            ):
                 raise ValueError("ViewItem must be 0 or 1")
             if example.ViewItem != 1:
                 continue
             if example.arm_id not in self.arms:
                 raise ValueError("unknown training arm")
             context = self._context(example.context_snapshot)
-            if not np.isfinite(example.reward):
+            if (
+                isinstance(example.reward, (bool, np.bool_))
+                or not isinstance(example.reward, (int, float, np.integer, np.floating))
+                or not np.isfinite(example.reward)
+            ):
                 raise ValueError("reward must be finite")
             updates.append((example.arm_id, context, float(example.reward)))
         for arm, context, reward in updates:

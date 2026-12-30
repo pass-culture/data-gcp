@@ -1,9 +1,11 @@
 from __future__ import annotations
 
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
+
+from typer.testing import CliRunner
 
 from api.models import Card
-from main import _find_broken_rewrites
+from main import _find_broken_rewrites, app
 
 
 def _card(card_id: int) -> Card:
@@ -27,3 +29,31 @@ class TestFindBrokenRewrites:
         assert broken == [2]
         client.put_card.assert_not_called()
         assert client.run_query.call_args.args[0]["lib/type"] == "mbql/query"
+
+
+class TestMigrateDryRun:
+    def test_exits_with_error_when_a_rewritten_query_fails(self, tmp_path) -> None:
+        # Given: the rewritten query fails while the current card runs
+        tables_file = tmp_path / "tables.json"
+        tables_file.write_text('{"raw.t": {"target_table": "pc-data-x.raw.t"}}')
+        card = _card(1)
+        card.dataset_query.stages[0]["native"] = "SELECT * FROM raw.t"
+        client = MagicMock()
+        client.get_card.return_value = card
+        client.find_table_id.return_value = None
+        client.run_query.return_value = "Access Denied"
+        client.run_card.return_value = None
+        # When
+        with (
+            patch("main._connect", return_value=client),
+            patch("main._build_table_catalog", return_value={}),
+            patch("main.build_dashboard_dependency_cache", return_value={}),
+        ):
+            result = CliRunner().invoke(
+                app,
+                ["migrate", "--dry-run", "--card-ids", "1", "--database-name", "db", "--tables-file", str(tables_file)],
+            )
+        # Then
+        assert result.exit_code == 1
+        client.run_query.assert_called_once()
+        client.put_card.assert_not_called()

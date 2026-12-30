@@ -260,6 +260,7 @@ def migrate(
         table_logs: list[dict[str, Any]] = []
         table_success = 0
         table_failure = 0
+        rewritten_cards: dict[int, Card] = {}
 
         for card_id in card_ids:
             log_entry: dict[str, Any] = {
@@ -332,6 +333,7 @@ def migrate(
                                 logger.info("Reconnected filters for dashboard '%s'", dash_name)
 
                 table_success += 1
+                rewritten_cards[card_id] = migrated_card
 
             except Exception as e:
                 logger.error("✗ Failed to migrate card %d: %s", card_id, e)
@@ -340,6 +342,12 @@ def migrate(
                 table_failure += 1
 
             table_logs.append(log_entry)
+
+        # A dry run saves nothing: execute the rewritten queries to catch the ones the rewrite breaks.
+        if dry_run:
+            broken = _find_broken_rewrites(client, rewritten_cards)
+            table_success -= len(broken)
+            table_failure += len(broken)
 
         # Track table-level results
         if table_failure > 0:

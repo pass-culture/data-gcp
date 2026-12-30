@@ -78,6 +78,7 @@ The DAG has `max_active_runs=1`: each run reads the mapping written by the previ
 | `batch_size` | `100000` | rows per batch in the Python steps |
 | `preserved_link_methods` | `["product_linkage"]` | heuristics whose links the run keeps instead of recomputing; accepted values: `product_linkage` (see [Mapping](pipeline/mapping.md)) |
 | `recompute_product_ties` | `false` | also recompute the preserved links flagged `has_product_tie`, and only those; ties keep the oldest product instead of the previous `item_id` |
+| `run_report` | `true` | compute the run report (`import_export_stats` and `report`); `false` makes both no-ops, the rest of the run is unchanged |
 
 **Examples**
 - `preserved_link_methods=["product_linkage"]` (default) keeps the existing product links and recomputes the clusters.

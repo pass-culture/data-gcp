@@ -230,6 +230,11 @@ with DAG(
         # item_id. Use it after a change to the tie-break rule
         # (resolve_product_ties) instead of preserved_link_methods=[].
         "recompute_product_ties": Param(default=False, type="boolean"),
+        # When false, the run report is not computed: import_export_stats returns
+        # an empty table and the report task only logs that it is disabled. Use it
+        # when the report is meaningless or failing, e.g. a first run with an empty
+        # item_offer_mapping (every offer would look new).
+        "run_report": Param(default=True, type="boolean"),
     },
 ) as dag:
     # ---------------------------------------------------------------------
@@ -541,10 +546,12 @@ with DAG(
     # ---------------------------------------------------------------------
     report = create_ssh_task(
         task_id="report",
-        command="uv run python main.py report "
+        command="{% if params.run_report %}"
+        "uv run python main.py report "
         f"--run-path {DAG_CONFIG['BASE_PATHS']['STORAGE']} "
         + "".join(f"--workflow {workflow.name} " for workflow in LINKAGE_WORKFLOWS)
-        + f"--run-date {RUN_DATE} ",
+        + f"--run-date {RUN_DATE} "
+        + "{% else %}echo 'report disabled by params.run_report'{% endif %}",
         instance_name="{{ params.instance_name }}",
         base_dir=DAG_CONFIG["DIRS"]["BASE"],
     )

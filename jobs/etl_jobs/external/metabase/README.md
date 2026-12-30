@@ -44,6 +44,23 @@ At least one of `target_table` or `columns_to_migrate` must be present per entry
 Schema names may carry an `{env}` placeholder (`analytics_{env}.old_table`), replaced by `ENV_SHORT_NAME` at
 load time: the same file drives the staging run, then the production run.
 
+### Table moved to the new `pc-data-{env}` project
+
+Give `target_table` as `project.schema.table`. `{env}` is the legacy dataset suffix (`dev`/`stg`/`prod`),
+`{new_env}` the new one (`tst`/`stg`/`prd`), whatever infra the job runs on:
+
+```json
+"raw_{env}.metabase_collection": {
+  "target_table": "pc-data-{new_env}.raw_{new_env}.metabase_collection"
+}
+```
+
+Only this table moves: in native SQL every form (`raw_prod.t`, `` `raw_prod.t` ``, `` `raw_prod`.`t` ``,
+`` `passculture-data-prod.raw_prod.t` ``) becomes `` `pc-data-prd.raw_prd.t` ``, other tables keep reading the
+legacy project (BigQuery global queries allow mixing both). Metabase does not know the new table, so a query
+builder card built **directly** on it fails with an explicit error (rebuild it on a SQL model). Query builder
+cards built on a native model need nothing. `verify` runs the cards whose SQL now contains the new full name.
+
 ## Execution flow
 
 ```

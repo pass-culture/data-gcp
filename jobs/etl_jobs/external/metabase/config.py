@@ -33,6 +33,11 @@ _ENV_LONG_NAMES: dict[str, str] = {
 ENV_LONG_NAME: str = _ENV_LONG_NAMES.get(ENV_SHORT_NAME, "development")
 
 INT_METABASE_DATASET: str = f"int_metabase_{ENV_SHORT_NAME}"
+
+# Dataset suffixes of the legacy (passculture-data-*) and new (pc-data-*) projects, whatever the infra
+# the job runs on (same mapping as orchestration/scripts/migrated_dags.yaml).
+LEGACY_ENV_SUFFIX: str = {"tst": "dev", "prd": "prod"}.get(ENV_SHORT_NAME, ENV_SHORT_NAME)
+NEW_ENV_SUFFIX: str = {"dev": "tst", "prod": "prd"}.get(ENV_SHORT_NAME, ENV_SHORT_NAME)
 METABASE_API_USERNAME: str = os.environ.get("METABASE_API_USERNAME", "metabase-data-bot@passculture.app")
 SA_KEY_PATH: str = os.environ.get(
     "GOOGLE_SA_KEY_PATH", str(Path(__file__).parent / "secrets" / f"algo-training-{ENV_SHORT_NAME}-secret.json")

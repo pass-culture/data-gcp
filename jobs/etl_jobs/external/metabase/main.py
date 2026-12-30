@@ -26,9 +26,10 @@ from pydantic import ValidationError
 from api.client import DATABASE_TABLES_CACHE_PATH, MetabaseClient
 from api.models import Card, TablesToMigrate
 from config import (
-    ENV_SHORT_NAME,
     INT_METABASE_DATASET,
+    LEGACY_ENV_SUFFIX,
     METABASE_API_USERNAME,
+    NEW_ENV_SUFFIX,
     PROJECT_NAME,
     get_iap_bearer_token,
     get_metabase_host,
@@ -41,7 +42,7 @@ from discovery.metabase import (
     build_dashboard_dependency_cache,
     get_impacted_cards_from_cache,
 )
-from migration.card import _get_stage_type, migrate_card, migrate_dashboard
+from migration.card import _get_stage_type, migrate_card, migrate_dashboard, template_tag_definitions
 from migration.verify import verify_migration
 
 app = typer.Typer(name="metabase-migration", help="Migrate Metabase cards after BigQuery table/column renames.")
@@ -95,6 +96,15 @@ def _card_references_legacy_table(
     return False
 
 
+def _has_field_filter_on(card: Card, field_ids: set[int]) -> bool:
+    """True if a native card has a field filter (dimension template tag) bound to one of these fields."""
+    stages = (card.dataset_query.stages if card.dataset_query else None) or [{}]
+    return any(
+        tag.get("type") == "dimension" and tag.get("dimension", [None])[-1] in field_ids
+        for tag in template_tag_definitions(stages[0].get("template-tags", {}))
+    )
+
+
 @app.command()
 def migrate(
     dry_run: bool = typer.Option(False, "--dry-run", help="Show diffs without writing changes to Metabase"),
@@ -143,16 +153,17 @@ def migrate(
     global_success = 0
     global_failure = 0
 
+    fetched_cards: dict[int, Card] = {}
+    # Cards as rewritten so far: a dry run saves nothing, so each table builds on the previous ones.
+    rewritten_cards: dict[int, Card] = {}
+
     for legacy_key, entry in tables_to_migrate.root.items():
         # Parse legacy schema and table from key
         legacy_schema, legacy_table = legacy_key.split(".")
 
-        # Determine new schema and table
-        if entry.target_table is not None:
-            new_schema, new_table = entry.target_table.split(".")
-        else:
-            # columns-only migration — same table
-            new_schema, new_table = legacy_schema, legacy_table
+        # project.schema.table = the table moved to another project; no target = columns-only migration
+        *project, new_schema, new_table = (entry.target_table or legacy_key).split(".")
+        new_project = project[0] if project else None
 
         column_mapping = entry.columns_to_migrate or {}
 
@@ -174,7 +185,9 @@ def migrate(
             not_found_ids: list[int] = []
             for cid in requested_ids:
                 try:
-                    found_cards.append(client.get_card(cid))
+                    if cid not in fetched_cards:
+                        fetched_cards[cid] = client.get_card(cid)
+                    found_cards.append(fetched_cards[cid])
                 except Exception:
                     not_found_ids.append(cid)
 
@@ -214,28 +227,38 @@ def migrate(
             continue
 
         # --- Build mappings ---
-        logger.info("Building field mappings for table '%s'...", legacy_key)
-        legacy_table_id = client.find_table_id(legacy_table, legacy_schema)
-        new_table_id = client.find_table_id(new_table, new_schema)
+        field_mapping: dict[int, int] = {}
+        table_mapping: dict[int, int] = {}
+        if new_project is not None:
+            # Table moved to another project: Metabase does not know it, only the native SQL is rewritten.
+            logger.info("Table '%s' moves to project '%s': native SQL rewrite only", legacy_key, new_project)
+            moved_table_id = client.find_table_id(legacy_table, legacy_schema)
+            legacy_field_ids = (
+                {f.id for f in client.get_table_fields(moved_table_id)} if moved_table_id is not None else set()
+            )
+        else:
+            logger.info("Building field mappings for table '%s'...", legacy_key)
+            legacy_table_id = client.find_table_id(legacy_table, legacy_schema)
+            new_table_id = client.find_table_id(new_table, new_schema)
 
-        if legacy_table_id is None:
-            logger.error("Legacy table '%s.%s' not found in Metabase", legacy_schema, legacy_table)
-            any_table_failed = True
-            continue
+            if legacy_table_id is None:
+                logger.error("Legacy table '%s.%s' not found in Metabase", legacy_schema, legacy_table)
+                any_table_failed = True
+                continue
 
-        if new_table_id is None:
-            logger.error("New table '%s.%s' not found in Metabase", new_schema, new_table)
-            any_table_failed = True
-            continue
+            if new_table_id is None:
+                logger.error("New table '%s.%s' not found in Metabase", new_schema, new_table)
+                any_table_failed = True
+                continue
 
-        field_mapping = build_field_mapping(
-            metabase_client=client,
-            legacy_table_id=legacy_table_id,
-            new_table_id=new_table_id,
-            column_mapping=column_mapping,
-        )
-        is_table_rename = entry.target_table is not None and entry.target_table != legacy_key
-        table_mapping = build_table_mapping(legacy_table_id, new_table_id) if is_table_rename else {}
+            field_mapping = build_field_mapping(
+                metabase_client=client,
+                legacy_table_id=legacy_table_id,
+                new_table_id=new_table_id,
+                column_mapping=column_mapping,
+            )
+            is_table_rename = entry.target_table is not None and entry.target_table != legacy_key
+            table_mapping = build_table_mapping(legacy_table_id, new_table_id) if is_table_rename else {}
 
         logger.info("Mappings for '%s': %d fields, %d tables", legacy_key, len(field_mapping), len(table_mapping))
 
@@ -254,9 +277,17 @@ def migrate(
             }
 
             try:
-                original_card = client.get_card(card_id)
+                previous = rewritten_cards.get(card_id) if dry_run else None
+                original_card = previous or client.get_card(card_id)
                 log_entry["card_name"] = original_card.name
                 log_entry["card_type"] = _get_stage_type(original_card) or "unknown"
+                if new_project is not None and log_entry["card_type"] != "mbql.stage/native":
+                    raise ValueError(
+                        "query builder card built directly on the table: it cannot point to another project, "
+                        "rebuild it on a SQL model by hand"
+                    )
+                if new_project is not None and _has_field_filter_on(original_card, legacy_field_ids):
+                    raise ValueError("card has a field filter on the moved table: replace it by a plain variable first")
 
                 migrated_card = migrate_card(
                     card=original_card,
@@ -267,6 +298,7 @@ def migrate(
                     new_schema=new_schema,
                     old_table=legacy_table,
                     new_table=new_table,
+                    new_project=new_project,
                 )
 
                 if dry_run:
@@ -278,7 +310,7 @@ def migrate(
                     log_entry["success"] = True
 
                 card_id_str = str(card_id)
-                if card_id_str in _dash_dep_cache:
+                if field_mapping and card_id_str in _dash_dep_cache:
                     linked_dashboards = _dash_dep_cache[card_id_str]
                     for dash_info in linked_dashboards:
                         dash_id = dash_info["id"]
@@ -307,6 +339,7 @@ def migrate(
                                 logger.info("Reconnected filters for dashboard '%s'", dash_name)
 
                 table_success += 1
+                rewritten_cards[card_id] = migrated_card
 
             except Exception as e:
                 logger.error("✗ Failed to migrate card %d: %s", card_id, e)
@@ -334,6 +367,13 @@ def migrate(
             table_failure,
         )
 
+    # A dry run saves nothing: execute the final queries to catch the ones the rewrite breaks.
+    if dry_run:
+        broken = _find_broken_rewrites(client, rewritten_cards)
+        any_table_failed = any_table_failed or bool(broken)
+        global_success -= len(broken)
+        global_failure += len(broken)
+
     # --- Final summary ---
     mode = "DRY RUN" if dry_run else "MIGRATION"
     logger.info(
@@ -348,6 +388,33 @@ def migrate(
         raise typer.Exit(code=1)
 
 
+def _find_broken_rewrites(client: MetabaseClient, cards: dict[int, Card]) -> list[int]:
+    """Run each rewritten query through Metabase, nothing saved. Return the IDs of the cards that fail.
+
+    A card that already fails in its current version is reported as such and not counted.
+    """
+    broken: list[int] = []
+    for card_id, card in cards.items():
+        if card.dataset_query is None:
+            continue
+        try:
+            error = client.run_query(card.dataset_query.model_dump(mode="json", by_alias=True))
+            if error is None:
+                logger.info("✓ Card %d: rewritten query runs", card_id)
+            elif client.run_card(card_id) is not None:
+                logger.warning("Card %d already fails before migration: %s", card_id, error)
+            else:
+                logger.error("✗ Card %d: rewritten query fails: %s", card_id, error)
+                broken.append(card_id)
+        except Exception as e:
+            logger.error("✗ Card %d: could not be checked: %s", card_id, e)
+            broken.append(card_id)
+
+    if cards:
+        logger.info("Query check: %d rewritten cards, %d broken %s", len(cards), len(broken), broken)
+    return broken
+
+
 def _load_tables_to_migrate(tables_file: str) -> TablesToMigrate:
     """Load, validate and resolve ``{env}`` in the tables-to-migrate JSON."""
     tables_path = Path(tables_file)
@@ -359,7 +426,7 @@ def _load_tables_to_migrate(tables_file: str) -> TablesToMigrate:
         raw = json.load(f)
 
     try:
-        tables_to_migrate = TablesToMigrate.model_validate(raw).resolve_environment(ENV_SHORT_NAME)
+        tables_to_migrate = TablesToMigrate.model_validate(raw).resolve_environment(LEGACY_ENV_SUFFIX, NEW_ENV_SUFFIX)
     except ValidationError as e:
         logger.error("Invalid tables-to-migrate file: %s", e)
         raise typer.Exit(code=1)
@@ -407,6 +474,11 @@ def verify(
     tables_to_migrate = _load_tables_to_migrate(tables_file)
     client = _connect()
     table_catalog = _build_table_catalog(client, database_name)
+    # Tables moved to another project are unknown to Metabase: add them so their cards are found and run.
+    for entry in tables_to_migrate.root.values():
+        if entry.target_table and entry.target_table.count(".") == 2:
+            schema, name = entry.target_table.rsplit(".", 1)
+            table_catalog.setdefault(schema, []).append({"id": 0, "name": name})
     cache = build_card_dependency_cache(client, table_catalog)
     card_ids = {int(cid) for cid in card_ids_str.split(",") if cid.strip()} or None
 

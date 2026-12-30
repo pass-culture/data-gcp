@@ -57,3 +57,31 @@ class TestMigrateDryRun:
         assert result.exit_code == 1
         client.run_query.assert_called_once()
         client.put_card.assert_not_called()
+
+    def test_checks_each_card_once_with_every_table_rewritten(self, tmp_path) -> None:
+        # Given: one card reading two moved tables
+        tables_file = tmp_path / "tables.json"
+        tables_file.write_text(
+            '{"raw.t": {"target_table": "pc-data-x.raw.t"}, "raw.u": {"target_table": "pc-data-x.raw.u"}}'
+        )
+        card = _card(1)
+        card.dataset_query.stages[0]["native"] = "SELECT * FROM raw.t JOIN raw.u USING (id)"
+        client = MagicMock()
+        client.get_card.return_value = card
+        client.find_table_id.return_value = None
+        client.run_query.return_value = None
+        # When
+        with (
+            patch("main._connect", return_value=client),
+            patch("main._build_table_catalog", return_value={}),
+            patch("main.build_dashboard_dependency_cache", return_value={}),
+        ):
+            result = CliRunner().invoke(
+                app,
+                ["migrate", "--dry-run", "--card-ids", "1", "--database-name", "db", "--tables-file", str(tables_file)],
+            )
+        # Then
+        assert result.exit_code == 0
+        client.run_query.assert_called_once()
+        query = client.run_query.call_args.args[0]["stages"][0]["native"]
+        assert query == "SELECT * FROM `pc-data-x.raw.t` JOIN `pc-data-x.raw.u` USING (id)"

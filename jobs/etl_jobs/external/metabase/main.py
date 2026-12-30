@@ -153,6 +153,10 @@ def migrate(
     global_success = 0
     global_failure = 0
 
+    fetched_cards: dict[int, Card] = {}
+    # Cards as rewritten so far: a dry run saves nothing, so each table builds on the previous ones.
+    rewritten_cards: dict[int, Card] = {}
+
     for legacy_key, entry in tables_to_migrate.root.items():
         # Parse legacy schema and table from key
         legacy_schema, legacy_table = legacy_key.split(".")
@@ -181,7 +185,9 @@ def migrate(
             not_found_ids: list[int] = []
             for cid in requested_ids:
                 try:
-                    found_cards.append(client.get_card(cid))
+                    if cid not in fetched_cards:
+                        fetched_cards[cid] = client.get_card(cid)
+                    found_cards.append(fetched_cards[cid])
                 except Exception:
                     not_found_ids.append(cid)
 
@@ -260,7 +266,6 @@ def migrate(
         table_logs: list[dict[str, Any]] = []
         table_success = 0
         table_failure = 0
-        rewritten_cards: dict[int, Card] = {}
 
         for card_id in card_ids:
             log_entry: dict[str, Any] = {
@@ -272,7 +277,8 @@ def migrate(
             }
 
             try:
-                original_card = client.get_card(card_id)
+                previous = rewritten_cards.get(card_id) if dry_run else None
+                original_card = previous or client.get_card(card_id)
                 log_entry["card_name"] = original_card.name
                 log_entry["card_type"] = _get_stage_type(original_card) or "unknown"
                 if new_project is not None and log_entry["card_type"] != "mbql.stage/native":
@@ -343,12 +349,6 @@ def migrate(
 
             table_logs.append(log_entry)
 
-        # A dry run saves nothing: execute the rewritten queries to catch the ones the rewrite breaks.
-        if dry_run:
-            broken = _find_broken_rewrites(client, rewritten_cards)
-            table_success -= len(broken)
-            table_failure += len(broken)
-
         # Track table-level results
         if table_failure > 0:
             any_table_failed = True
@@ -366,6 +366,13 @@ def migrate(
             table_success,
             table_failure,
         )
+
+    # A dry run saves nothing: execute the final queries to catch the ones the rewrite breaks.
+    if dry_run:
+        broken = _find_broken_rewrites(client, rewritten_cards)
+        any_table_failed = any_table_failed or bool(broken)
+        global_success -= len(broken)
+        global_failure += len(broken)
 
     # --- Final summary ---
     mode = "DRY RUN" if dry_run else "MIGRATION"

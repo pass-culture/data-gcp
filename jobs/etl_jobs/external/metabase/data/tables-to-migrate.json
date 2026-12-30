@@ -1,10 +1,4 @@
 {
-  "analytics_{env}.native_daily_user_deposit": {
-    "target_table": "int_global_{env}.daily_deposit"
-  },
-  "analytics_{env}.aggregated_daily_offer_consultation_data": {
-    "target_table": "analytics_{env}.native_daily_offer_consultation"
-  },
   "raw_{env}.applicative_database_venue_provider": {
     "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_venue_provider"
   },
@@ -40,5 +34,146 @@
   },
   "raw_{env}.zendesk_macro_usage": {
     "target_table": "pc-data-{new_env}.raw_{new_env}.zendesk_macro_usage"
+  },
+  "raw_{env}.applicative_database_action_history": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_action_history"
+  },
+  "raw_{env}.applicative_database_artist": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_artist"
+  },
+  "raw_{env}.applicative_database_bank_account": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_bank_account"
+  },
+  "raw_{env}.applicative_database_beneficiary_fraud_check": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_beneficiary_fraud_check"
+  },
+  "raw_{env}.applicative_database_beneficiary_fraud_review": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_beneficiary_fraud_review"
+  },
+  "raw_{env}.applicative_database_booking": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_booking"
+  },
+  "raw_{env}.applicative_database_booking_finance_incident": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_booking_finance_incident"
+  },
+  "raw_{env}.applicative_database_boost_cinema_details": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_boost_cinema_details"
+  },
+  "raw_{env}.applicative_database_cashflow": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_cashflow"
+  },
+  "raw_{env}.applicative_database_cashflow_batch": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_cashflow_batch"
+  },
+  "raw_{env}.applicative_database_cashflow_pricing": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_cashflow_pricing"
+  },
+  "raw_{env}.applicative_database_cds_cinema_details": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_cds_cinema_details"
+  },
+  "raw_{env}.applicative_database_cgr_cinema_details": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_cgr_cinema_details"
+  },
+  "raw_{env}.applicative_database_cinema_provider_pivot": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_cinema_provider_pivot"
+  },
+  "raw_{env}.applicative_database_collective_offer": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_collective_offer"
+  },
+  "raw_{env}.applicative_database_collective_offer_template": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_collective_offer_template"
+  },
+  "raw_{env}.applicative_database_collective_stock": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_collective_stock"
+  },
+  "raw_{env}.applicative_database_deposit": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_deposit"
+  },
+  "raw_{env}.applicative_database_educational_deposit": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_educational_deposit"
+  },
+  "raw_{env}.applicative_database_educational_year": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_educational_year"
+  },
+  "raw_{env}.applicative_database_ems_cinema_details": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_ems_cinema_details"
+  },
+  "raw_{env}.applicative_database_finance_event": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_finance_event"
+  },
+  "raw_{env}.applicative_database_finance_incident": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_finance_incident"
+  },
+  "raw_{env}.applicative_database_headline_offer": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_headline_offer"
+  },
+  "raw_{env}.applicative_database_internal_user": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_internal_user"
+  },
+  "raw_{env}.applicative_database_invoice": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_invoice"
+  },
+  "raw_{env}.applicative_database_invoice_cashflow": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_invoice_cashflow"
+  },
+  "raw_{env}.applicative_database_login_device_history": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_login_device_history"
+  },
+  "raw_{env}.applicative_database_mediation": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_mediation"
+  },
+  "raw_{env}.applicative_database_offer_compliance": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_offer_compliance"
+  },
+  "raw_{env}.applicative_database_opening_hours": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_opening_hours"
+  },
+  "raw_{env}.applicative_database_payment": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_payment"
+  },
+  "raw_{env}.applicative_database_pricing": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_pricing"
+  },
+  "raw_{env}.applicative_database_pricing_line": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_pricing_line"
+  },
+  "raw_{env}.applicative_database_product": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_product"
+  },
+  "raw_{env}.applicative_database_recredit": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_recredit"
+  },
+  "raw_{env}.applicative_database_stock": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_stock"
+  },
+  "raw_{env}.applicative_database_user": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_user"
+  },
+  "raw_{env}.applicative_database_user_offerer": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_user_offerer"
+  },
+  "raw_{env}.applicative_database_venue": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_venue"
+  },
+  "raw_{env}.applicative_database_venue_bank_account_link": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_venue_bank_account_link"
+  },
+  "raw_{env}.applicative_database_venue_pricing_point_link": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_venue_pricing_point_link"
+  },
+  "raw_{env}.metabase_report_dashboard": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.metabase_report_dashboard"
+  },
+  "raw_{env}.population_department": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.population_department"
+  },
+  "raw_{env}.user_address": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.user_address"
+  },
+  "raw_{env}.metabase_collection": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.metabase_collection"
+  },
+  "raw_{env}.population_iris": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.population_iris"
   }
 }

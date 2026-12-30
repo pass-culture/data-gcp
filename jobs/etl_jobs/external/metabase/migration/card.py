@@ -359,7 +359,21 @@ def _replace_with_other_project(
         + r"`?(?![\w\-])",
         re.IGNORECASE,
     )
-    return pattern.sub(f"`{new_project}.{new_schema}.{new_table}`", sql)
+    full_name = f"`{new_project}.{new_schema}.{new_table}`"
+    migrated, count = pattern.subn(full_name, sql)
+    if not count:
+        return migrated
+
+    # `FROM schema.table` also lets columns be written `table.column`; the backticked full name does not.
+    name = re.escape(old_table)
+    declared_alias = re.search(
+        rf"(?:\bAS|{re.escape(old_schema)}`?\.`?{name}`?)\s+`?{name}`?(?![\w.`])|(?<![\w.]){name}`?\s+AS\s*\(",
+        sql,
+        re.IGNORECASE,
+    )
+    if declared_alias:
+        return migrated
+    return re.sub(rf"(?<![\w.`\-])`?{name}`?\.(?=[\w`*])", f"{full_name}.", migrated, flags=re.IGNORECASE)
 
 
 def _create_qualified_table_pattern(schema_name: str, table_name: str) -> re.Pattern:

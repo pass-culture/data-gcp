@@ -7,5 +7,38 @@
   },
   "raw_{env}.applicative_database_venue_provider": {
     "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_venue_provider"
+  },
+  "raw_{env}.firebase_pro_events": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.firebase_pro_events"
+  },
+  "raw_{env}.gsheet_masa_affiliation_details_2324": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.gsheet_masa_affiliation_details_2324"
+  },
+  "raw_{env}.gsheet_movie_arthouse_and_heritage_label": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.gsheet_movie_arthouse_and_heritage_label"
+  },
+  "raw_{env}.instagram_account": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.instagram_account"
+  },
+  "raw_{env}.qpi_answers_v4": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.qpi_answers_v4"
+  },
+  "raw_{env}.qualtrics_answers": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.qualtrics_answers"
+  },
+  "raw_{env}.qualtrics_opt_out_users": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.qualtrics_opt_out_users"
+  },
+  "raw_{env}.qualtrics_survey": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.qualtrics_survey"
+  },
+  "raw_{env}.sendinblue_transactional": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.sendinblue_transactional"
+  },
+  "raw_{env}.tiktok_account_daily_activity": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.tiktok_account_daily_activity"
+  },
+  "raw_{env}.zendesk_macro_usage": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.zendesk_macro_usage"
   }
 }

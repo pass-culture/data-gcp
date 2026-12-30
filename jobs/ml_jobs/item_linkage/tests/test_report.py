@@ -355,3 +355,33 @@ def test_figures_build_from_the_report_data():
         ITEM_LEVEL,
     )
     figures.funnel_figure({"product": {"candidates": 2, "links": 2}}, colors)
+
+
+def test_first_run_with_an_empty_previous_mapping():
+    # prepare_linkage_tables creates an empty item_offer_mapping: every candidate is new and unlinked before.
+    candidates = pd.DataFrame(
+        {
+            "item_id": ["offer-1", "offer-2", "offer-3"],
+            "previous_item_id": ["offer-1", "offer-2", "offer-3"],
+            "previous_link_method": [None] * 3,
+            "is_new_offer": [True] * 3,
+            "previous_linked_at": [None] * 3,
+            "offer_name": "a",
+            "offer_subcategory_id": "X",
+        }
+    )
+    links = {
+        "product": pd.DataFrame({"offer_id": ["1", "2"], "item_id": [P1, P1]}),
+        "offer_cluster": pd.DataFrame(columns=["offer_id", "item_id"]),
+    }
+    frame = build_frame(candidates, links, ITEM_LEVEL, TRAITS)
+    for name, traits in zip(WORKFLOWS, TRAITS):
+        groups = classify_groups(frame, name, mergeable=traits.mergeable)
+        bridge(frame, name, groups, {})
+        size_transitions(frame, name)
+    assert categories(frame, "product") == {P1: "created"}
+    assert flow_metrics(frame, WORKFLOWS, "offers")["offers_new"] == 3
+    timeline = linked_at_timeline(frame, WORKFLOWS, datetime.date(2026, 12, 30))
+    assert timeline == [
+        {"linked_at": "2026-12-30", "workflow": "product", "members": 2}
+    ]

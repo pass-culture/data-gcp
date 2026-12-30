@@ -46,26 +46,27 @@ def workflow_of(
     previous_groups: pd.Series,
     workflows: list[WorkflowTraits],
 ) -> pd.Series:
-    """Workflow of each previous link: from its link_method, else (older exports) from its group id prefix.
+    """Workflow of each previous link: from its link_method, else from its group id prefix.
 
-    The prefix is only a fallback: a workflow may create several kinds of id (EAN: product-* or ean-*). A
-    link_method that none of the run's workflows has (a removed workflow) is kept as is, so that it shows.
+    The prefix is only a fallback, for exports without the column and for mapping rows without a link_method
+    (written before #6127): a workflow may create several kinds of id (EAN: product-* or ean-*). A link_method
+    that none of the run's workflows has (a removed workflow) is kept as is, so that it shows.
 
     >>> traits = [WorkflowTraits("product", "product_linkage", "product-", False, True, False, True, "s"),
     ...           WorkflowTraits("ean", "ean_linkage", "ean-", False, False, False, False, "s")]
-    >>> groups = pd.Series(["product-1", "product-2", "offer-3", "x"])
-    >>> workflow_of(pd.Series(["product_linkage", "ean_linkage", None, "old_method"]), groups, traits).tolist()
-    ['product', 'ean', 'unlinked', 'old_method']
+    >>> groups = pd.Series(["product-1", "product-2", "offer-3", "x", "product-5"])
+    >>> workflow_of(pd.Series(["product_linkage", "ean_linkage", None, "old_method", None]), groups, traits).tolist()
+    ['product', 'ean', 'unlinked', 'old_method', 'product']
     >>> workflow_of(None, groups, traits).tolist()
-    ['product', 'product', 'unlinked', 'unlinked']
+    ['product', 'product', 'unlinked', 'unlinked', 'product']
     """
-    if previous_methods is not None:
-        by_method = {traits.link_method: traits.name for traits in workflows}
-        return previous_methods.map(by_method).fillna(previous_methods).fillna(UNLINKED)
-    result = pd.Series(UNLINKED, index=previous_groups.index)
+    by_prefix = pd.Series(UNLINKED, index=previous_groups.index)
     for traits in workflows:
-        result[previous_groups.str.startswith(traits.id_prefix)] = traits.name
-    return result
+        by_prefix[previous_groups.str.startswith(traits.id_prefix)] = traits.name
+    if previous_methods is None:
+        return by_prefix
+    by_method = {traits.link_method: traits.name for traits in workflows}
+    return previous_methods.map(by_method).fillna(previous_methods).fillna(by_prefix)
 
 
 def build_frame(

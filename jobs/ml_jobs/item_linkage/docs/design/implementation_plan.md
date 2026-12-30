@@ -110,6 +110,7 @@ vérifie avec `item-linkage-mapping-check` (comparaison d'`item_offer_mapping` a
 | 5 | Mode incrémental (`link_mode`) | oui : moins de recalculs, les clusters peuvent grandir | moyenne à grande |
 | 6 | Niveau `work` (`book-work`) | oui : nouvelle table `item_work_mapping`, `item_id` inchangé | grande |
 | — | Suite : une seule règle d'offre représentative | oui : métadonnées | petite |
+| — | Aparté : retrieval reproductible (recherche exacte) | oui : plus de paires trouvées, liens stables d'un run à l'autre | petite à moyenne, après un benchmark |
 
 Les étapes 4 et 5 sont indépendantes et peuvent se faire dans n'importe quel ordre. L'étape 6 a besoin de
 `identity/representative.py`, donc de la suite sur l'offre représentative.
@@ -285,6 +286,8 @@ item_linkage/
 - Ajouter une entrée dans `LINKAGE_WORKFLOWS`. Rien d'autre ne change.
 - À décider à la conception : la position dans la chaîne (proposée : après `product`, avant `offer_cluster`), le
   format d'id, la priorité, et les sous-catégories concernées.
+- L'ancre des clusters passe à l'offre la plus complète (`completion_score`), en gardant l'ancre précédente tant
+  qu'elle est dans le cluster ([section 10](#10-identity--ids-et-offre-représentative)).
 
 ### Étape 5 : mode incrémental
 
@@ -311,6 +314,65 @@ Aligner `linkage_item_sources_data.sql` sur dbt `ml_input__item_metadata`, ou lu
 Mesurer l'effet d'abord : l'offre source est le texte comparé par Jaro-Winkler. Plus tard, la règle pourra aller dans
 `identity/representative.py` si les EAN groups ou les clusters ont besoin de métadonnées construites à partir de
 plusieurs offres.
+
+### Aparté : retrieval reproductible
+
+**Constat (A/B de l'étape 3, stg, 2026-12-30).** Deux runs sur exactement les mêmes entrées (export, preprocessing et
+sélection identiques), un sur `master` et un sur la branche, donnent des paires ANN différentes, de façon symétrique :
+- `product` : 3,48 M paires communes, 123 k seulement dans A, 132 k seulement dans B ; 55 k candidats sur 169 k ont
+  d'autres voisins ; 88 % des liens produit identiques (134 712 sur 152 619) ;
+- `offer_cluster` : 1,66 M paires communes, 639 k et 616 k propres à chaque run ; 59 % des offres clusterisées
+  identiques (50 632 sur 85 745). Les paires propres à un run ont une distance médiane de 0 : l'approximation perd aussi des quasi-doublons.
+
+**Cause.** L'index IVF-PQ de LanceDB est réentraîné à chaque run par un k-means aléatoire, et la borne
+`distance_upper_bound` s'applique à des distances approchées. Aucune graine n'est exposée : ni dans `lancedb` 0.29.2
+(verrouillé) ni dans 0.42.1, ni par variable d'environnement `LANCE_*`, et le k-means est multi-thread. Conséquences :
+- un A/B entre deux runs ne peut pas prouver « identique » : il faut figer le retrieval (rejouer `match`, `cluster`,
+  `assign_ids` sur les paires d'un run) ;
+- les `item_id` bougent d'une semaine à l'autre sans changement d'entrée, contre l'objectif de stabilité (étape 1).
+
+**Options.**
+
+| Option | Reproductible | Complet (retrouve les paires perdues) | Calcul par run | Changement |
+|---|---|---|---|---|
+| Recherche exacte, sans index vectoriel | oui | oui | ~35 TFLOP de recherche (ci-dessous), pas d'entraînement | `src/retrieval/` seulement ; index scalaires gardés |
+| Centroïdes IVF et codebooks PQ entraînés par le job avec une graine, passés à l'index (`ivf_centroids`, `pq_codebook`) | oui, threads BLAS fixés | non : PQ et `nprobes=5` restent approchés | entraînement < 1 min (échantillonné) | nouvelle dépendance `pylance` ; normaliser (cosine) et entraîner le PQ sur les résidus, comme LanceDB |
+| e-means : `create_index(kmeans_algorithm="emeans")` (lance ≥ 16, [lance#11459](https://github.com/lance-format/lance/pull/11459)) | à tester : graine dérivée de `KMeansParams::seed`, fusion des résultats indépendante du nombre de threads ; graine non exposée en Python | non | entraînement ~10× moins d'epochs que Lloyd, déjà négligeable | un paramètre, une fois exposé dans lancedb ([lancedb#5464](https://github.com/lancedb/lancedb/pull/5464), ouvert) ; lance 16 est une RC avec des breaking changes |
+| Plus de `nprobes`, `sample_rate` | non | en partie | recherche plus lente | constantes |
+
+**Coût d'entraînement d'un index** (k-means : N × K × d par itération, 50 itérations ; d = 128, PQ = 16 × 256
+centroïdes ; débit supposé ~0,5 TFLOP/s sur `n1-standard-32`) :
+
+| | `product` stg (N = 3,08 M, K = 128) | `product` prod (K = 1 500) |
+|---|---|---|
+| IVF, toutes les données | 5 TFLOP, ~10 s | 59 TFLOP, ~2 min |
+| IVF, échantillon (256 points par partition, comme LanceDB) | 0,03 TFLOP | 3,7 TFLOP, < 10 s |
+| PQ, toutes les données / échantillon | 10 TFLOP, ~20 s / 0,2 TFLOP | idem |
+| Encodage (affectation, fait par LanceDB) | 0,15 TFLOP | 0,7 TFLOP |
+| e-means (mini-batch, ~1/10 des epochs) | ~1/10 des lignes Lloyd ci-dessus | idem |
+
+`offer_cluster` coûte environ un tiers (N = 1,07 M). Mémoire : 1,6 GB pour 3,08 M vecteurs float32. Entraîner
+l'index est donc négligeable, quel que soit l'algorithme : le choix se fait sur la reproductibilité et la
+complétude, pas sur le calcul. Seule la recherche exacte retrouve les quasi-doublons perdus par l'approximation.
+
+**Tester e-means** : construire deux fois l'index sur les mêmes vecteurs (échantillon de 50 k offres `LIVRE_PAPIER`
+sans édition, run A2) avec `kmeans_algorithm="emeans"`, puis deux fois avec Lloyd, et comparer les paires
+retournées. Paires identiques avec e-means : option à un paramètre, dès que lancedb l'expose en version stable.
+
+**Taille du problème** (run A2 `linkage_20261230T112654`, filtres `edition` × `offer_subcategory_id`, `edition` nulle
+= un groupe par sous-catégorie) :
+- `product` : 850 k requêtes, 3,08 M produits, 5,5 milliards de comparaisons, dont 76 % dans `LIVRE_PAPIER` éditions
+  1 et 2 ;
+- `offer_cluster` : 1,07 M offres, 133 milliards de comparaisons, dont 67 % dans le seul groupe `LIVRE_PAPIER` sans
+  édition (299 k offres) ; le groupe médian a une cible, 99 % des groupes en ont moins de 2 346.
+
+Soit ~35 TFLOP en vecteurs de 128 dimensions : quelques minutes en produits matriciels par blocs (numpy, groupe par
+groupe, paires `distance ≤ 0.1`), bien plus avec une requête LanceDB exacte par offre.
+
+**Suite proposée.** Benchmarker la recherche exacte sur le pire groupe (`LIVRE_PAPIER` sans édition), par blocs et en
+LanceDB flat. Si les blocs tiennent : retrieval exact dans `src/retrieval/`, avec la borne explicite, sans nouvelle
+dépendance. Les résultats changent (plus de paires) : PR à part, vérifiée avec `item-linkage-mapping-check`
+(avant / après), puis deux runs de suite pour vérifier « identique ».
 
 ---
 
@@ -404,7 +466,7 @@ Ordre d'arrivée :
 |---|---|
 | 2 (déplacement pur) | `main.py`, `cli/`, `src/{preprocessing,retrieval,matching,clustering,identity,evaluation,common}` |
 | 3 (workflows) | `configs/`, `config.py`, `workflows/`, `candidates/offers.py`, `targets/{products,self}.py`, `common/contract.py`, `common/sinks.py` |
-| 4 (EAN) | `retrieval/key_blocking.py`, `ean_group.yaml`, `identity/representative.py` (offre la plus complète) |
+| 4 (EAN) | `retrieval/key_blocking.py`, `ean_group.yaml`, `identity/representative.py` (offre la plus complète), ancre par `completion_score` dans `identity/ids.py` |
 | 5 (incrémental) | `candidates.scope: delta` / `affected_groups`, `targets/existing_groups.py`, `resolve_reference_id`, table `cluster_edges` |
 | 6 (`book_work`) | `candidates/items.py`, `matching/rules.py` (`all` / `any` / `none`), contraintes cannot-link, `item_work_mapping` |
 
@@ -678,6 +740,29 @@ du lien.
 **Id de cluster :** `item_cluster_o<ancre>`, où l'ancre est le plus petit `offer_id` numérique du cluster. Les ids
 sont comparés en entiers, donc `offer-9` < `offer-10`. Stable entre les runs. La PR #6127 a déplacé la clé de tri
 dans `utils/common.py` (`numeric_id_sort_key`), partagée par l'ancre des clusters et par le départage produit.
+
+**Ancre par complétude (à partir de l'étape 4).** L'ancre devient l'offre du cluster qui a le meilleur
+`completion_score` (dbt `ml_metadata__offer_quality`), quand ses offres en ont un. Le format ne change pas
+(`item_cluster_o<offer_id>`) : seul le choix de l'offre change. L'ancre est choisie, dans l'ordre :
+1. **l'ancre précédente** : si une offre du cluster avait pour `item_id` précédent un `item_cluster_o<x>` et que l'offre
+   `x` est encore dans le cluster, l'id est gardé. S'il y en a plusieurs (deux clusters qui fusionnent), la mieux notée
+   gagne, puis la plus petite ;
+2. sinon **le meilleur `completion_score`** ; les offres sans score passent après celles qui en ont un ;
+3. à score égal, le plus petit `offer_id` numérique (la règle actuelle).
+
+- **Pourquoi la règle 1 :** sans elle, l'id d'un cluster changerait dès qu'une offre plus complète le rejoint ou
+  qu'un score bouge (une image ajoutée), alors que l'ancre actuelle ne change que si son offre quitte le cluster. Les
+  `item_id` alimentent la recommandation et les embeddings : ce churn les casserait. Avec la règle 1, les clusters
+  existants gardent leur id au passage à la nouvelle règle ; seuls les nouveaux clusters, et ceux qui perdent leur
+  ancre, sont ancrés sur l'offre la plus complète.
+- **Données :** la requête des candidats exporte `completion_score` (null si absent) avec `previous_item_id`. Le job
+  ne lit pas BigQuery.
+- **Offre représentative :** à la création du cluster, l'ancre est l'offre la plus complète, donc aussi la meilleure
+  offre représentative. Ensuite l'ancre reste (stabilité), alors que l'offre représentative peut changer : les deux
+  rôles restent séparés dans `identity/ids.py` (ancre) et `identity/representative.py`.
+- **Résultats :** la règle change des ids, donc pas avant l'étape 4. Vérification avec `item-linkage-mapping-check`
+  (attendu « stable » sur les clusters existants). L'invariant « `item_cluster_o<plus petit offer_id>` » du skill
+  `item-linkage-plan` devient « `item_cluster_o<offer_id de l'ancre>` ».
 
 **Départage des ex-aequo produit.** Cas : un candidat lié à plusieurs produits avec le même meilleur
 `oeuvre_score`. `postprocess_matching` garde tous ces couples (`num_duplicate_matches`).

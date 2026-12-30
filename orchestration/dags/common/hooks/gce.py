@@ -188,8 +188,8 @@ class SSHGCEJobManager:
 def gcs_console_url(uri: str, project_id: str) -> str:
     """Cloud Console page of one gs:// object, to read it from a browser.
 
-    >>> gcs_console_url("gs://logs/vm_jobs/run_id=manual__2026-12-10T08:55:06+00:00/output_tail", "my-project")
-    'https://console.cloud.google.com/storage/browser/_details/logs/vm_jobs/run_id%3Dmanual__2026-12-10T08%3A55%3A06%2B00%3A00/output_tail?project=my-project'
+    >>> gcs_console_url("gs://logs/vm_jobs/run_id=manual__2026-12-10T08:55:06+00:00/output_tail.log", "my-project")
+    'https://console.cloud.google.com/storage/browser/_details/logs/vm_jobs/run_id%3Dmanual__2026-12-10T08%3A55%3A06%2B00%3A00/output_tail.log?project=my-project'
     """
     bucket, _, object_name = uri.removeprefix("gs://").partition("/")
     return (
@@ -253,7 +253,7 @@ class DeferrableSSHGCEJobManager(SSHGCEJobManager):
         **kwargs,
     ):
         """status_uri: gs:// folder where the VM publishes the job state (status,
-        heartbeat, output_tail, output.log) for DeferrableGCSJobMonitorTrigger; None
+        heartbeat, output_tail.log, output.log) for DeferrableGCSJobMonitorTrigger; None
         keeps the SSH-only behaviour (state read over SSH by the triggerer).
         job_id: name of the job folder on the VM (~/airflow_jobs/<job_id>); defaults to
         <task_id>_<run_id>, which DeferrableSSHJobMonitorTrigger rebuilds, so only
@@ -332,7 +332,7 @@ class DeferrableSSHGCEJobManager(SSHGCEJobManager):
         ``status_uri`` so the triggerer reads it from GCS instead of over SSH:
         ``status`` (running, then completed / failed / interrupted), ``heartbeat``
         (UTC time, every heartbeat_interval seconds while the job runs),
-        ``output_tail`` (last 1000 lines, with each heartbeat and before the final
+        ``output_tail.log`` (last 1000 lines, with each heartbeat and before the final
         status) and ``output.log`` (full output, before the final status, whatever it is). The first ``running``
         status upload is checked: if the VM cannot write to ``status_uri``, the
         submission exits 1 before starting the job, instead of letting the triggerer
@@ -347,9 +347,9 @@ class DeferrableSSHGCEJobManager(SSHGCEJobManager):
         # - put_log uploads output.log, up to log_upload_attempts tries with a growing
         #   wait; it is only called as `put_log || true`, so that neither its failed
         #   tries nor a final failure trigger the ERR trap.
-        # - set_status publishes output.log and output_tail, then the status.
+        # - set_status publishes output.log and output_tail.log, then the status.
         # - The job runs in the background; traps publish failed / interrupted.
-        # - A second background loop publishes heartbeat and output_tail.
+        # - A second background loop publishes heartbeat and output_tail.log.
         # - The last line printed is the job id, read back by the operator.
         return f"""
             JOB_DIR={self._job_dir}
@@ -357,17 +357,17 @@ class DeferrableSSHGCEJobManager(SSHGCEJobManager):
             mkdir -p {self._job_base_dir}
             mkdir -p "$JOB_DIR"
 
-            gs_put() {{ gsutil -q cp - "$STATUS_URI/$1" >/dev/null 2>&1 || true; }}
+            gs_put() {{ gsutil -q -h "Content-Type:text/plain; charset=utf-8" cp - "$STATUS_URI/$1" >/dev/null 2>&1 || true; }}
             put_log() {{
                 for try in $(seq 1 {int(self.log_upload_attempts)}); do
-                    gsutil -q cp "$JOB_DIR/output" "$STATUS_URI/output.log" >/dev/null 2>&1 && return 0
+                    gsutil -q -h "Content-Type:text/plain; charset=utf-8" cp "$JOB_DIR/output" "$STATUS_URI/output.log" >/dev/null 2>&1 && return 0
                     [ "$try" -lt {int(self.log_upload_attempts)} ] && sleep $((try * {int(self.log_upload_retry_delay)}))
                 done
                 return 1
             }}
             set_status() {{
                 put_log || true
-                tail -n 1000 "$JOB_DIR/output" 2>/dev/null | gs_put output_tail
+                tail -n 1000 "$JOB_DIR/output" 2>/dev/null | gs_put output_tail.log
                 echo "$1" > "$JOB_DIR/status"
                 echo "$1" | gs_put status
             }}
@@ -375,7 +375,7 @@ class DeferrableSSHGCEJobManager(SSHGCEJobManager):
             : > "$JOB_DIR/output"
             echo "running" > "$JOB_DIR/status"
             sync
-            if ! echo "running" | gsutil -q cp - "$STATUS_URI/status"; then
+            if ! echo "running" | gsutil -q -h "Content-Type:text/plain; charset=utf-8" cp - "$STATUS_URI/status"; then
                 echo "failed" > "$JOB_DIR/status"
                 echo "status_upload_failed: $STATUS_URI (VM service account write access?)" | tee /dev/stderr
                 exit 1
@@ -393,7 +393,7 @@ class DeferrableSSHGCEJobManager(SSHGCEJobManager):
             (
                 while kill -0 $JOB_PID 2>/dev/null; do
                     date -u +%Y-%m-%dT%H:%M:%SZ | gs_put heartbeat
-                    tail -n 1000 "$JOB_DIR/output" 2>/dev/null | gs_put output_tail
+                    tail -n 1000 "$JOB_DIR/output" 2>/dev/null | gs_put output_tail.log
                     sleep {int(self.heartbeat_interval)}
                 done
             ) </dev/null >/dev/null 2>&1 &

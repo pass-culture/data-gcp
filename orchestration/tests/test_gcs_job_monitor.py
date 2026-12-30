@@ -18,8 +18,8 @@ from common.triggers import gce as triggers
 from common.triggers.gce import DeferrableGCSJobMonitorTrigger
 
 FAKE_GSUTIL = """#!/bin/bash
-# gsutil -q cp SRC gs://bucket/path, written under $FAKE_GCS/bucket/path
-shift
+# gsutil [-q] [-h HEADER] cp SRC gs://bucket/path, written under $FAKE_GCS/bucket/path
+while [ "$1" != "cp" ]; do shift; done
 shift
 src=$1
 dst=$2
@@ -132,7 +132,7 @@ def test_vm_publishes_running_then_completed_with_logs(tmp_path):
     # "running" is published before the job id is returned
     assert (published / "status").read_text().strip() in {"running", "completed"}
     assert wait_final_status(published) == "completed"
-    assert "hello" in (published / "output_tail").read_text()
+    assert "hello" in (published / "output_tail.log").read_text()
     assert "done" in (published / "output.log").read_text()
     assert (published / "heartbeat").exists()
     # local files as with the SSH monitor
@@ -143,7 +143,7 @@ def test_vm_publishes_running_then_completed_with_logs(tmp_path):
 def test_vm_publishes_failed_with_the_log_tail_and_full_log(tmp_path):
     published, _ = run_job(tmp_path, "sh -c 'echo boom; exit 3'")
     assert wait_final_status(published) == "failed"
-    assert "boom" in (published / "output_tail").read_text()
+    assert "boom" in (published / "output_tail.log").read_text()
     assert "boom" in (published / "output.log").read_text()
 
 
@@ -158,10 +158,10 @@ def test_submission_fails_when_the_vm_cannot_write_the_status(tmp_path):
 
 
 def test_later_upload_errors_do_not_fail_the_job(tmp_path):
-    # Only "status" uploads succeed: heartbeat, output_tail and output.log fail
+    # Only "status" uploads succeed: heartbeat, output_tail.log and output.log fail
     only_status = FAKE_GSUTIL.replace(
-        "shift\nshift\n",
-        'shift\nshift\ncase "$2" in */status) ;; *) exit 1 ;; esac\n',
+        'while [ "$1" != "cp" ]; do shift; done\nshift\n',
+        'while [ "$1" != "cp" ]; do shift; done\nshift\ncase "$2" in */status) ;; *) exit 1 ;; esac\n',
     )
     published, local = run_job(
         tmp_path, "sh -c 'echo hello'", gsutil_script=only_status
@@ -174,8 +174,8 @@ def test_later_upload_errors_do_not_fail_the_job(tmp_path):
 def test_full_log_upload_is_retried(tmp_path):
     # The first 2 output.log uploads fail (transient errors), the 3rd succeeds
     flaky_log = FAKE_GSUTIL.replace(
-        "shift\nshift\n",
-        "shift\nshift\n"
+        'while [ "$1" != "cp" ]; do shift; done\nshift\n',
+        'while [ "$1" != "cp" ]; do shift; done\nshift\n'
         'case "$2" in */output.log)\n'
         '  n=$(cat "$FAKE_GCS.tries" 2>/dev/null || echo 0); echo $((n + 1)) > "$FAKE_GCS.tries"\n'
         '  [ "$n" -lt 2 ] && exit 1 ;;\n'
@@ -224,7 +224,7 @@ class FakeTrigger(DeferrableGCSJobMonitorTrigger):
     async def read_object(self, name):
         if name == "status":
             return self.statuses.pop(0) if len(self.statuses) > 1 else self.statuses[0]
-        if name == "output_tail":
+        if name == "output_tail.log":
             return "last lines"
         return None
 
@@ -487,7 +487,7 @@ def test_run_deferrable_points_to_the_live_output(test_dag, monkeypatch):
     ti = MagicMock(try_number=1, map_index=-1)
     op.run_deferrable({"run_id": "manual__r", "task_instance": ti}, MagicMock())
     text = "\n".join(messages)
-    tail = "gs://logs/vm_jobs/dag_id=test_dag/run_id=manual__r/task_id=train/attempt=1/output_tail"
+    tail = "gs://logs/vm_jobs/dag_id=test_dag/run_id=manual__r/task_id=train/attempt=1/output_tail.log"
     assert f"gsutil cat '{tail}'" in text
     assert "console.cloud.google.com/storage/browser/_details/logs/vm_jobs/" in text
 

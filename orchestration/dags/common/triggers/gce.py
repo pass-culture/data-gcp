@@ -483,7 +483,7 @@ class DeferrableGCSJobMonitorTrigger(BaseTrigger):
                         return
                 elif status in self.FINAL_STATUSES:
                     self.log.info(f"Job {self.run_id} STATUS: {status}")
-                    logs = await self.read_object("output_tail") or ""
+                    logs = await self.read_object("output_tail.log") or ""
                     yield self._event(
                         status, logs=logs, message=f"Job status: {status}"
                     )
@@ -497,7 +497,7 @@ class DeferrableGCSJobMonitorTrigger(BaseTrigger):
                     if age is not None and age > self.stale_after:
                         vm_status = await self.instance_status()
                         if vm_status != "RUNNING":
-                            logs = await self.read_object("output_tail") or ""
+                            logs = await self.read_object("output_tail.log") or ""
                             yield self._event(
                                 "error",
                                 logs=logs,

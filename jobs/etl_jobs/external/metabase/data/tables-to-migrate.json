@@ -175,5 +175,8 @@
   },
   "raw_{env}.population_iris": {
     "target_table": "pc-data-{new_env}.raw_{new_env}.population_iris"
+  },
+  "raw_{env}.applicative_database_provider": {
+    "target_table": "pc-data-{new_env}.raw_{new_env}.applicative_database_provider"
   }
 }

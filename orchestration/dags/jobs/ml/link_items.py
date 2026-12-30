@@ -109,6 +109,8 @@ LINKAGE_WORKFLOWS = [
 ]
 # Steps that read parquet in batches.
 BATCHED_STEPS = {"select", "retrieve"}
+# Steps that can run for hours on a full run: deferrable VM tasks.
+DEFERRABLE_STEPS = {"retrieve", "match"}
 
 GCE_PARAMS = {
     "instance_name": f"linkage-item-{ENV_SHORT_NAME}",
@@ -150,14 +152,21 @@ def step_command(step: str, workflow: str) -> str:
     return command
 
 
-def create_ssh_task(task_id, command, instance_name, base_dir):
-    """Helper to create an SSHGCEOperator with minimal boilerplate."""
+def create_ssh_task(task_id, command, instance_name, base_dir, deferrable=False):
+    """Helper to create an SSHGCEOperator with minimal boilerplate.
+
+    deferrable=True is for long-running steps: the job runs in the background on
+    the VM and a trigger polls it, instead of holding a synchronous SSH session
+    (and a worker slot) for hours.
+    """
     return SSHGCEOperator(
         task_id=task_id,
         instance_name=instance_name,
         base_dir=base_dir,
         environment=DAG_CONFIG["ENVIROMENT"],
         command=command,
+        deferrable=deferrable,
+        poll_interval=300,
     )
 
 
@@ -400,6 +409,7 @@ with DAG(
     ) as process_data_group:
         process_sources = create_ssh_task(
             task_id="process_sources",
+            deferrable=True,
             command="uv run python main.py preprocess "
             f"--input-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['INPUT_SOURCES'])}/data-*.parquet "
             f"--output-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['SOURCES_CLEAN'])} "
@@ -410,6 +420,7 @@ with DAG(
 
         process_candidates = create_ssh_task(
             task_id="process_candidates",
+            deferrable=True,
             command="uv run python main.py preprocess "
             f"--input-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['INPUT_CANDIDATES'])}/data-*.parquet "
             f"--output-path {build_path(DAG_CONFIG['BASE_PATHS']['STORAGE'], DAG_CONFIG['DIRS']['CANDIDATES_CLEAN'])} "
@@ -434,6 +445,7 @@ with DAG(
                         command=step_command(step, workflow.name),
                         instance_name="{{ params.instance_name }}",
                         base_dir=DAG_CONFIG["DIRS"]["BASE"],
+                        deferrable=step in DEFERRABLE_STEPS,
                     )
                 )
                 if step == "assign_ids":

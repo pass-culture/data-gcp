@@ -149,7 +149,8 @@ in this order:
 ## 4. Where it runs
 
 - A `report` step, `main.py report --run-path <run> --workflow <W>... --run-date <date>`, after the last
-  workflow's `assign_ids` and before `build_mapping`. It reads each level's candidates and every `links`, writes
+  workflow, next to `build_mapping` (`export_item_mapping`): it only reads GCS, so a failing report does not block the
+  mapping. `run_report=false` skips it. It reads each level's candidates and every `links`, writes
   `<run>/report/`, then logs it to the run's MLflow run (`resume_run`).
 - Cost: a few `groupby` on ~1.2 M rows, negligible next to the ANN.
 - Figures: Plotly HTML (interactive), the library loaded from its CDN to keep each file small.

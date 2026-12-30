@@ -541,8 +541,9 @@ with DAG(
         workflow_groups.append(workflow_group)
 
     # ---------------------------------------------------------------------
-    # 6) REPORT: the run's input (previous_item_id) against its output (links),
-    # logged to the MLflow run (jobs/ml_jobs/item_linkage/docs/design/observability.md)
+    # 6) REPORT: the run's input (previous mapping) against its output (links),
+    # logged to the MLflow run, next to export_item_mapping
+    # (jobs/ml_jobs/item_linkage/docs/design/observability.md)
     # ---------------------------------------------------------------------
     report = create_ssh_task(
         task_id="report",
@@ -608,7 +609,12 @@ with DAG(
 
     # Workflows run one after the other, in LINKAGE_WORKFLOWS order: a workflow may
     # read the unmatched offers of the previous one (candidates.from_unmatched_of).
-    chain(process_data_group, *workflow_groups, report, export_item_mapping)
+    chain(process_data_group, *workflow_groups, export_item_mapping)
+
+    # The report runs next to export_item_mapping, not before it: it only reads
+    # GCS, and a failing report must not block the mapping. The VM stops once
+    # both are done; a failed report keeps it up for a retry, like any VM step.
+    workflow_groups[-1] >> report >> gce_instance_stop
 
     # then stop GCE and end
     export_item_mapping >> gce_instance_stop >> end

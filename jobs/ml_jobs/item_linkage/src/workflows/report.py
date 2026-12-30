@@ -1,6 +1,6 @@
 """report step: compare the run's input (previous mapping) with its output (links), log the artifacts to MLflow.
 
-Runs once per DAG run, after the last workflow's assign_ids and before build_mapping. What each artifact shows
+Runs once per DAG run, after the last workflow, next to build_mapping (it does not block it). What each artifact shows
 is in docs/design/observability.md. It reads only GCS: the candidates, every workflow's step outputs, and the
 export stats written by the DAG.
 

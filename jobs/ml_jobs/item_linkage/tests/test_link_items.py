@@ -1,6 +1,6 @@
 import pandas as pd
 
-from src.constants import MATCHING_FEATURES
+from src.config import load_workflow_config, workflow_names
 from src.identity.ids import resolve_product_ties
 from src.matching.link import (
     _chunkify,
@@ -10,40 +10,49 @@ from src.matching.link import (
     setup_matching,
 )
 
+PRODUCT_MATCHING = load_workflow_config("product").matching
+PRODUCT_THRESHOLDS = {
+    name: feature.threshold for name, feature in PRODUCT_MATCHING.features.items()
+}
+
 
 class TestSetupMatching:
     def test_builds_one_comparator_per_feature(self):
-        comparator = setup_matching("product")
-        assert len(comparator.features) == len(MATCHING_FEATURES["product"])
+        comparator = setup_matching(PRODUCT_MATCHING.features)
+        assert len(comparator.features) == len(PRODUCT_MATCHING.features)
 
-    def test_supports_both_linkage_types(self):
-        for linkage_type in ("product", "offer"):
-            comparator = setup_matching(linkage_type)
-            assert len(comparator.features) == len(MATCHING_FEATURES[linkage_type])
+    def test_supports_every_workflow(self):
+        for name in workflow_names():
+            features = load_workflow_config(name).matching.features
+            assert len(setup_matching(features).features) == len(features)
 
 
 class TestGetLinks:
     def test_returns_only_pairs_above_threshold(self):
-        comparator = setup_matching("product")
+        comparator = setup_matching(PRODUCT_MATCHING.features)
         left = pd.DataFrame({"oeuvre": ["naruto", "bleach"]})
         right = pd.DataFrame({"oeuvre": ["naruto", "onepiece"]})
         candidate_links = pd.MultiIndex.from_tuples(
             [(0, 0), (1, 1), (0, 1)], names=["level_0", "level_1"]
         )
 
-        result = get_links(candidate_links, comparator, "product", left, right)
+        result = get_links(
+            candidate_links, comparator, PRODUCT_THRESHOLDS, 1, left, right
+        )
 
         assert result[["index_1", "index_2"]].values.tolist() == [[0, 0]]
 
     def test_renames_columns(self):
-        comparator = setup_matching("product")
+        comparator = setup_matching(PRODUCT_MATCHING.features)
         left = pd.DataFrame({"oeuvre": ["naruto"]})
         right = pd.DataFrame({"oeuvre": ["naruto"]})
         candidate_links = pd.MultiIndex.from_tuples(
             [(0, 0)], names=["level_0", "level_1"]
         )
 
-        result = get_links(candidate_links, comparator, "product", left, right)
+        result = get_links(
+            candidate_links, comparator, PRODUCT_THRESHOLDS, 1, left, right
+        )
 
         assert set(result.columns) == {"index_1", "index_2", "oeuvre_score"}
 
@@ -75,7 +84,7 @@ class TestPostprocessMatching:
                 "edition": pd.array([pd.NA, pd.NA], dtype="Int64"),
             }
         )
-        return postprocess_matching(matches, candidates, sources)
+        return postprocess_matching(matches, candidates, sources, "oeuvre")
 
     def test_maps_indices_back_to_item_ids(self):
         matches = pd.DataFrame({"index_1": [0], "index_2": [0], "oeuvre_score": [1]})
@@ -137,7 +146,7 @@ class TestPostprocessMatchingEditionVeto:
                 "edition": pd.array(src_editions, dtype="Int64"),
             }
         )
-        return postprocess_matching(matches, candidates, sources)
+        return postprocess_matching(matches, candidates, sources, "oeuvre")
 
     def test_drops_pair_with_conflicting_editions(self):
         matches = pd.DataFrame({"index_1": [0], "index_2": [0], "oeuvre_score": [1]})

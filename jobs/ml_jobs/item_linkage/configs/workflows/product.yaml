@@ -1,0 +1,41 @@
+# Product workflow: links offers to backend products (item_id product-<product_id>).
+# Steps and name must match LINKAGE_WORKFLOWS in orchestration/dags/jobs/ml/link_items.py.
+name: product
+# Placeholder: only item exists; work comes at step 6 (book works).
+level: item
+link_method: product_linkage
+steps: [select, retrieve, match, assign_ids, evaluate]
+
+candidates:
+  # Placeholder: only offers exists; items come at step 6.
+  type: offers
+  # Subcategories that have backend products ("synchro" subcategories).
+  subcategories: &synchro_subcategories
+    - SUPPORT_PHYSIQUE_MUSIQUE_VINYLE
+    - LIVRE_PAPIER
+    - SUPPORT_PHYSIQUE_MUSIQUE_CD
+    - SEANCE_CINE
+  # Placeholder: only all exists; delta comes at step 5 (incremental mode).
+  scope: all
+targets:
+  type: products
+  subcategories: *synchro_subcategories
+
+retrieval:
+  # Placeholder: only ann exists; exact key blocking comes at step 4 (EAN).
+  method: ann
+  # Exact-match filters of the vector search; a scalar index is built on each.
+  filters: [edition, offer_subcategory_id]
+  # Cosine-distance ceiling: every neighbour within it is returned.
+  distance_upper_bound: 0.1
+matching:
+  features:
+    oeuvre: {method: jarowinkler, threshold: 0.90, missing_value: 0}
+  matches_required: 1
+  rank_by: oeuvre
+identity:
+  id_from: target
+  # Placeholder, documents the tie-break of resolve_product_ties and accepts only this
+  # value: on a tie between products, the previous item_id, then the oldest product.
+  # Configurable at step 5 (resolve_reference_id).
+  resolve_reference: [previous_id, oldest_id]

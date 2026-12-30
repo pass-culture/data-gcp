@@ -1,19 +1,18 @@
 import typer
 
-from src.clustering.graph import run
+from cli.workflow import RUN_PATH_OPTION, WORKFLOW_OPTION, load
+from src.workflows.cluster import run
 
 app = typer.Typer()
 
 
 @app.command(help=run.__doc__)
 def main(
-    input_path: str = typer.Option(default=..., help="GCS parquet path"),
-    output_path: str = typer.Option(default=..., help="GCS parquet output path"),
+    workflow: str = WORKFLOW_OPTION,
+    run_path: str = RUN_PATH_OPTION,
 ) -> None:
-    run(
-        input_path=input_path,
-        output_path=output_path,
-    )
+    config, paths = load(workflow, run_path)
+    run(config=config, paths=paths)
 
 
 if __name__ == "__main__":

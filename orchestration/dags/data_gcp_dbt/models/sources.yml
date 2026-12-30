@@ -375,7 +375,7 @@ sources:
       - name: item_offer_mapping
         description: >-
           One row per offer linked by the link_items DAG (truncated each run). Doc:
-          jobs/ml_jobs/item_linkage/docs/linkage_flow.md
+          jobs/ml_jobs/item_linkage/docs/pipeline/mapping.md
         columns:
           - name: offer_id
             description: Raw offer id, without prefix

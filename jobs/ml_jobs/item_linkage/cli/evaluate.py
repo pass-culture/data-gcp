@@ -1,23 +1,18 @@
 import typer
 
-from src.evaluation.evaluate import run
+from cli.workflow import RUN_PATH_OPTION, WORKFLOW_OPTION, load
+from src.workflows.evaluate import run
 
 app = typer.Typer()
 
 
 @app.command(help=run.__doc__)
 def main(
-    linkage_type: str = typer.Option(default=..., help="Type of linkage to evaluate"),
-    input_candidates_path: str = typer.Option(
-        default=..., help="Path to linkage candidates"
-    ),
-    linkage_path: str = typer.Option(default=..., help="Path to linkage output"),
+    workflow: str = WORKFLOW_OPTION,
+    run_path: str = RUN_PATH_OPTION,
 ) -> None:
-    run(
-        linkage_type=linkage_type,
-        input_candidates_path=input_candidates_path,
-        linkage_path=linkage_path,
-    )
+    config, paths = load(workflow, run_path)
+    run(config=config, paths=paths)
 
 
 if __name__ == "__main__":

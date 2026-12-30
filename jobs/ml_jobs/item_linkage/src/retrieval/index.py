@@ -14,11 +14,10 @@ from src.constants import (
     MODEL_TYPE,
     NUM_PARTITIONS,
     NUM_SUB_VECTORS,
-    RETRIEVAL_FILTERS,
 )
 
 
-def create_items_table(items_df: pd.DataFrame, linkage_type: str) -> None:
+def create_items_table(items_df: pd.DataFrame, table_name: str) -> None:
     """
     Create a LanceDB table from the given dataframe and create an index on it.
 
@@ -47,25 +46,25 @@ def create_items_table(items_df: pd.DataFrame, linkage_type: str) -> None:
             yield df[i : i + batch_size]
 
     db = lancedb.connect(MODEL_PATH)
-    if linkage_type in db.table_names():
+    if table_name in db.table_names():
         logger.info("LanceDB table already exists, inserting data...")
-        tbl = db.open_table(linkage_type)
+        tbl = db.open_table(table_name)
         tbl.add(
             make_batches(df=items_df, batch_size=LANCEDB_BATCH_SIZE),
         )
     else:
         logger.info("Creating LanceDB table...")
         db.create_table(
-            linkage_type,
+            table_name,
             make_batches(df=items_df, batch_size=LANCEDB_BATCH_SIZE),
             schema=ItemModel,
         )
         logger.info("LanceDB table created!")
 
 
-def create_index_on_items_table(linkage_type: str) -> None:
+def create_index_on_items_table(table_name: str, filters: list[str]) -> None:
     db = lancedb.connect(MODEL_PATH)
-    table = db.open_table(linkage_type)
+    table = db.open_table(table_name)
     logger.info(f"Creating index on LanceDB table {len(table)}...")
     table.create_index(
         metric="cosine",
@@ -74,7 +73,7 @@ def create_index_on_items_table(linkage_type: str) -> None:
         num_sub_vectors=NUM_SUB_VECTORS,
     )
 
-    for feature in RETRIEVAL_FILTERS:
+    for feature in filters:
         logger.info(f"Creating index on feature: {feature}")
         table.create_scalar_index(feature, index_type="BITMAP")
 
@@ -84,32 +83,41 @@ def create_index_on_items_table(linkage_type: str) -> None:
     logger.info("Table compaction complete.")
 
 
-def run(
+def build_index(
     *,
     input_path: str,
-    linkage_type: str,
+    table_name: str,
+    filters: list[str],
     batch_size: int,
 ) -> None:
     """
     Create the LanceDB table
 
     This function:
-      1) Downloads and prepares the table from the specified input path.
-      2) Creates the LanceDB table with the specified linkage type.
+      1) Drops the table if a previous attempt of the step left one, so a retry starts from scratch.
+      2) Downloads and prepares the table from the specified input path.
+      3) Creates the LanceDB table, its vector index and a scalar index on each retrieval filter.
 
     Args:
         input_path (str): The GCS path to the parquet file.
-        linkage_type (str): The type of linkage to perform.
+        table_name (str): The LanceDB table, named after the workflow.
+        filters (list[str]): The retrieval filters (retrieval.filters of the workflow config).
         batch_size (int): The batch size for reading the parquet file.
     """
+    db = lancedb.connect(MODEL_PATH)
+    if table_name in db.table_names():
+        logger.info(
+            f"Dropping the LanceDB table {table_name} left by a previous attempt"
+        )
+        db.drop_table(table_name)
     logger.info("Download and prepare table...")
     total_count = 0
     for chunk in read_parquet_in_batches_gcs(input_path, batch_size):
-        chunk = chunk[["item_id", "vector"] + RETRIEVAL_FILTERS]
+        chunk = chunk[["item_id", "vector"] + filters]
         logger.info(f"Processing chunk of length: {len(chunk)}")
         logger.info(f"chunk columns: {chunk.columns}")
-        create_items_table(chunk, linkage_type)
+        create_items_table(chunk, table_name)
         total_count += len(chunk)
     logger.info(f"Total rows processed: {total_count}")
-    create_index_on_items_table(linkage_type)
+    create_index_on_items_table(table_name, filters)
     logger.info("LanceDB table and index created!")

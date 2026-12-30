@@ -60,6 +60,6 @@ def run(
             False,
         )
     logger.info(f"Final linkage: {len(links)} linked items")
-    log_params_to_run({f"links_{config.name}_count": len(links)})
+    log_params_to_run(paths.run_path, {f"links_{config.name}_count": len(links)})
     upload_parquet(dataframe=assigned, gcs_path=f"{paths.assigned}/data.parquet")
     upload_parquet(dataframe=links, gcs_path=f"{paths.links}/data.parquet")

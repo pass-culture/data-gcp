@@ -378,6 +378,20 @@ with DAG(
         retries=2,
     )
 
+    # MLflow run of this DAG run, named after the run date (the same date as
+    # linked_at in build_mapping.sql). Its id is kept in the run folder on GCS, so
+    # retries and clears of this DAG run log to it and other DAG runs never do.
+    start_mlflow_run = create_ssh_task(
+        task_id="start_mlflow_run",
+        command="uv run python main.py start_run "
+        f"--run-path {DAG_CONFIG['BASE_PATHS']['STORAGE']} "
+        "--run-name 'run_{{ ([logical_date, data_interval_end] | max).strftime(\"%Y-%m-%d\") }}' "
+        "--dag-run-id '{{ run_id }}' "
+        "--params '{{ params | tojson }}' ",
+        instance_name="{{ params.instance_name }}",
+        base_dir=DAG_CONFIG["DIRS"]["BASE"],
+    )
+
     # ---------------------------------------------------------------------
     # 4) PREPROCESS DATA (sources / candidates)
     # ---------------------------------------------------------------------
@@ -491,6 +505,7 @@ with DAG(
         gce_instance_start
         >> fetch_install_code
         # >> install_dependencies
+        >> start_mlflow_run
         >> process_data_group
     )
 

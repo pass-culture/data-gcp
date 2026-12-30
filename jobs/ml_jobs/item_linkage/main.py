@@ -1,6 +1,7 @@
 """Entry point of the item_linkage job: python main.py <command> [options].
 
-`preprocess` runs once for every workflow. Every other command is a workflow step,
+`start_run` (MLflow run of the DAG run) and `preprocess` run once for every workflow.
+Every other command is a workflow step,
 named as in the `steps` of configs/workflows/*.yaml and of the DAG's
 LINKAGE_WORKFLOWS: python main.py <step> --workflow <name> --run-path <gs://...>.
 Each command is the typer app of one cli/<module>.py. Only the requested module is
@@ -12,10 +13,12 @@ import importlib
 import sys
 from pathlib import Path
 
-# command -> loader of its cli module, one per pipeline step (src.config.STEPS).
+# command -> loader of its cli module: start_run, preprocess, then one per pipeline
+# step (src.config.STEPS).
 # Each loader imports a literal module name, so the import stays lazy and no user
 # input ever reaches import_module.
 COMMANDS = {
+    "start_run": lambda: importlib.import_module("cli.start_run"),
     "preprocess": lambda: importlib.import_module("cli.preprocess"),
     "select": lambda: importlib.import_module("cli.select"),
     "retrieve": lambda: importlib.import_module("cli.retrieve"),

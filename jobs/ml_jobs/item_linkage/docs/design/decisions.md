@@ -52,3 +52,13 @@ explicit input and output paths per step.
 **Decision:** a component is kept when it has at least `min_edges` matched pairs, self-pairs included (`2` for
 `offer_cluster`), which is the former `counts > 1` rule. **Why:** step 3 changes no result. **Set aside:** counting
 offers, which would change which clusters are kept.
+
+## One MLflow run per DAG run, its id in the run folder
+
+**Decision:** the `start_mlflow_run` task creates the MLflow run of a DAG run and keeps its id in
+`<run>/mlflow_run_id.txt` on GCS; the steps resume it from there. The run is named `run_<run date>` and tagged with the
+DAG run id. **Why:** the id used to sit in a file on the VM, and the run name held the calendar date: a rerun or a clear
+whose inputs had changed, on a VM that still had the file, logged to the run of another DAG run, and MLflow refused to
+change its params. The run folder holds the DAG run's `ts`, kept by retries and clears and never shared by two DAG
+runs. **Set aside:** keying the run on `ds`, which two DAG runs can share (a scheduled run and a manual run triggered
+on the same Wednesday), and a local file reset by a first step, which a VM recreated during the run would lose.

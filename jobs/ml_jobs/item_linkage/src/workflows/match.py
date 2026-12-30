@@ -94,12 +94,13 @@ def run(*, config: WorkflowConfig, paths: WorkflowPaths) -> None:
     logger.info(f"Unmatched elements: {len(unmatched_elements)}")
 
     log_params_to_run(
+        paths.run_path,
         {
             f"sources_{config.name}_count": len(sources),
             f"candidates_{config.name}_count": len(candidates),
             f"matches_{config.name}_count": len(linkage_final),
             f"duplicated_matches_{config.name}_count": num_duplicate_matches,
-        }
+        },
     )
     upload_parquet(dataframe=linkage_final, gcs_path=f"{paths.matches}/data.parquet")
     upload_parquet(

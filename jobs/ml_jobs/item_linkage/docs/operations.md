@@ -10,7 +10,7 @@ flowchart LR
     IP --> IC["import_candidates"]
     IS --> ES["export_sources_bq"]
     IC --> EC["export_candidates_bq"]
-    ES --> VM["gce_start_task → fetch_install_code"]
+    ES --> VM["gce_start_task → fetch_install_code → start_mlflow_run"]
     EC --> VM
     VM --> PD["process_sources · process_candidates"]
     PD --> PW["product<br/>select → retrieve → match → assign_ids → load_links_into_bq → evaluate"]
@@ -41,6 +41,7 @@ each YAML, and `check_constraints.py` of the `item-linkage-plan` skill compares 
 
 | Step | Tasks | Reads | Writes |
 |---|---|---|---|
+| `start_run` | `start_mlflow_run` | DAG params | `<run>/mlflow_run_id.txt`, a new MLflow run |
 | `preprocess` | `process_sources`, `process_candidates` | `<run>/sources_data`, `<run>/candidates_data` | `<run>/sources_clean`, `<run>/candidates_clean` |
 | `select` | `<workflow>.select` | `<run>/*_clean`, `<run>/<from_unmatched_of>/unmatched` | `<run>/<workflow>/candidates`, `<run>/<workflow>/targets` |
 | `retrieve` | `<workflow>.retrieve` | candidates, targets | `<run>/<workflow>/retrieval` |
@@ -48,6 +49,11 @@ each YAML, and `check_constraints.py` of the `item-linkage-plan` skill compares 
 | `cluster` | `offer_cluster.cluster` | matches | `<run>/<workflow>/clusters` |
 | `assign_ids` | `<workflow>.assign_ids` | matches or clusters | `<run>/<workflow>/assigned`, `<run>/<workflow>/links` |
 | `evaluate` | `<workflow>.evaluate` | candidates, assigned | MLflow |
+
+**MLflow:** `start_mlflow_run` creates one MLflow run per DAG run in `item_linkage_v2.0_<env>`, named
+`run_<run date>` (the date of `linked_at`) and tagged with `env`, `dag_run_id`, `branch` and `git_sha`; it logs the DAG
+params as `dag_<param>`. Its id is kept in `<run>/mlflow_run_id.txt`: `match`, `assign_ids` and `evaluate` log to that
+run, and fail if it is missing. A retry or a clear of the same DAG run resumes it; another DAG run never does.
 
 `--batch-size` applies to `preprocess`, `select` and `retrieve`. `--recompute-product-ties` applies to `assign_ids`;
 workflows with `identity.id_from: anchor` ignore it. The GCS layout is in `src/workflows/paths.py`; `links` follows the

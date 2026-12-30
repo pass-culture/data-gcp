@@ -4,14 +4,9 @@ import mlflow
 from loguru import logger
 
 from src.common.io import read_parquet_files_from_gcs_directory
-from src.common.mlflow import connect_remote_mlflow, get_mlflow_experiment
+from src.common.mlflow import resume_run
 from src.config import WorkflowConfig
-from src.constants import (
-    EVALUATION_FEATURES,
-    EXPERIMENT_NAME,
-    MLFLOW_RUN_ID_FILENAME,
-    RUN_NAME,
-)
+from src.constants import EVALUATION_FEATURES
 from src.evaluation.evaluate import (
     build_evaluation_paths,
     evaluate_matching,
@@ -60,13 +55,7 @@ def run(*, config: WorkflowConfig, paths: WorkflowPaths) -> None:
         output_file=plot_paths["subcategory_evaluation_plots"],
     )
 
-    connect_remote_mlflow()
-    experiment = get_mlflow_experiment(EXPERIMENT_NAME)
-    with open(f"{MLFLOW_RUN_ID_FILENAME}.txt", mode="r") as file:
-        run_id = file.read()
-    with mlflow.start_run(
-        experiment_id=experiment.experiment_id, run_id=run_id, run_name=RUN_NAME
-    ):
+    with resume_run(paths.run_path):
         mlflow.log_artifact(
             "plots",
             artifact_path="",

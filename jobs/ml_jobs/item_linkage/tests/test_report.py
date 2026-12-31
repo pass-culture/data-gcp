@@ -19,7 +19,7 @@ from src.reporting.lifecycle import (
     workflow_flows,
 )
 from src.reporting.stats import largest_groups, linked_at_timeline
-from src.workflows.report import departures_by_workflow
+from src.workflows.report import not_candidates_by_workflow
 
 TRAITS = [
     WorkflowTraits.from_config(load_workflow_config(name))
@@ -169,6 +169,25 @@ class TestBridge:
         assert result["end"] == 3
         assert result["moved_inside"] == 1
 
+    def test_preserved_links_are_kept_not_departures(self):
+        # The default run preserves product links: they are not candidates but stay in the mapping.
+        frame = make_frame([("1", P1, P1), ("2", "offer-2", P2)], "product")
+        groups = classify_groups(frame, "product", mergeable=False)
+        result = bridge(frame, "product", groups, {"preserved": 100, "deleted": 2})
+        assert result["kept"] == 100
+        assert result["left_the_pipeline"] == {"deleted": 2}
+        assert (result["start"], result["end"]) == (1 + 100 + 2, 2 + 100)
+        flows = workflow_flows(frame, {"product": {"preserved": 100, "deleted": 2}})
+        assert {
+            (f["source"], f["target"], f["kept"], f["members"])
+            for f in flows
+            if f["source"] == "product"
+        } == {
+            ("product", "product", False, 1),
+            ("product", "product", True, 100),
+            ("product", "left: deleted", False, 2),
+        }
+
     def test_members_moved_inside_cancel_out(self):
         frame = make_frame([("1", P1, P2), ("2", P2, P1)], "product")
         groups = classify_groups(frame, "product", mergeable=False)
@@ -226,7 +245,7 @@ class TestFrameAndFlows:
                 "members": [3, 2, 1],
             }
         )
-        assert departures_by_workflow(stats, TRAITS) == {
+        assert not_candidates_by_workflow(stats, TRAITS) == {
             "product": {"deleted": 3},
             "offer_cluster": {},
         }
@@ -277,7 +296,13 @@ class TestExtensibility:
         frame = make_frame([("1", "ean-978", "offer-1")], "ean", [*TRAITS, self.EAN])
         flows = workflow_flows(frame, {})
         assert flows == [
-            {"source": "ean", "target": UNLINKED, "same_group": False, "members": 1}
+            {
+                "source": "ean",
+                "target": UNLINKED,
+                "same_group": False,
+                "kept": False,
+                "members": 1,
+            }
         ]
         figures.flows_figure(
             flows, WORKFLOWS, figures.workflow_colors(WORKFLOWS), ITEM_LEVEL

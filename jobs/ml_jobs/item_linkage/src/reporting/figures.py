@@ -15,8 +15,8 @@ GREY = "#9D9D9D"
 RED = "#E45756"
 GREEN = "#54A24B"
 BLIND_SPOTS = (
-    "Not per member: preserved links and the members that left the candidates (deleted, re-attached outside the "
-    "linkage, without embedding) are only counts, in the left-the-pipeline bars and nodes."
+    "Not per member: preserved links (kept, in start and end) and the members that left the candidates (deleted, "
+    "re-attached outside the linkage, without embedding: the left bars and nodes) are only counts."
 )
 
 
@@ -109,7 +109,8 @@ def bridge_figure(bridges: dict[str, dict], level: ReportLevel) -> go.Figure:
         )
         constant = data["categories"].get("constant", {}).get("groups", 0)
         fig.layout.annotations[col - 1].text = (
-            f"{workflow}: {constant:,} constant {level.groups}, "
+            f"{workflow}: {data.get('kept', 0):,} {level.members} kept (preserved), "
+            f"{constant:,} constant {level.groups}, "
             f"{data['moved_inside']:,} {level.members} moved inside"
         )
     fig.update_layout(
@@ -187,7 +188,9 @@ def flows_figure(
         links["color"].append(
             colors.get(flow["source"], GREY) + ("44" if faded else "aa")
         )
-        if not same_workflow:
+        if flow.get("kept"):
+            change = "kept, not recomputed"
+        elif not same_workflow:
             change = "changed"
         elif flow["same_group"]:
             change = "same group"

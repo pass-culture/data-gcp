@@ -35,16 +35,18 @@ One row per candidate offer (`candidates_clean`):
 | `workflow_out` | the workflow that linked it, else `unlinked` | |
 | `is_new` | `offer_creation_date` (export) > previous run date | a new offer, not an old unlinked one |
 
-The offers that **left** the pipeline are not candidates, so the job cannot see them. The DAG counts them in SQL
-after the export (`linkage_export_stats.sql`) and writes `<run>/export_stats/` (NDJSON: `link_method`, `reason`, `members`): offers of the previous mapping
-that are no longer candidates, by previous `link_method` × reason.
+The offers of the previous mapping that are **not candidates** are invisible to the job. The DAG counts them in SQL
+after the export (`linkage_export_stats.sql`) and writes `<run>/export_stats/` (NDJSON: `link_method`, `reason`,
+`members`), by previous `link_method` × reason. `preserved` offers are **kept**: they stay in the mapping with the same
+item, so they count in the bridge's start and end and flow from their workflow to itself. The other reasons
+**left** the pipeline.
 
 | Reason | Rule (previous mapping offer) |
 |---|---|
 | `deleted` | no longer in `global_offer` |
 | `got_product` | `offer_product_id` is now set: a declared link, outside the linkage |
 | `event` | its `item_id` is now `event-*` |
-| `preserved` | in `tmp.<ts>_preserved_links`: carried over, not recomputed |
+| `preserved` | in `tmp.<ts>_preserved_links`: carried over, not recomputed (kept, not a departure) |
 | `no_embedding` | its current `item_id` has no row in `all_items_offer_names_128` |
 
 The same query counts the **new offers that did not enter**: created since the previous run, eligible (no backend
@@ -104,12 +106,16 @@ in this order:
 
 ### 1. Bridge chart
 
-- Bars: `start` (offers linked by W in the previous mapping), then `− left the pipeline` (from
-  `export_stats`), then `− died`, `− shrank`, `+ grew`, `+ created` (sum of \|out\| − \|in\| over the items
-  of each category, so the bars add up exactly), then `end` (offers with `workflow_out = W`).
-- Annotation: offers that moved between two items of W (cancel out in the totals; ANN noise and tie-break).
+- Bars: `start` (offers linked by W in the previous mapping), then `− left: <reason>` (from `export_stats`,
+  `preserved` excepted), then `− died`, `− shrank`, `+ grew`, `+ created` (sum of \|out\| − \|in\| over the
+  items of each category, so the bars add up exactly), then `end` (offers with `workflow_out = W`, plus the kept
+  ones).
+- Annotation: offers kept without recompute (`preserved`, in start and end), and offers that moved between two items
+  of W (cancel out in the totals; ANN noise and tie-break). With the default `preserved_link_methods`, most product
+  offers are kept: the bars show only what the run recomputed.
 - Encoding: floating bars, green +, red −, grey totals; one per workflow, same y scale.
-- Metrics: `<W>_items_created`, `<W>_items_died`, `<W>_offers_moved_inside`, `<W>_offers_start`, `<W>_offers_end`.
+- Metrics: `<W>_items_<category>`, `<W>_offers_start`, `<W>_offers_kept`, `<W>_offers_end`, `<W>_offers_moved_inside`,
+  `<W>_offers_left_<reason>`.
 
 ### 2. Size transition matrix
 
@@ -122,12 +128,13 @@ in this order:
 ### 3. Workflow alluvial
 
 - Left nodes: `workflow_in`, with `unlinked` split into `new offers` and `old unlinked`; right nodes:
-  `workflow_out`, plus `left the pipeline` with one band per reason. Same order on both sides (`LINKAGE_WORKFLOWS`
+  `workflow_out`, plus one `left: <reason>` node per departure reason. Kept offers are a band from W to W
+  (same item, hover `kept, not recomputed`). Same order on both sides (`LINKAGE_WORKFLOWS`
   priority, then `unlinked`). Every offer of the previous mapping and every new offer is on the plot.
 - Diagonal bands split into **same item** (solid) and **other item** (light); off-diagonal bands coloured by the
   left node. Bands under 0.1 % are grouped into `other`.
 - Metrics: `offers_changed_workflow`, `offers_unlinked_by_run`, `offers_linked_by_run`, `offers_new`,
-  `offers_left_<reason>`.
+  `offers_new_not_entered`.
 
 ### 4–7. Tables and stats
 

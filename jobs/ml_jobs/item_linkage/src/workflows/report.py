@@ -80,7 +80,7 @@ def read_export_stats(
     files = fs.glob(f"{run_folder(run_path, level.export_stats_folder)}/*.json")
     if not files:
         logger.warning(
-            f"No export stats for level {level.name}: departures and new {level.members} are not reported"
+            f"No export stats for level {level.name}: kept, departed and new {level.members} are not reported"
         )
         return pd.DataFrame(columns=EXPORT_STATS_COLUMNS)
     rows = []
@@ -93,16 +93,16 @@ def read_export_stats(
     return stats
 
 
-def departures_by_workflow(
+def not_candidates_by_workflow(
     export_stats: pd.DataFrame, workflows: list[WorkflowTraits]
 ) -> dict[str, dict[str, int]]:
-    """Members each workflow linked in the previous mapping that are no longer candidates, by reason.
+    """Members each workflow linked in the previous mapping that are not candidates, by reason (kept or departed).
 
     >>> from src.config import load_workflow_config
     >>> traits = [WorkflowTraits.from_config(load_workflow_config(n)) for n in ["product", "offer_cluster"]]
     >>> stats = pd.DataFrame({"link_method": ["offer_clustering", None], "reason": ["no_embedding", "new_not_entered"],
     ...                       "members": [5, 2]})
-    >>> departures_by_workflow(stats, traits)
+    >>> not_candidates_by_workflow(stats, traits)
     {'product': {}, 'offer_cluster': {'no_embedding': 5}}
     """
     by_method = {traits.link_method: traits.name for traits in workflows}
@@ -137,7 +137,7 @@ def report_workflow(
     frame: pd.DataFrame,
     level: ReportLevel,
     traits: WorkflowTraits,
-    departures: dict[str, int],
+    not_candidates: dict[str, int],
 ) -> tuple[dict, dict[str, float]]:
     """Artifacts of one workflow under out/<workflow>/; returns its figure data and its metrics."""
     name = traits.name
@@ -154,13 +154,13 @@ def report_workflow(
     metrics.update({f"{name}_{step}_rows": n for step, n in data["funnel"].items()})
 
     groups = classify_groups(frame, name, mergeable=traits.mergeable)
-    data["bridge"] = bridge(frame, name, groups, departures)
+    data["bridge"] = bridge(frame, name, groups, not_candidates)
     _write_json(out, f"{name}/bridge.json", data["bridge"])
     for category, values in data["bridge"]["categories"].items():
         metrics[f"{name}_{level.groups}_{category}"] = values["groups"]
     for reason, members in data["bridge"]["left_the_pipeline"].items():
         metrics[f"{name}_{level.members}_left_{reason}"] = members
-    for key in ("start", "end", "moved_inside"):
+    for key in ("start", "kept", "end", "moved_inside"):
         metrics[f"{name}_{level.members}_{key}"] = data["bridge"][key]
 
     data["size_transitions"] = size_transitions(frame, name)
@@ -238,7 +238,7 @@ def report_level(
     del candidates, links
     logger.info(f"Level {level.name}: report on {len(frame)} candidate {level.members}")
     export_stats = read_export_stats(fs, run_path, level)
-    departures = departures_by_workflow(export_stats, workflows)
+    not_candidates = not_candidates_by_workflow(export_stats, workflows)
 
     metrics: dict[str, float] = {}
     data: dict[str, dict] = {}
@@ -250,11 +250,11 @@ def report_level(
             frame=frame,
             level=level,
             traits=traits,
-            departures=departures[traits.name],
+            not_candidates=not_candidates[traits.name],
         )
         metrics.update(workflow_metrics)
 
-    flows = workflow_flows(frame, departures)
+    flows = workflow_flows(frame, not_candidates)
     _write_json(out, "workflow_flows.json", flows)
     metrics.update(flow_metrics(frame, names, level.members))
     if IS_NEW_COLUMN in missing:

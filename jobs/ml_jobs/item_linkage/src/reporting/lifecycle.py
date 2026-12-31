@@ -21,6 +21,8 @@ CATEGORIES = [
     "grew",
     "shrank",
 ]
+# export_stats reasons of members that are not candidates but keep their link in the mapping: kept, not departures.
+KEPT_REASONS = ("preserved",)
 SIZE_BUCKETS = ["absent", "1", "2", "3–4", "5–9", "10–19", "20–49", "50+"]
 _BUCKET_EDGES = [-1, 0, 1, 2, 4, 9, 19, 49, float("inf")]
 
@@ -32,6 +34,21 @@ def size_bucket(sizes: pd.Series) -> pd.Series:
     ['absent', '1', '2', '3–4', '5–9', '10–19', '50+']
     """
     return pd.cut(sizes, bins=_BUCKET_EDGES, labels=SIZE_BUCKETS).astype(str)
+
+
+def split_kept(not_candidates: dict[str, int]) -> tuple[int, dict[str, int]]:
+    """Members kept in the mapping without recompute, and the real departures by reason (zeros dropped).
+
+    >>> split_kept({"preserved": 5, "deleted": 2, "event": 0})
+    (5, {'deleted': 2})
+    """
+    kept = sum(int(not_candidates.get(reason, 0)) for reason in KEPT_REASONS)
+    left = {
+        reason: int(n)
+        for reason, n in not_candidates.items()
+        if n and reason not in KEPT_REASONS
+    }
+    return kept, left
 
 
 def _overlap(frame: pd.DataFrame, workflow: str) -> pd.DataFrame:
@@ -120,7 +137,7 @@ def bridge(
     frame: pd.DataFrame,
     workflow: str,
     groups: pd.DataFrame,
-    left_the_pipeline: dict[str, int],
+    not_candidates: dict[str, int],
 ) -> dict:
     """Bridge chart data of `workflow`: members before, departures, group category deltas, members after.
 
@@ -128,17 +145,26 @@ def bridge(
         frame (pd.DataFrame): The report frame.
         workflow (str): The workflow.
         groups (pd.DataFrame): classify_groups(frame, workflow, ...).
-        left_the_pipeline (dict[str, int]): Members the workflow linked in the previous mapping that are no
-            longer candidates, by reason (export_stats).
+        not_candidates (dict[str, int]): Members the workflow linked in the previous mapping that are not
+            candidates of this run, by reason (export_stats). KEPT_REASONS (preserved links) stay in the
+            mapping with the same group: they are counted in start and end, not as departures.
 
     Returns:
-        dict: start (members linked before, candidates or not), left_the_pipeline, categories (groups, delta,
-        members_in, members_out per category), moved_inside (members that changed group without leaving the
-        workflow; they cancel out in the deltas), end (members linked after). start - left + sum(deltas) = end.
+        dict: start (members linked before, candidates or not), kept (preserved, not recomputed),
+        left_the_pipeline (real departures by reason), categories (groups, delta, members_in, members_out per
+        category), moved_inside (members that changed group without leaving the workflow; they cancel out in the
+        deltas), end (members linked after, kept included). start - left + sum(deltas) = end.
+
+    >>> frame = pd.DataFrame({"group_in": ["p1", "p2"], "group_out": ["p1", "offer-2"],
+    ...     "workflow_in": ["product"] * 2, "workflow_out": ["product", "unlinked"]})
+    >>> groups = classify_groups(frame, "product", mergeable=False)
+    >>> result = bridge(frame, "product", groups, {"preserved": 10, "deleted": 3})
+    >>> result["start"], result["kept"], result["left_the_pipeline"], result["end"]
+    (15, 10, {'deleted': 3}, 11)
     """
     candidates_before = int((frame.workflow_in == workflow).sum())
-    end = int((frame.workflow_out == workflow).sum())
-    left = {reason: int(n) for reason, n in left_the_pipeline.items() if n}
+    kept, left = split_kept(not_candidates)
+    end = int((frame.workflow_out == workflow).sum()) + kept
     categories = (
         groups.groupby("category")
         .agg(
@@ -153,7 +179,8 @@ def bridge(
     )
     stay = frame[(frame.workflow_in == workflow) & (frame.workflow_out == workflow)]
     result = {
-        "start": candidates_before + sum(left.values()),
+        "start": candidates_before + kept + sum(left.values()),
+        "kept": kept,
         "left_the_pipeline": left,
         "categories": categories.to_dict(orient="index"),
         "moved_inside": int((stay.group_in != stay.group_out).sum()),
@@ -218,25 +245,26 @@ def size_transitions(frame: pd.DataFrame, workflow: str) -> dict:
 
 
 def workflow_flows(
-    frame: pd.DataFrame, left_the_pipeline: dict[str, dict[str, int]]
+    frame: pd.DataFrame, not_candidates: dict[str, dict[str, int]]
 ) -> list[dict]:
-    """Members by (workflow before, workflow after, same group), plus the members that left the pipeline.
+    """Members by (workflow before, workflow after, same group), plus the members that are not candidates.
 
-    On the left, unlinked members are split into new and old unlinked ones; on the right, departures are
-    `left: <reason>` nodes.
+    On the left, unlinked members are split into new and old unlinked ones. Kept members (preserved links) flow
+    from their workflow to itself, same group; real departures go to `left: <reason>` nodes.
 
     Args:
         frame (pd.DataFrame): The report frame.
-        left_the_pipeline (dict[str, dict[str, int]]): Departures by workflow, then by reason.
+        not_candidates (dict[str, dict[str, int]]): Members that are not candidates, by workflow, then by reason.
 
     Returns:
-        list[dict]: Records with source, target, same_group and members.
+        list[dict]: Records with source, target, same_group, kept and members.
 
     >>> frame = pd.DataFrame({"group_in": ["p1", "offer-2"], "group_out": ["p1", "offer-2"],
     ...     "workflow_in": ["product", "unlinked"], "workflow_out": ["product", "unlinked"],
     ...     "is_new": [False, True]})
-    >>> [(f["source"], f["target"], f["members"]) for f in workflow_flows(frame, {"product": {"deleted": 3}})]
-    [('new', 'unlinked', 1), ('product', 'product', 1), ('product', 'left: deleted', 3)]
+    >>> flows = workflow_flows(frame, {"product": {"deleted": 3, "preserved": 4}})
+    >>> [(f["source"], f["target"], f["kept"], f["members"]) for f in flows]
+    [('new', 'unlinked', False, 1), ('product', 'product', False, 1), ('product', 'product', True, 4), ('product', 'left: deleted', False, 3)]
     """
     source = frame.workflow_in.where(frame.workflow_in != UNLINKED)
     source = source.fillna(frame.is_new.map({True: NEW_MEMBERS, False: OLD_UNLINKED}))
@@ -253,21 +281,33 @@ def workflow_flows(
             "source": row.source,
             "target": row.target,
             "same_group": bool(row.same_group),
+            "kept": False,
             "members": int(row.members),
         }
         for row in flows.itertuples(index=False)
     ]
-    for workflow, reasons in left_the_pipeline.items():
-        for reason, members in reasons.items():
-            if members:
-                records.append(
-                    {
-                        "source": workflow,
-                        "target": f"left: {reason}",
-                        "same_group": False,
-                        "members": int(members),
-                    }
-                )
+    for workflow, reasons in not_candidates.items():
+        kept, left = split_kept(reasons)
+        if kept:
+            records.append(
+                {
+                    "source": workflow,
+                    "target": workflow,
+                    "same_group": True,
+                    "kept": True,
+                    "members": kept,
+                }
+            )
+        for reason, members in left.items():
+            records.append(
+                {
+                    "source": workflow,
+                    "target": f"left: {reason}",
+                    "same_group": False,
+                    "kept": False,
+                    "members": members,
+                }
+            )
     return records
 
 

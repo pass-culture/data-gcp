@@ -6,7 +6,7 @@ from src.clustering.graph import COMPONENT_COLUMN
 from src.common.contract import build_links
 from src.common.gcs import upload_parquet
 from src.common.io import read_parquet_files_from_gcs_directory
-from src.common.mlflow import log_params_to_run
+from src.common.mlflow import log_metrics_to_run
 from src.config import WorkflowConfig
 from src.constants import PREVIOUS_ITEM_ID_COLUMN
 from src.identity.ids import assign_cluster_ids, resolve_product_ties
@@ -60,6 +60,6 @@ def run(
             False,
         )
     logger.info(f"Final linkage: {len(links)} linked items")
-    log_params_to_run(paths.run_path, {f"links_{config.name}_count": len(links)})
+    log_metrics_to_run(paths.run_path, {f"links_{config.name}_count": len(links)})
     upload_parquet(dataframe=assigned, gcs_path=f"{paths.assigned}/data.parquet")
     upload_parquet(dataframe=links, gcs_path=f"{paths.links}/data.parquet")

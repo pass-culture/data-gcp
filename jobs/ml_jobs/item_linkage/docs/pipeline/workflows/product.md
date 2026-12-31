@@ -64,7 +64,7 @@ earlier folders:
    - `<run>/product/links/`: one row per linked offer (the output contract, `src/common/contract.py`), loaded into
      `sandbox.linked_product`;
    - `<run>/product/assigned/`: the same offers with their match details, read by `evaluate`;
-   - MLflow `item_linkage_v2.0_<env>`: counts (`sources_product_count`, `candidates_product_count`,
+   - MLflow `item_linkage_v2.0_<env>`: count metrics (`sources_product_count`, `candidates_product_count`,
      `matches_product_count`, `duplicated_matches_product_count`, `links_product_count`) and evaluation plots.
 
 ## Settings

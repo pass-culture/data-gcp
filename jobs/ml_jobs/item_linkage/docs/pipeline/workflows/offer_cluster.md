@@ -46,6 +46,6 @@ reads yet.
    clusters merge, the oldest anchor wins. `identity.id_prefix` documents the format; it never changes.
 7. **Outputs:** `<run>/offer_cluster/links/` (one row per (offer, cluster), loaded into
    `sandbox.linked_offer_cluster`), `<run>/offer_cluster/assigned/` for `evaluate`, and the `*_offer_cluster_count`
-   counts and evaluation plots in MLflow.
+   count metrics and evaluation plots in MLflow.
 
 Shared settings (vector dimension, ANN knobs): [product workflow](product.md#settings).

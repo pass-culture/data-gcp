@@ -12,6 +12,19 @@ from src.config import WorkflowConfig
 # Written by preprocess, read by every workflow's select step.
 SOURCES_CLEAN = "sources_clean"
 CANDIDATES_CLEAN = "candidates_clean"
+# Written by the DAG (linkage_export_stats.sql, NDJSON) and read by the report step.
+EXPORT_STATS = "export_stats"
+# Written by the report step: the run's observability artifacts, also logged to MLflow.
+REPORT = "report"
+
+
+def run_folder(run_path: str, folder: str) -> str:
+    """A run-level folder, shared by every workflow.
+
+    >>> run_folder("gs://bucket/linkage_20261230T060000/", REPORT)
+    'gs://bucket/linkage_20261230T060000/report'
+    """
+    return f"{run_path.rstrip('/')}/{folder}"
 
 
 @dataclass(frozen=True)

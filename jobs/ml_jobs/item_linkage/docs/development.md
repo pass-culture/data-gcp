@@ -10,7 +10,7 @@ flowchart LR
     DAG["DAG task<br/>&lt;workflow&gt;.&lt;step&gt;"] --> MAIN["main.py &lt;step&gt;"]
     MAIN --> CLI["cli/&lt;step&gt;.py<br/>--workflow · --run-path"]
     CLI --> WF["src/workflows/&lt;step&gt;.py"]
-    WF --> DOM["domain modules<br/>candidates · targets · retrieval · matching<br/>clustering · identity · evaluation"]
+    WF --> DOM["domain modules<br/>candidates · targets · retrieval · matching<br/>clustering · identity · evaluation · reporting"]
     YAML["configs/workflows/&lt;name&gt;.yaml"] -->|"src/config.py"| CLI
     PATHS["src/workflows/paths.py"] -->|"&lt;run&gt;/&lt;workflow&gt;/&lt;step&gt;"| CLI
 ```
@@ -31,6 +31,7 @@ job only reads and writes GCS: the DAG exports the inputs from BigQuery and load
 | `src/clustering/` | connected components |
 | `src/identity/` | `item_id` formats, product tie-break, cluster anchors |
 | `src/evaluation/` | evaluation metrics and plots |
+| `src/reporting/` | the run report (`report`): `levels.py` (what the report knows of a level and a workflow), the frame, group lifecycle, stats, Plotly figures. See [Observability](design/observability.md) |
 | `src/common/` | GCS and parquet I/O, MLflow, the output contract (`contract.py`) |
 | `src/constants.py` | infra and shared formats only, never what a workflow does |
 

@@ -62,6 +62,8 @@ DAG_CONFIG = {
         # <run>/<workflow>/links: the output contract of a workflow, written by its
         # assign_ids step (src/workflows/paths.py, src/common/contract.py).
         "LINKS": "links",
+        # Run-level folders: same names as in src/workflows/paths.py.
+        "EXPORT_STATS": "export_stats",
     },
     "BIGQUERY": {
         "INPUT_SOURCES_TABLE": f"{DATE}_input_sources_table",
@@ -69,6 +71,9 @@ DAG_CONFIG = {
         # Written to tmp_<env> as {ts_nodash}_preserved_links. The SQL builds the
         # same name from params.preserved_links_table.
         "PRESERVED_LINKS_TABLE": "preserved_links",
+        # tmp_<env>.{ts_nodash}_export_stats: offers the report step cannot see
+        # (linkage_export_stats.sql).
+        "EXPORT_STATS_TABLE": "export_stats",
         # sandbox_<env>.linked_<workflow>, one per entry of LINKAGE_WORKFLOWS.
         "LINKED_TABLE_PREFIX": "linked_",
         "ITEM_MAPPING_TABLE": "item_offer_mapping",
@@ -111,6 +116,9 @@ LINKAGE_WORKFLOWS = [
 BATCHED_STEPS = {"select", "retrieve"}
 # Steps that can run for hours on a full run: deferrable VM tasks.
 DEFERRABLE_STEPS = {"retrieve", "match"}
+# The run date, as build_mapping.sql sets linked_at: a scheduled run's
+# logical_date is the start of its interval, a manual run's is its trigger time.
+RUN_DATE = '{{ ([logical_date, data_interval_end] | max).strftime("%Y-%m-%d") }}'
 
 GCE_PARAMS = {
     "instance_name": f"linkage-item-{ENV_SHORT_NAME}",
@@ -222,6 +230,11 @@ with DAG(
         # item_id. Use it after a change to the tie-break rule
         # (resolve_product_ties) instead of preserved_link_methods=[].
         "recompute_product_ties": Param(default=False, type="boolean"),
+        # When false, the run report is not computed: import_export_stats returns
+        # an empty table and the report task only logs that it is disabled. Use it
+        # when the report is meaningless or failing, e.g. a first run with an empty
+        # item_offer_mapping (every offer would look new).
+        "run_report": Param(default=True, type="boolean"),
     },
 ) as dag:
     # ---------------------------------------------------------------------
@@ -311,12 +324,47 @@ with DAG(
                 }
             },
             params={
-                "preserved_links_table": DAG_CONFIG["BIGQUERY"]["PRESERVED_LINKS_TABLE"]
+                "ml_linkage_dataset": BIGQUERY_ML_LINKAGE_DATASET,
+                "preserved_links_table": DAG_CONFIG["BIGQUERY"][
+                    "PRESERVED_LINKS_TABLE"
+                ],
+            },
+        )
+
+        # Read by the report step: the offers that left the pipeline and the new
+        # offers that did not enter it, which are not candidates.
+        import_export_stats = BigQueryInsertJobOperator(
+            project_id=GCP_PROJECT_ID,
+            task_id="import_export_stats",
+            configuration={
+                "query": {
+                    "query": (
+                        IMPORT_LINKAGE_SQL_PATH / "linkage_export_stats.sql"
+                    ).as_posix(),
+                    "useLegacySql": False,
+                    "destinationTable": {
+                        "projectId": GCP_PROJECT_ID,
+                        "datasetId": BIGQUERY_TMP_DATASET,
+                        "tableId": f"{DATE}_"
+                        + DAG_CONFIG["BIGQUERY"]["EXPORT_STATS_TABLE"],
+                    },
+                    "writeDisposition": "WRITE_TRUNCATE",
+                }
+            },
+            params={
+                "ml_linkage_dataset": BIGQUERY_ML_LINKAGE_DATASET,
+                "preserved_links_table": DAG_CONFIG["BIGQUERY"][
+                    "PRESERVED_LINKS_TABLE"
+                ],
+                # Without the {ts_nodash}_ prefix, which the SQL adds.
+                "input_candidates_table": DAG_CONFIG["BIGQUERY"][
+                    "INPUT_CANDIDATES_TABLE"
+                ].removeprefix(f"{DATE}_"),
             },
         )
 
         # Candidates leave out the offers whose link this run preserves.
-        import_preserved_links >> import_candidates
+        import_preserved_links >> import_candidates >> import_export_stats
 
     # ---------------------------------------------------------------------
     # 2) EXPORT DATA (FROM BQ TO GCS)
@@ -366,6 +414,29 @@ with DAG(
             },
         )
 
+        export_export_stats_bq = BigQueryInsertJobOperator(
+            project_id=GCP_PROJECT_ID,
+            task_id="export_export_stats_bq",
+            configuration={
+                "extract": {
+                    "sourceTable": {
+                        "projectId": GCP_PROJECT_ID,
+                        "datasetId": BIGQUERY_TMP_DATASET,
+                        "tableId": f"{DATE}_"
+                        + DAG_CONFIG["BIGQUERY"]["EXPORT_STATS_TABLE"],
+                    },
+                    "destinationFormat": "NEWLINE_DELIMITED_JSON",
+                    # .ndjson, not .json: BigQueryInsertJobOperator renders a
+                    # templated string ending in .json or .sql as a template file.
+                    "destinationUris": os.path.join(
+                        DAG_CONFIG["BASE_PATHS"]["STORAGE"],
+                        DAG_CONFIG["DIRS"]["EXPORT_STATS"],
+                        "data-*.ndjson",
+                    ),
+                }
+            },
+        )
+
     # ---------------------------------------------------------------------
     # 3) GCE INSTANCE START + CODE FETCH + INSTALL DEPS
     # ---------------------------------------------------------------------
@@ -394,7 +465,7 @@ with DAG(
         task_id="start_mlflow_run",
         command="uv run python main.py start_run "
         f"--run-path {DAG_CONFIG['BASE_PATHS']['STORAGE']} "
-        "--run-name 'run_{{ ([logical_date, data_interval_end] | max).strftime(\"%Y-%m-%d\") }}' "
+        f"--run-name 'run_{RUN_DATE}' "
         "--dag-run-id '{{ run_id }}' "
         "--params '{{ params | tojson }}' ",
         instance_name="{{ params.instance_name }}",
@@ -471,6 +542,23 @@ with DAG(
             chain(*tasks)
         workflow_groups.append(workflow_group)
 
+    # ---------------------------------------------------------------------
+    # 6) REPORT: the run's input (previous mapping) against its output (links),
+    # logged to the MLflow run, next to export_item_mapping
+    # (jobs/ml_jobs/item_linkage/docs/design/observability.md)
+    # ---------------------------------------------------------------------
+    report = create_ssh_task(
+        task_id="report",
+        command="{% if params.run_report %}"
+        "uv run python main.py report "
+        f"--run-path {DAG_CONFIG['BASE_PATHS']['STORAGE']} "
+        + "".join(f"--workflow {workflow.name} " for workflow in LINKAGE_WORKFLOWS)
+        + f"--run-date {RUN_DATE} "
+        + "{% else %}echo 'report disabled by params.run_report'{% endif %}",
+        instance_name="{{ params.instance_name }}",
+        base_dir=DAG_CONFIG["DIRS"]["BASE"],
+    )
+
     # - ---------------------------------------------------------------------
     #  7) Export item mapping to BigQuery
     # ---------------------------------------------------------------------
@@ -524,6 +612,11 @@ with DAG(
     # Workflows run one after the other, in LINKAGE_WORKFLOWS order: a workflow may
     # read the unmatched offers of the previous one (candidates.from_unmatched_of).
     chain(process_data_group, *workflow_groups, export_item_mapping)
+
+    # The report runs next to export_item_mapping, not before it: it only reads
+    # GCS, and a failing report must not block the mapping. The VM stops once
+    # both are done; a failed report keeps it up for a retry, like any VM step.
+    workflow_groups[-1] >> report >> gce_instance_stop
 
     # then stop GCE and end
     export_item_mapping >> gce_instance_stop >> end

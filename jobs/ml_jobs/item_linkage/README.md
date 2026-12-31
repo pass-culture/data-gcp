@@ -52,3 +52,5 @@ flowchart TD
 | [Development](docs/development.md) | change the code |
 | [Decisions](docs/design/decisions.md) | know why a rule is the way it is |
 | [Implementation plan](docs/design/implementation_plan.md) | see the roadmap (in French) |
+| [Linkage taxonomy](docs/design/linkage_taxonomy.md) | see what links an offer, and where EAN and works fit |
+| [Observability](docs/design/observability.md) | see what each run should log to MLflow |

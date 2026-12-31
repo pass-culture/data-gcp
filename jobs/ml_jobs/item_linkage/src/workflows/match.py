@@ -6,7 +6,7 @@ from loguru import logger
 
 from src.common.gcs import upload_parquet
 from src.common.io import read_parquet_files_from_gcs_directory
-from src.common.mlflow import log_params_to_run
+from src.common.mlflow import log_metrics_to_run
 from src.config import WorkflowConfig
 from src.constants import METADATA_FEATURES
 from src.matching.link import (
@@ -93,7 +93,7 @@ def run(*, config: WorkflowConfig, paths: WorkflowPaths) -> None:
     unmatched_elements = extract_unmatched_elements(candidates, linkage_final)
     logger.info(f"Unmatched elements: {len(unmatched_elements)}")
 
-    log_params_to_run(
+    log_metrics_to_run(
         paths.run_path,
         {
             f"sources_{config.name}_count": len(sources),

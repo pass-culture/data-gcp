@@ -128,7 +128,9 @@ with
                     "livre_cd_vinyle_gtl_manquant",
                     "livre_cd_vinyle_createur_manquant",
                 )
-            }} as completion_score
+            }} as completion_score,
+            {{ description_quality_score("offer_description") }}
+            as description_quality_score
         from offers_score
     )
 

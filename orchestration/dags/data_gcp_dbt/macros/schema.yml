@@ -106,3 +106,28 @@ macros:
 
   - name: custom_incremental_config
     description: "materialize incremental models as views in CI"
+
+  - name: description_quality_score
+    description: >
+      Computes a continuous quality score in [0.0, 1.0] for free-form text
+      descriptions using Herdan's C (Log TTR, ln(U) / ln(L)) regularized by a
+      log-normal Gaussian decay function around a target word count. Rewards
+      lexically diverse descriptions near the ideal length while smoothly
+      penalizing empty, stubby, repetitive, or overly verbose text in pure
+      BigQuery SQL.
+    arguments:
+      - name: description_col
+        type: string
+        description: SQL column or expression containing the description text.
+      - name: ideal_words
+        type: float
+        description: Target count of valid tokens where the length factor peaks at 1.0 (default 80.0).
+      - name: tolerance
+        type: float
+        description: Log-scale standard deviation controlling how forgiving the length decay window is (default 1.0).
+      - name: min_word_length
+        type: integer
+        description: Minimum character length for a token to be counted, implicitly filtering out short stop words (default 3).
+      - name: precision
+        type: integer
+        description: Number of decimal places to round the output score to (default 3).

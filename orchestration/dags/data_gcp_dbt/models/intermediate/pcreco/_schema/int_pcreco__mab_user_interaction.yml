@@ -1,0 +1,73 @@
+version: 2
+
+models:
+  - name: int_pcreco__mab_user_interaction
+    description: >-
+      Opt-in MAB feature-input evidence. Normalizes ViewItem, ConsultOffer and
+      BookingConfirmation events to items while retaining missing or ambiguous
+      mappings. Event timestamps are Firebase event times, not verified item
+      display or recommendation decision timestamps. This is not a training table.
+    columns:
+      - name: event_date
+        description: Firebase event partition date.
+        data_type: DATE
+      - name: event_timestamp
+        description: Firebase event timestamp; null values are retained.
+        data_type: TIMESTAMP
+      - name: user_id
+        description: Authenticated user identifier when present.
+        data_type: STRING
+      - name: event_name
+        description: Original Firebase interaction type.
+        data_type: STRING
+      - name: item_id
+        description: >-
+          Viewed item or uniquely mapped offer item. Null for malformed legacy
+          entries, missing mappings, and offers mapping to multiple items.
+        data_type: STRING
+      - name: offer_id
+        description: Source offer ID for offer interactions.
+        data_type: STRING
+      - name: item_mapping_count
+        description: Distinct mapped items for offer events; null for views.
+        data_type: INT64
+      - name: item_source
+        description: Identifies a single-item view, legacy list entry, or offer mapping.
+        data_type: STRING
+
+unit_tests:
+  - name: test_mab_interaction_item_normalization
+    description: >-
+      Keep unmapped and ambiguous offers visible, do not multiply duplicate
+      mapping rows, and expand both current and legacy ViewItem records.
+    model: int_pcreco__mab_user_interaction
+    given:
+      - input: ref("int_firebase__native_event")
+        format: sql
+        rows: |
+          select * from unnest([
+            struct<event_date date, event_timestamp timestamp, user_id string, event_name string, offer_id string, item_id string, item_index_list string>(date '2026-12-29', timestamp '2026-12-29 12:00:00+00', 'u', 'ViewItem', null, 'a', null),
+            struct<event_date date, event_timestamp timestamp, user_id string, event_name string, offer_id string, item_id string, item_index_list string>(date '2026-12-29', timestamp '2026-12-29 12:01:00+00', 'u', 'ViewItem', null, null, '0:b,1:c'),
+            struct<event_date date, event_timestamp timestamp, user_id string, event_name string, offer_id string, item_id string, item_index_list string>(date '2026-12-29', timestamp '2026-12-29 12:02:00+00', 'u', 'ViewItem', null, null, 'bad'),
+            struct<event_date date, event_timestamp timestamp, user_id string, event_name string, offer_id string, item_id string, item_index_list string>(date '2026-12-29', timestamp '2026-12-29 12:03:00+00', 'u', 'ConsultOffer', 'o1', null, null),
+            struct<event_date date, event_timestamp timestamp, user_id string, event_name string, offer_id string, item_id string, item_index_list string>(date '2026-12-29', timestamp '2026-12-29 12:04:00+00', 'u', 'BookingConfirmation', 'o2', null, null),
+            struct<event_date date, event_timestamp timestamp, user_id string, event_name string, offer_id string, item_id string, item_index_list string>(date '2026-12-29', timestamp '2026-12-29 12:05:00+00', 'u', 'ConsultOffer', 'missing', null, null)
+          ])
+      - input: ref("int_applicative__offer_item_id")
+        format: sql
+        rows: |
+          select * from unnest([
+            struct<offer_id string, item_id string>('o1', 'd'),
+            struct<offer_id string, item_id string>('o1', 'd'),
+            struct<offer_id string, item_id string>('o2', 'e'),
+            struct<offer_id string, item_id string>('o2', 'f')
+          ])
+    expect:
+      rows:
+        - {event_name: "ViewItem", item_id: "a", offer_id: null, item_mapping_count: null, item_source: "single_item"}
+        - {event_name: "ViewItem", item_id: "b", offer_id: null, item_mapping_count: null, item_source: "legacy_list"}
+        - {event_name: "ViewItem", item_id: "c", offer_id: null, item_mapping_count: null, item_source: "legacy_list"}
+        - {event_name: "ViewItem", item_id: null, offer_id: null, item_mapping_count: null, item_source: "legacy_list"}
+        - {event_name: "ConsultOffer", item_id: "d", offer_id: "o1", item_mapping_count: 1, item_source: "offer_mapping"}
+        - {event_name: "BookingConfirmation", item_id: null, offer_id: "o2", item_mapping_count: 2, item_source: "offer_mapping"}
+        - {event_name: "ConsultOffer", item_id: null, offer_id: "missing", item_mapping_count: 0, item_source: "offer_mapping"}

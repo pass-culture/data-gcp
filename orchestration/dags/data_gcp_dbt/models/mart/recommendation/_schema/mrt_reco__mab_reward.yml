@@ -1,0 +1,120 @@
+version: 2
+
+models:
+  - name: mrt_reco__mab_reward
+    description: >-
+      Opt-in candidate item attribution and reward; not enabled for training by
+      default. Authentication, timestamp and history coverage and point-in-time
+      offer metadata require validation. Geography is temporarily omitted.
+    columns:
+      - {name: event_date, description: Log sink partition date.}
+      - {name: reco_call_id, description: API playlist call identifier.}
+      - {name: user_id, description: Logged user identifier.}
+      - {name: item_id, description: Logged item identifier.}
+      - {name: offer_id, description: Logged offer identifier.}
+      - {name: rank_position, description: One-based slot index.}
+      - {name: arm_id, description: Selected arm; null for fallback.}
+      - {name: eligible_arms, description: Eligible sources for this decision.}
+      - {name: propensity, description: Selected-arm probability.}
+      - {name: selection_probabilities, description: Full selection probability map.}
+      - {name: model_version, description: Logged policy version.}
+      - {name: decision_timestamp, description: Timestamp of the API decision.}
+      - {name: context_snapshot, description: Exact context logged by the API.}
+      - {name: decision_type, description: Bandit decision or fallback.}
+      - {name: fallback_source, description: Fallback strategy when applicable.}
+      - {name: fallback_reason, description: Fallback reason when applicable.}
+      - {name: is_authenticated, description: Explicit API authentication marker if present.}
+      - {name: eligible_probabilities, description: Parsed probabilities for contract checking.}
+      - {name: decision_key_count, description: Count of logged rows per call and item.}
+      - {name: probability_sum, description: Sum of eligible-arm probabilities.}
+      - {name: valid_probability_count, description: Count of valid eligible-arm probabilities.}
+      - {name: selected_probability, description: Selected-arm probability from the full map.}
+      - {name: is_complete_bandit_decision, description: Whether the decision passes the v1 contract checks.}
+      - {name: item_metadata_available, description: Whether the decision offer has current offer metadata.}
+      - {name: offer_category_id, description: Current offer category.}
+      - {name: offer_subcategory_id, description: Current offer subcategory.}
+      - {name: venue_type_label, description: Current offer venue type.}
+      - {name: view_item, description: Whether a matching timestamped single-item view occurs within 24 hours.}
+      - {name: consult_offer, description: Whether a mapped matching click occurs within 24 hours.}
+      - {name: consult_mappings_complete, description: Whether all call-level consult events in the window map uniquely.}
+      - {name: history_mappings_complete, description: Whether preceding history has mapped offers and usable timestamps.}
+      - {name: category_novelty, description: "Binary 90-day category novelty, null when unavailable."}
+      - {name: subcategory_novelty, description: "Binary 90-day subcategory novelty, null when unavailable."}
+      - {name: venue_type_novelty, description: "Binary 90-day venue-type novelty, null when unavailable."}
+      - {name: diversity_gain, description: "Mean novelty across the available three dimensions, zero if none."}
+      - {name: attribution_window_complete, description: Whether 24 hours have elapsed since the decision.}
+      - {name: reward, description: "Click-gated reward; null for unseen, immature or unresolvable outcomes."}
+      - {name: is_training_eligible, description: "True only for authenticated, complete, mature, seen and validated rows."}
+
+unit_tests:
+  - name: test_mab_reward_attribution
+    description: >-
+      Enforce seen and maturity gates, one reward for duplicate clicks, novelty
+      across available dimensions, fallback exclusion, and unresolved mappings.
+    model: mrt_reco__mab_reward
+    overrides:
+      vars:
+        mab_attribution_validated: true
+        mab_historical_metadata_validated: true
+    given:
+      - input: ref("int_pcreco__mab_decision")
+        format: sql
+        rows: |
+          select
+            id as reco_call_id, id as user_id, 'item' as item_id,
+            if(id = 'no_dimensions', 'nodim', 'offer') as offer_id,
+            timestamp_sub(current_timestamp(), interval if(id = 'immature', 1, 48) hour) as decision_timestamp,
+            id != 'fallback' as is_complete_bandit_decision,
+            true as is_authenticated, if(id = 'fallback', 'fallback', 'bandit') as decision_type
+          from unnest(['clicked','noclick','unseen','immature','fallback','unmapped','no_dimensions','unknown_click_time','missing_history_dimension']) as id
+      - input: ref("int_firebase__native_event")
+        format: sql
+        rows: |
+          with decisions as (
+            select id, timestamp_sub(current_timestamp(), interval if(id = 'immature', 1, 48) hour) as ts
+            from unnest(['clicked','noclick','unseen','immature','fallback','unmapped','no_dimensions','unknown_click_time','missing_history_dimension']) as id
+          )
+          select current_date() as event_date, timestamp_add(ts, interval 30 minute) as event_timestamp,
+            'ViewItem' as event_name, id as user_id, id as reco_call_id, 'item' as item_id,
+            cast(null as string) as offer_id
+          from decisions where id != 'unseen'
+          union all
+          select current_date(), timestamp_add(ts, interval 1 hour), 'ConsultOffer', id, id,
+            cast(null as string), if(id = 'unmapped', 'missing', if(id = 'no_dimensions', 'nodim', 'offer'))
+          from decisions where id in ('clicked','fallback','unmapped','no_dimensions','missing_history_dimension')
+          union all
+          select current_date(), timestamp_add(ts, interval 2 hour), 'ConsultOffer', id, id,
+            cast(null as string), 'offer' from decisions where id = 'clicked'
+          union all
+          select current_date(), timestamp_sub(ts, interval 1 day), 'BookingConfirmation', id,
+            cast(null as string), cast(null as string), 'prior' from decisions where id = 'clicked'
+          union all
+          select current_date(), timestamp_sub(ts, interval 1 day), 'BookingConfirmation', id,
+            cast(null as string), cast(null as string), 'partial_prior' from decisions where id = 'missing_history_dimension'
+          union all
+          select date(ts), cast(null as timestamp), 'ConsultOffer', id, id,
+            cast(null as string), 'offer' from decisions where id = 'unknown_click_time'
+      - input: ref("int_applicative__offer_item_id")
+        format: sql
+        rows: |
+          select 'offer' as offer_id, 'item' as item_id
+          union all select 'nodim', 'item'
+      - input: ref("int_global__offer")
+        format: sql
+        rows: |
+          select 'offer' as offer_id, 'category' as offer_category_id,
+            'new' as offer_subcategory_id, 'venue' as venue_type_label
+          union all select 'prior', 'category', 'old', 'other'
+          union all select 'partial_prior', null, 'old', 'other'
+          union all select 'nodim', null, null, null
+    expect:
+      rows:
+        - {reco_call_id: "clicked", reward: 1.6666666666666665, is_training_eligible: true}
+        - {reco_call_id: "noclick", reward: 0.0, is_training_eligible: true}
+        - {reco_call_id: "unseen", reward: null, is_training_eligible: false}
+        - {reco_call_id: "immature", reward: null, is_training_eligible: false}
+        - {reco_call_id: "fallback", reward: 2.0, is_training_eligible: false}
+        - {reco_call_id: "unmapped", reward: null, is_training_eligible: false}
+        - {reco_call_id: "no_dimensions", reward: 1.0, is_training_eligible: true}
+        - {reco_call_id: "unknown_click_time", reward: null, is_training_eligible: false}
+        - {reco_call_id: "missing_history_dimension", reward: null, is_training_eligible: false}

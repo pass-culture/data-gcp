@@ -1,0 +1,62 @@
+version: 2
+
+models:
+  - name: int_pcreco__mab_semantic_history_candidates
+    description: >-
+      Opt-in evidence for semantic history at the UTC midnight execution-date
+      cutoff, exclusive. Keeps the five most recent timestamped interactions
+      before looking up embeddings and retains all interactions with unknown
+      timestamps. A nonzero unordered_interaction_count means the last five
+      cannot be established; consumers must not produce a semantic mean.
+      Duplicate identical events remain separate interactions. This view does
+      not publish features or assert historical embedding availability.
+    columns:
+      - name: user_id
+        description: Nonempty Firebase user identifier; authentication is not verified here.
+      - name: event_date
+        description: Firebase event partition date.
+      - name: event_timestamp
+        description: Firebase event timestamp, possibly null.
+      - name: event_name
+        description: ViewItem, ConsultOffer or BookingConfirmation.
+      - name: item_id
+        description: Normalized item identifier, possibly null.
+      - name: offer_id
+        description: Source offer identifier when available.
+      - name: item_mapping_count
+        description: Distinct mapped items for an offer, null for a view.
+      - name: item_source
+        description: Normalization route for the interaction.
+      - name: history_rank
+        description: Rank among timestamped interactions, null for unknown timestamps.
+      - name: unordered_interaction_count
+        description: Count of interactions with unknown timestamps for this user.
+
+unit_tests:
+  - name: test_mab_semantic_candidates_preserve_unknowns_and_rank_before_mapping
+    model: int_pcreco__mab_semantic_history_candidates
+    overrides:
+      macros:
+        ds: "2026-12-30"
+    given:
+      - input: ref("int_pcreco__mab_user_interaction")
+        format: sql
+        rows: |
+          select * from unnest([
+            struct<user_id string, event_date date, event_timestamp timestamp, event_name string, item_id string, offer_id string, item_mapping_count int64, item_source string>('u', date '2026-12-29', timestamp '2026-12-29 12:00:00+00', 'ViewItem', 'a', null, null, 'single_item'),
+            struct<user_id string, event_date date, event_timestamp timestamp, event_name string, item_id string, offer_id string, item_mapping_count int64, item_source string>('u', date '2026-12-29', timestamp '2026-12-29 11:00:00+00', 'ConsultOffer', null, 'missing', 0, 'offer_mapping'),
+            struct<user_id string, event_date date, event_timestamp timestamp, event_name string, item_id string, offer_id string, item_mapping_count int64, item_source string>('u', date '2026-12-29', timestamp '2026-12-29 10:00:00+00', 'BookingConfirmation', 'c', 'oc', 1, 'offer_mapping'),
+            struct<user_id string, event_date date, event_timestamp timestamp, event_name string, item_id string, offer_id string, item_mapping_count int64, item_source string>('u', date '2026-12-29', timestamp '2026-12-29 09:00:00+00', 'ViewItem', 'd', null, null, 'single_item'),
+            struct<user_id string, event_date date, event_timestamp timestamp, event_name string, item_id string, offer_id string, item_mapping_count int64, item_source string>('u', date '2026-12-29', timestamp '2026-12-29 08:00:00+00', 'ViewItem', 'f', null, null, 'single_item'),
+            struct<user_id string, event_date date, event_timestamp timestamp, event_name string, item_id string, offer_id string, item_mapping_count int64, item_source string>('u', date '2026-12-29', timestamp '2026-12-29 08:00:00+00', 'ViewItem', 'e', null, null, 'single_item'),
+            struct<user_id string, event_date date, event_timestamp timestamp, event_name string, item_id string, offer_id string, item_mapping_count int64, item_source string>('u', date '2026-12-28', null, 'ViewItem', 'unknown', null, null, 'single_item'),
+            struct<user_id string, event_date date, event_timestamp timestamp, event_name string, item_id string, offer_id string, item_mapping_count int64, item_source string>('u', date '2026-12-30', timestamp '2026-12-30 00:00:00+00', 'ViewItem', 'future', null, null, 'single_item')
+          ])
+    expect:
+      rows:
+        - {user_id: "u", item_id: "a", offer_id: null, history_rank: 1, unordered_interaction_count: 1}
+        - {user_id: "u", item_id: null, offer_id: "missing", history_rank: 2, unordered_interaction_count: 1}
+        - {user_id: "u", item_id: "c", offer_id: "oc", history_rank: 3, unordered_interaction_count: 1}
+        - {user_id: "u", item_id: "d", offer_id: null, history_rank: 4, unordered_interaction_count: 1}
+        - {user_id: "u", item_id: "e", offer_id: null, history_rank: 5, unordered_interaction_count: 1}
+        - {user_id: "u", item_id: "unknown", offer_id: null, history_rank: null, unordered_interaction_count: 1}

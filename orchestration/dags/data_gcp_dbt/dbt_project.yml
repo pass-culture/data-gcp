@@ -188,6 +188,8 @@ vars:
   EXPORT_START_DATE: "2022-01-01"
   INSEE_DATA_LAST_VALID_YEAR: 2026
   CI_MATERIALIZATION: none
+  w_click: 1
+  w_div: 1
   # BigQuery region of the project dbt writes to (new datacenter = Paris)
   region_name: "{{ 'region-europe-west9' if target.project.startswith('pc-data-') else 'region-europe-west1' }}"
   mute_ensure_materialization_override: True

@@ -1,0 +1,88 @@
+version: 2
+
+models:
+  - name: int_pcreco__mab_item_observation
+    description: >-
+      Recent-window MAB attribution evidence, not a training table. Preserves source
+      ViewItem and ConsultOffer multiplicity for key and timestamp validation;
+      no event deduplication, timestamp substitution, or reward policy is applied.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - reco_call_id
+              - item_id
+          config:
+            severity: warn
+            tags: ['critical']
+    columns:
+      - name: event_date
+        description: '{{ doc("column__native_daily_item_viewed_event_date") }}'
+        data_type: DATE
+      - name: reco_call_id
+        description: '{{ doc("column__reco_call_id") }}'
+        data_type: STRING
+        data_tests:
+          - not_null
+      - name: user_id
+        description: '{{ doc("column__user_id") }}'
+        data_type: STRING
+      - name: item_id
+        description: '{{ doc("column__item_id") }}'
+        data_type: STRING
+        data_tests:
+          - not_null
+      - name: reco_origin_request_type
+        description: >-
+          Existing request origin from the recommendation sink. Retained for
+          population diagnostics; unknown-origin rows are not approved for
+          training yet.
+        data_type: STRING
+      - name: offer_id
+        description: '{{ doc("column__offer_id") }}'
+        data_type: STRING
+      - name: offer_display_order
+        description: >-
+          Existing sink order value, retained without conversion. It is not
+          asserted to be the ADR-001 rank_position or indexing convention.
+        data_type: FLOAT64
+      - name: scorer_ranking_model_version
+        description: >-
+          Existing scorer ranking version. It is not asserted to be the exact
+          serving model_version field required by ADR-001.
+        data_type: STRING
+      - name: context
+        description: >-
+          Existing sink context value. It is not asserted to be the exact
+          serving context_snapshot required by ADR-001.
+        data_type: STRING
+      - name: sink_event_timestamp
+        description: >-
+          Existing sink event_created_at value, retained as evidence only.
+          Its relationship to the API decision timestamp has not been validated.
+        data_type: TIMESTAMP
+      - name: view_item
+        description: >-
+          True if one or more matching ViewItem rows exist; this evidence flag
+          does not resolve event multiplicity or timestamp semantics.
+        data_type: BOOLEAN
+      - name: view_item_event_count
+        description: Number of matching ViewItem source rows before deduplication.
+        data_type: INT64
+      - name: null_display_timestamp_count
+        description: Number of matching ViewItem rows with a null display timestamp.
+        data_type: INT64
+      - name: item_displayed_timestamps
+        description: All non-null matching Firebase display timestamps, in timestamp order.
+        data_type: ARRAY<TIMESTAMP>
+      - name: consult_offer
+        description: True if one or more matching ConsultOffer events exist.
+        data_type: BOOLEAN
+      - name: consult_offer_event_count
+        description: Number of mapped matching ConsultOffer source events before deduplication.
+        data_type: INT64
+      - name: consult_offer_events
+        description: >-
+          All matching ConsultOffer event timestamps, offer IDs, and user IDs.
+          Multiplicity is preserved pending an explicit repeated-event policy.
+        data_type: ARRAY<STRUCT<event_timestamp TIMESTAMP, offer_id STRING, user_id STRING>>

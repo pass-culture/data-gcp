@@ -1,0 +1,76 @@
+version: 2
+
+models:
+  - name: int_pcreco__mab_decision
+    description: >-
+      Opt-in candidate extraction of slot-allocation records from the raw log sink.
+      It retains incomplete and fallback rows for diagnostics and never infers
+      authentication. Duplicate item keys are retained but are not complete
+      bandit decisions. Reads the most recent mab_decision_lookback_days, default 120.
+    columns:
+      - {name: event_date, description: Log sink partition date.}
+      - {name: reco_call_id, description: API playlist call identifier.}
+      - {name: user_id, description: API user identifier; not proof of authentication.}
+      - {name: item_id, description: Item identifier logged by the API.}
+      - {name: offer_id, description: Offer identifier logged by the API.}
+      - {name: rank_position, description: One-based slot index.}
+      - {name: arm_id, description: Selected source; null for fallback rows.}
+      - {name: eligible_arms, description: Eligible sources logged for the slot.}
+      - {name: propensity, description: Logged selected-source probability.}
+      - {name: selection_probabilities, description: Logged full source probability map.}
+      - {name: model_version, description: Logged policy version.}
+      - {name: decision_timestamp, description: API timestamp; never the sink timestamp.}
+      - {name: context_snapshot, description: Exact policy context logged by the API.}
+      - {name: decision_type, description: Bandit decision or fallback.}
+      - {name: fallback_source, description: Fallback strategy when applicable.}
+      - {name: fallback_reason, description: Reason for the fallback when applicable.}
+      - name: is_authenticated
+        description: >-
+          Optional explicit API authentication marker. The current API branch
+          does not emit it; absence remains null and cannot qualify for training.
+      - {name: eligible_probabilities, description: Parsed eligible-arm probabilities used for validation.}
+      - {name: decision_key_count, description: Number of rows with the same call and item key.}
+      - {name: probability_sum, description: Sum of eligible-arm probabilities.}
+      - {name: valid_probability_count, description: Count of eligible probabilities between zero and one.}
+      - {name: selected_probability, description: Probability of the selected arm from the full map.}
+      - {name: is_complete_bandit_decision, description: Whether the logged decision passes the v1 contract checks.}
+
+unit_tests:
+  - name: test_mab_decision_contract
+    description: >-
+      Reject unsupported arms, inconsistent probabilities and duplicate keys,
+      while preserving a missing authentication marker as unknown.
+    model: int_pcreco__mab_decision
+    given:
+      - input: source("raw_legacy", "run_googleapis_com_stderr")
+        format: sql
+        rows: |
+          select current_timestamp() as timestamp, struct('cloud_run_revision' as type) as resource,
+            struct(struct(
+              struct('recommendation_past_offer_context_sink' as event_type) as labels,
+              struct('slot_allocation' as context) as context_extra_data,
+              id as reco_call_id, 'user' as user_id, 'item' as item_id, 'offer' as offer_id,
+              1 as rank_position, if(id = 'bad_arm', 'trending', 'user_based') as arm_id,
+              ['user_based'] as eligible_arms, if(id = 'bad_probability', 0.5, 1.0) as propensity,
+              parse_json('{"user_based":1.0}') as selection_probabilities, 'v1' as model_version,
+              case
+                when id = 'too_old' then timestamp_sub(current_timestamp(), interval 121 day)
+                when id = 'future' then timestamp_add(current_timestamp(), interval 1 day)
+                else current_timestamp()
+              end as timestamp,
+              parse_json('{"user_id":"user","rank_position":1,"eligible_arms":["user_based"]}') as context_snapshot,
+              'bandit' as decision_type, cast(null as string) as fallback_source,
+              cast(null as string) as fallback_reason,
+              if(id = 'no_auth', cast(null as bool), true) as is_authenticated
+            ) as extra) as jsonpayload
+          from unnest(['valid','no_auth','bad_arm','bad_probability','too_old','future','duplicate','duplicate']) as id
+    expect:
+      rows:
+        - {reco_call_id: "valid", is_authenticated: true, is_complete_bandit_decision: true}
+        - {reco_call_id: "no_auth", is_authenticated: null, is_complete_bandit_decision: true}
+        - {reco_call_id: "bad_arm", is_authenticated: true, is_complete_bandit_decision: false}
+        - {reco_call_id: "bad_probability", is_authenticated: true, is_complete_bandit_decision: false}
+        - {reco_call_id: "too_old", is_authenticated: true, is_complete_bandit_decision: false}
+        - {reco_call_id: "future", is_authenticated: true, is_complete_bandit_decision: false}
+        - {reco_call_id: "duplicate", is_authenticated: true, is_complete_bandit_decision: false}
+        - {reco_call_id: "duplicate", is_authenticated: true, is_complete_bandit_decision: false}

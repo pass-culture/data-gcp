@@ -1,0 +1,115 @@
+version: 2
+
+models:
+  - name: int_pcreco__mab_semantic_history
+    description: >-
+      Opt-in semantic-history evidence, not a serving table. Computes the
+      component-wise mean only when five interactions are selected, all
+      selected items have exactly one valid 128-dimensional embedding and no
+      interaction has an unknown timestamp. Short or invalid histories have a
+      null feature, not a zero vector; cold-start behavior is not decided.
+      Current embeddings are used, so this view is not a point-in-time
+      historical reconstruction.
+    columns:
+      - name: user_id
+        description: Nonempty Firebase user identifier; authentication is not verified here.
+        data_tests:
+          - not_null
+          - unique
+      - name: semantic_embedding_last_5
+        description: Nullable unnormalized component-wise mean of selected embeddings.
+      - name: selected_interaction_count
+        description: Number of timestamped interactions selected, at most five.
+      - name: unordered_interaction_count
+        description: Number of interactions whose timestamp is unknown.
+      - name: invalid_embedding_count
+        description: >-
+          Selected interactions with missing, duplicate, malformed or non-finite
+          item embeddings, including unmapped item identifiers.
+      - name: latest_interaction_timestamp
+        description: Latest selected event timestamp, nullable.
+      - name: oldest_embedding_date
+        description: Oldest available embedding date among valid selected embeddings.
+      - name: newest_embedding_date
+        description: Newest available embedding date among valid selected embeddings.
+
+unit_tests:
+  - name: test_mab_semantic_history_fails_closed
+    model: int_pcreco__mab_semantic_history
+    given:
+      - input: ref("int_pcreco__mab_semantic_history_candidates")
+        format: sql
+        rows: |
+          select * from unnest([
+            struct<user_id string, history_rank int64, item_id string, unordered_interaction_count int64, event_timestamp timestamp>('missing', 1, null, 0, null),
+            struct<user_id string, history_rank int64, item_id string, unordered_interaction_count int64, event_timestamp timestamp>('bad_size', 1, 'short', 0, null),
+            struct<user_id string, history_rank int64, item_id string, unordered_interaction_count int64, event_timestamp timestamp>('unknown', null, 'short', 1, null),
+            struct<user_id string, history_rank int64, item_id string, unordered_interaction_count int64, event_timestamp timestamp>('duplicate', 1, 'duplicate', 0, null)
+          ])
+      - input: ref("ml_semantic_embedding__all_items_metadata_128")
+        format: sql
+        rows: |
+          select * from unnest([
+            struct<item_id string, all_items_metadata_embedding_128 array<float64>, embedding_date date>('short', [1.0, 2.0], date '2026-12-29'),
+            struct<item_id string, all_items_metadata_embedding_128 array<float64>, embedding_date date>('duplicate', [1.0, 2.0], date '2026-12-29'),
+            struct<item_id string, all_items_metadata_embedding_128 array<float64>, embedding_date date>('duplicate', [1.0, 2.0], date '2026-12-29')
+          ])
+    expect:
+      rows:
+        - {user_id: "missing", semantic_embedding_last_5: null, selected_interaction_count: 1, unordered_interaction_count: 0, invalid_embedding_count: 1}
+        - {user_id: "bad_size", semantic_embedding_last_5: null, selected_interaction_count: 1, unordered_interaction_count: 0, invalid_embedding_count: 1}
+        - {user_id: "unknown", semantic_embedding_last_5: null, selected_interaction_count: 0, unordered_interaction_count: 1, invalid_embedding_count: 0}
+        - {user_id: "duplicate", semantic_embedding_last_5: null, selected_interaction_count: 1, unordered_interaction_count: 0, invalid_embedding_count: 1}
+  - name: test_mab_semantic_history_means_all_selected_interactions
+    model: int_pcreco__mab_semantic_history
+    given:
+      - input: ref("int_pcreco__mab_semantic_history_candidates")
+        format: sql
+        rows: |
+          select * from unnest([
+            struct<user_id string, history_rank int64, item_id string, unordered_interaction_count int64, event_timestamp timestamp>('u', 1, 'a', 0, null),
+            struct<user_id string, history_rank int64, item_id string, unordered_interaction_count int64, event_timestamp timestamp>('u', 2, 'b', 0, null),
+            struct<user_id string, history_rank int64, item_id string, unordered_interaction_count int64, event_timestamp timestamp>('u', 3, 'a', 0, null),
+            struct<user_id string, history_rank int64, item_id string, unordered_interaction_count int64, event_timestamp timestamp>('u', 4, 'a', 0, null),
+            struct<user_id string, history_rank int64, item_id string, unordered_interaction_count int64, event_timestamp timestamp>('u', 5, 'c', 0, null),
+            struct<user_id string, history_rank int64, item_id string, unordered_interaction_count int64, event_timestamp timestamp>('few', 1, 'a', 0, null)
+          ])
+      - input: ref("ml_semantic_embedding__all_items_metadata_128")
+        format: sql
+        rows: |
+          select
+              cast("a" as string) as item_id,
+              array(select cast(1 as float64) from unnest(generate_array(1, 128))) as all_items_metadata_embedding_128,
+              date("2026-12-28") as embedding_date
+          union all
+          select
+              cast("b" as string) as item_id,
+              array(select cast(3 as float64) from unnest(generate_array(1, 128))) as all_items_metadata_embedding_128,
+              date("2026-12-29") as embedding_date
+          union all
+          select
+              cast("c" as string) as item_id,
+              array(select cast(4 as float64) from unnest(generate_array(1, 128))) as all_items_metadata_embedding_128,
+              date("2026-12-29") as embedding_date
+    expect:
+      format: sql
+      rows: |
+        select
+            "u" as user_id,
+            array(select cast(2 as float64) from unnest(generate_array(1, 128))) as semantic_embedding_last_5,
+            5 as selected_interaction_count,
+            0 as unordered_interaction_count,
+            0 as invalid_embedding_count,
+            cast(null as timestamp) as latest_interaction_timestamp,
+            date("2026-12-28") as oldest_embedding_date,
+            date("2026-12-29") as newest_embedding_date
+        union all
+        select
+            "few" as user_id,
+            cast(null as array<float64>) as semantic_embedding_last_5,
+            1 as selected_interaction_count,
+            0 as unordered_interaction_count,
+            0 as invalid_embedding_count,
+            cast(null as timestamp) as latest_interaction_timestamp,
+            date("2026-12-28") as oldest_embedding_date,
+            date("2026-12-28") as newest_embedding_date

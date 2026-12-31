@@ -2,6 +2,6 @@
 {% docs column__mab_model_version %}Ranking model version recorded by the existing recommendation playlist sink; it is not evidence that the ADR-001 model_version contract is already present.{% enddocs %}
 {% docs column__mab_view_item %}True when one or more matching Firebase ViewItem rows exist. This is attribution evidence only, not a finalized MAB observation label.{% enddocs %}
 {% docs column__mab_consult_offer_timestamp %}The current evidence model preserves ConsultOffer timestamps in an array; it does not select one event or apply an attribution window.{% enddocs %}
-{% docs column__mab_consult_offer %}True when one or more matching ConsultOffer rows map to the item. The agreed reward rule counts any qualifying event once per item; the evidence model preserves event multiplicity for audit.{% enddocs %}
-{% docs column__mab_diversification_score %}Not computed. The diversity_gain formula and initial policy weights require product approval.{% enddocs %}
-{% docs column__mab_reward %}Not currently published. The reward mart is disabled pending source-contract validation and reward-policy decisions.{% enddocs %}
+{% docs column__mab_consult_offer %}True when one or more matching ConsultOffer rows map to the item. Per ADR-001, any event within 24 hours qualifies one click reward per item; the evidence model preserves event multiplicity for audit.{% enddocs %}
+{% docs column__mab_diversification_score %}The opt-in candidate computes mean binary 90-day novelty over available category, subcategory and venue type. Geography is temporarily omitted and historical offer metadata still requires validation.{% enddocs %}
+{% docs column__mab_reward %}The opt-in candidate computes click-gated reward after the 24-hour window for a timestamped seen item. It is not approved for training until decision, authentication, attribution and historical metadata contracts are validated.{% enddocs %}

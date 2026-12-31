@@ -45,6 +45,11 @@ SCHEDULE_DICT = {
         "dev": "0 12 * * 1",  # every Monday at 12:00 PM UTC
     },
     "dbt_artifacts": "0 6 * * *",
+    "mab_candidate_pipeline": {
+        "dev": None,
+        "stg": None,
+        "prod": None,
+    },
     "dbt_run_dag": "45 2 * * *",
     "event_linkage": {
         "prod": "0 11 * * 3",  # every Wednesday at 11:00 AM

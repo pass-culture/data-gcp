@@ -1,6 +1,6 @@
 {% macro description_quality_score(
     description_col,
-    ideal_words=80.0,
+    ideal_words=none,
     tolerance=1.0,
     min_word_length=3,
     precision=3
@@ -15,11 +15,13 @@
                     else
                         -- 1. Lexical diversity: Herdan's C / Log TTR
                         (ln(unique_words) / ln(total_words))
-                        -- 2. Smooth length regularization (log-normal kernel)
-                        * exp(
-                            - pow(ln(total_words) - ln({{ ideal_words }}), 2)
-                            / (2 * pow({{ tolerance }}, 2))
-                        )
+                        {%- if ideal_words is not none %}
+                            -- 2. Smooth length regularization (log-normal kernel)
+                            * exp(
+                                - pow(ln(total_words) - ln({{ ideal_words }}), 2)
+                                / (2 * pow({{ tolerance }}, 2))
+                            )
+                        {%- endif %}
                 end
             from
                 (

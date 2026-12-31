@@ -77,7 +77,7 @@ def read_export_stats(
     fs: gcsfs.GCSFileSystem, run_path: str, level: ReportLevel
 ) -> pd.DataFrame:
     """The level's export stats (link_method, reason, members), or an empty table when the DAG did not write them."""
-    files = fs.glob(f"{run_folder(run_path, level.export_stats_folder)}/*.json")
+    files = fs.glob(f"{run_folder(run_path, level.export_stats_folder)}/*.ndjson")
     if not files:
         logger.warning(
             f"No export stats for level {level.name}: kept, departed and new {level.members} are not reported"

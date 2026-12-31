@@ -426,10 +426,12 @@ with DAG(
                         + DAG_CONFIG["BIGQUERY"]["EXPORT_STATS_TABLE"],
                     },
                     "destinationFormat": "NEWLINE_DELIMITED_JSON",
+                    # .ndjson, not .json: BigQueryInsertJobOperator renders a
+                    # templated string ending in .json or .sql as a template file.
                     "destinationUris": os.path.join(
                         DAG_CONFIG["BASE_PATHS"]["STORAGE"],
                         DAG_CONFIG["DIRS"]["EXPORT_STATS"],
-                        "data-*.json",
+                        "data-*.ndjson",
                     ),
                 }
             },

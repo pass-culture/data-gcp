@@ -31,7 +31,7 @@ flowchart LR
   fails: clear from `import_preserved_links` instead (or the whole run).
 - `import_export_stats` runs `linkage_export_stats.sql` after `import_candidates`: the offers of the previous mapping
   that are no longer candidates, by previous `link_method` and reason, and the new offers that did not enter (no
-  embedding yet). `export_export_stats_bq` writes it as NDJSON to `<run>/export_stats/`, read by `report`.
+  embedding yet). `export_export_stats_bq` writes it as NDJSON to `<run>/export_stats/data-*.ndjson`, read by `report`.
 - `import_*` write to `tmp_<env>`.
 - `<workflow>.load_links_into_bq` loads `<run>/<workflow>/links/` into `sandbox_<env>.linked_<workflow>` (`WRITE_TRUNCATE`).
 - `export_item_mapping` writes to `ml_linkage_<env>` (`WRITE_TRUNCATE`).
